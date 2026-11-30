@@ -1,4 +1,4 @@
-import { BaseAPI } from '../api';
+import { BaseAPI } from 'hapic';
 import type { PatientFilter } from '../patient';
 import type { IQueryAPI, QueryBase } from './types';
 
@@ -8,6 +8,7 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
         id: string,
     ) : Promise<QueryBase> {
         const response = await this.client.get(`${useCase}/queries/${id}`);
+
         return response.data;
     }
 
@@ -16,6 +17,7 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
         id: string,
     ) : Promise<PatientFilter> {
         const response = await this.client.get(`${useCase}/queries/${id}/filters/patient`);
+
         return response.data;
     }
 }

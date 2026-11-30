@@ -6,7 +6,8 @@ import {
 } from '@dnpm-dip/http-kit';
 import type { URLQueryRecord } from '@dnpm-dip/kit';
 import type { KMSurvivalReport } from '@dnpm-dip/vue';
-import { BaseAPI, QueryRequestMode } from '@dnpm-dip/http-kit';
+import { QueryRequestMode } from '@dnpm-dip/http-kit';
+import { BaseAPI } from 'hapic';
 import { serializeURLQueryRecord } from '@dnpm-dip/kit';
 import type { PatientMatch, PatientRecord } from '../patient';
 import type {
@@ -34,11 +35,13 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
         query.mode = query.mode || { code: QueryRequestMode.LOCAL };
 
         const response = await this.client.post('mtb/queries', query);
+
         return response.data;
     }
 
     async getOne(id: string) : Promise<QuerySession> {
         const response = await this.client.get(`mtb/queries/${id}`);
+
         return response.data;
     }
 
@@ -50,6 +53,7 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
      */
     async update(id: string, query?: QuerySessionCreate) : Promise<QuerySession> {
         const response = await this.client.put(`mtb/queries/${id}`, query);
+
         return response.data;
     }
 
@@ -57,16 +61,19 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
 
     async getDiagnosisFilter(id: string) : Promise<QueryDiagnosisFilter> {
         const response = await this.client.get(`mtb/queries/${id}/filters/diagnosis`);
+
         return response.data;
     }
 
     async getTherapyImplementedFilter(id: string) : Promise<QueryTherapyImplementedFilter> {
         const response = await this.client.get(`mtb/queries/${id}/filters/therapy`);
+
         return response.data;
     }
 
     async getTherapyRecommendedFilter(id: string) : Promise<QueryTherapyRecommendedFilter> {
         const response = await this.client.get(`mtb/queries/${id}/filters/therapy-recommendation`);
+
         return response.data;
     }
 
@@ -80,11 +87,13 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
      */
     async getPatients(id: string, meta?: ResourceCollectionLoadMeta) : Promise<ResourceCollectionResponse<PatientMatch>> {
         const response = await this.client.get(`mtb/queries/${id}/patient-matches${stringifyResourceCollectionMeta(meta)}`);
+
         return response.data;
     }
 
     async getPatientRecord(queryId: string, patientId: string) : Promise<PatientRecord> {
         const response = await this.client.get(`mtb/queries/${queryId}/patient-record/${patientId}`);
+
         return response.data;
     }
 
@@ -96,15 +105,18 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
         grouping?: string,
     ) : Promise<KMSurvivalReport> {
         const qParts : string[] = [];
+
         if (type) {
             qParts.push(`type=${type}`);
         }
+
         if (grouping) {
             qParts.push(`grouping=${grouping}`);
         }
 
         const qs = qParts.length > 0 ? `?${qParts.join('&')}` : '';
         const response = await this.client.get(`mtb/queries/${queryId}/survival-statistics${qs}`);
+
         return response.data;
     }
 
@@ -113,6 +125,7 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
         meta: ResourceCollectionLoadMeta = {},
     ) : Promise<ResourceCollectionResponse<QueryTherapyResponse>> {
         const response = await this.client.get(`mtb/queries/${queryId}/therapy-responses${stringifyResourceCollectionMeta(meta)}`);
+
         return response.data;
     }
 
@@ -121,6 +134,7 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
         meta: ResourceCollectionLoadMeta = {},
     ) : Promise<ResourceCollectionResponse<QueryCoarseTherapyResponse>> {
         const response = await this.client.get(`mtb/queries/${queryId}/coarse-therapy-responses${stringifyResourceCollectionMeta(meta)}`);
+
         return response.data;
     }
 
@@ -129,6 +143,7 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
         meta: ResourceCollectionLoadMeta = {},
     ) : Promise<ResourceCollectionResponse<QueryGeneAlterationInfo>> {
         const response = await this.client.get(`mtb/queries/${queryId}/gene-alterations${stringifyResourceCollectionMeta(meta)}`);
+
         return response.data;
     }
 
@@ -137,21 +152,25 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
         meta: ResourceCollectionLoadMeta = {},
     ) : Promise<ResourceCollectionResponse<QuerySummaryGeneAlterationDistribution>> {
         const response = await this.client.get(`mtb/queries/${queryId}/altered-gene-distributions${stringifyResourceCollectionMeta(meta)}`);
+
         return response.data;
     }
 
     async getTumorDiagnostics(queryId: string, query?: URLQueryRecord) : Promise<QuerySummaryTumorDiagnostics> {
         const response = await this.client.get(`mtb/queries/${queryId}/tumor-diagnostics${this.buildRequestQueryString(query)}`);
+
         return response.data;
     }
 
     async getMedication(queryId: string, query?: URLQueryRecord) : Promise<QuerySummaryMedication> {
         const response = await this.client.get(`mtb/queries/${queryId}/medication${this.buildRequestQueryString(query)}`);
+
         return response.data;
     }
 
     async getDemographics(queryId: string, query?: URLQueryRecord) : Promise<QuerySummaryDemographics> {
         const response = await this.client.get(`mtb/queries/${queryId}/demographics${this.buildRequestQueryString(query)}`);
+
         return response.data;
     }
 
@@ -159,8 +178,10 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
 
     private buildRequestQueryString(query?: URLQueryRecord) {
         let qs : string = '';
+
         if (typeof query !== 'undefined') {
             qs = serializeURLQueryRecord(query);
+
             if (qs.length > 0) {
                 qs = `?${qs}`;
             }

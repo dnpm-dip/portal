@@ -1,8 +1,4 @@
-import type { IClient, RequestBaseOptions } from 'hapic';
-
-export type BaseAPIContext = {
-    client?: IClient | RequestBaseOptions
-};
+import type { Coding } from './coding';
 
 export type ResourceCollectionResponse<T> = {
     entries: T[],
@@ -73,4 +69,42 @@ Quantities | ConceptsCount
 export type DistributionNested<KEY = any> = {
     total: number,
     elements: DistributionNestedElements<KEY>
+};
+
+export type ExternalId = {
+    value: string,
+    system?: string
+};
+
+export type History<T = any> = {
+    history: T[]
+};
+
+export type Reference = {
+    id: string,
+    display?: string,
+    type?: string,
+    extId?: ExternalId,
+};
+
+export type InternalReference = Reference & {
+    display?: string,
+    href?: string,
+};
+
+export type ExternalReference = {
+    system: string,
+    display?: string,
+    href?: string,
+};
+
+export type GeneAlterationReference = {
+    variant: Reference,
+    gene?: Coding,
+    display?: string
+};
+
+export type Period = {
+    start: string,
+    end?: string
 };

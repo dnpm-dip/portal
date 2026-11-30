@@ -5,31 +5,31 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { BaseAPI } from '../api';
-import type { BaseAPIContext, ResourceCollectionResponse } from '../types';
+import { BaseAPI } from 'hapic';
+import type { BaseAPIContext } from 'hapic';
+import type { ResourceCollectionResponse } from '../types';
 import type { IValidationAPI, ValidationReport, ValidationReportInfo } from './types';
 
-export class ValidationAPI extends BaseAPI implements IValidationAPI {
-    protected useCase : string;
-
-    constructor(ctx: BaseAPIContext & { useCase: string }) {
-        super(ctx);
-
-        this.useCase = ctx.useCase;
+export class ValidationAPI extends BaseAPI<{ useCase: string }> implements IValidationAPI {
+    constructor(ctx: Omit<BaseAPIContext, 'options'> & { useCase: string }) {
+        super({ client: ctx.client, options: { useCase: ctx.useCase } });
     }
 
     async getReportInfo() : Promise<ResourceCollectionResponse<ValidationReportInfo>> {
-        const response = await this.client.get(`${this.useCase}/validation/infos`);
+        const response = await this.client.get(`${this.options.useCase}/validation/infos`);
+
         return response.data;
     }
 
     async getReport(id: string) : Promise<ValidationReport> {
-        const response = await this.client.get(`${this.useCase}/validation/report/${id}`);
+        const response = await this.client.get(`${this.options.useCase}/validation/report/${id}`);
+
         return response.data;
     }
 
     async getPatientRecord(id: string) {
-        const response = await this.client.get(`${this.useCase}/validation/patient-record/${id}`);
+        const response = await this.client.get(`${this.options.useCase}/validation/patient-record/${id}`);
+
         return response.data;
     }
 }

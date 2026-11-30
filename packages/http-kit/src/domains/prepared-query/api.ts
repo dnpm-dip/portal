@@ -1,5 +1,6 @@
-import { BaseAPI } from '../api';
-import type { BaseAPIContext, ResourceCollectionResponse } from '../types';
+import { BaseAPI } from 'hapic';
+import type { BaseAPIContext } from 'hapic';
+import type { ResourceCollectionResponse } from '../types';
 
 import type {
     IPreparedQueryAPI,
@@ -8,37 +9,38 @@ import type {
     PreparedQueryUpdate,
 } from './types';
 
-export class PreparedQueryAPI extends BaseAPI implements IPreparedQueryAPI {
-    protected useCase : string;
-
-    constructor(ctx: BaseAPIContext & { useCase: string }) {
-        super(ctx);
-
-        this.useCase = ctx.useCase;
+export class PreparedQueryAPI extends BaseAPI<{ useCase: string }> implements IPreparedQueryAPI {
+    constructor(ctx: Omit<BaseAPIContext, 'options'> & { useCase: string }) {
+        super({ client: ctx.client, options: { useCase: ctx.useCase } });
     }
 
     async create(data: PreparedQueryCreate) : Promise<PreparedQuery> {
-        const response = await this.client.post(`${this.useCase}/prepared-queries`, this.extendPayload(data));
+        const response = await this.client.post(`${this.options.useCase}/prepared-queries`, this.extendPayload(data));
+
         return response.data;
     }
 
     async getOne(id: string) : Promise<PreparedQuery> {
-        const response = await this.client.get(`${this.useCase}/prepared-queries/${id}`);
+        const response = await this.client.get(`${this.options.useCase}/prepared-queries/${id}`);
+
         return response.data;
     }
 
     async getMany() : Promise<ResourceCollectionResponse<PreparedQuery>> {
-        const response = await this.client.get(`${this.useCase}/prepared-queries`);
+        const response = await this.client.get(`${this.options.useCase}/prepared-queries`);
+
         return response.data;
     }
 
     async update(id: string, data: PreparedQueryUpdate) : Promise<PreparedQuery> {
-        const response = await this.client.patch(`${this.useCase}/prepared-queries/${id}`, this.extendPayload(data));
+        const response = await this.client.patch(`${this.options.useCase}/prepared-queries/${id}`, this.extendPayload(data));
+
         return response.data;
     }
 
     async delete(id: string) : Promise<PreparedQuery> {
-        const response = await this.client.delete(`${this.useCase}/prepared-queries/${id}`);
+        const response = await this.client.delete(`${this.options.useCase}/prepared-queries/${id}`);
+
         return response.data;
     }
 
