@@ -1,8 +1,10 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import type { ModuleOptions } from '@authup/client-web-nuxt';
+import { CLIENT_ADMIN_CONSOLE_NAME, REALM_MASTER_NAME } from '@authup/core-kit';
 import path from 'node:path';
 import { NuxtIconBundle } from '@nuxt/icon/vite';
 import tailwindcss from '@tailwindcss/vite';
+import { z } from 'zod';
 
 const repositoryRoot = path.join(__dirname, '..', '..');
 
@@ -78,15 +80,18 @@ export default defineNuxtConfig({
         colorPalette: false,
     },
 
-    experimental: { scanPageMeta: false },
+    experimental: {
+        scanPageMeta: false,
+        // Pages are only added at build time (`pages:extend`), never via
+        // `router.addRoute()` at runtime.
+        staticRoutes: true,
+    },
 
     // The OAuth2 callback must render client-side only: the authorization-code
     // exchange needs the PKCE `code_verifier` held in sessionStorage, so running
     // it during SSR would exchange without a verifier and burn the single-use
     // code before the client can retry. Mirrors PrivateAIM/hub + authup/authup.
     routeRules: { '/login/callback': { ssr: false } },
-
-    devtools: { componentInspector: false },
 
     css: [
         // App-local Tailwind v4 entry — `@import`s @dnpm-dip/theme
@@ -116,32 +121,34 @@ export default defineNuxtConfig({
         '@dnpm-dip/nuxt-kit': path.join(__dirname, '..', 'nuxt-kit', 'src'),
     },
 
+    // Each value is a schema: NUXT_* env vars are validated and coerced at
+    // server start, the build-time env (API_URL, AUTHUP_URL, ...) only
+    // supplies the default.
     runtimeConfig: {
-        apiUrl: process.env.API_URL,
-        authupUrl: process.env.AUTHUP_URL,
+        apiUrl: z.string().default(process.env.API_URL || ''),
+        authupUrl: z.string().default(process.env.AUTHUP_URL || ''),
         public: {
-            version: process.env.npm_package_version,
-            apiUrl: process.env.API_URL || 'https://dnpm-dip.net/api/',
-            authupUrl: process.env.AUTHUP_URL || 'https://dnpm-dip.net/auth/',
+            version: z.string().default(process.env.npm_package_version || ''),
+            apiUrl: z.string().default(process.env.API_URL || 'https://dnpm-dip.net/api/'),
+            authupUrl: z.string().default(process.env.AUTHUP_URL || 'https://dnpm-dip.net/auth/'),
             // OAuth2 client used for the authorization-code (PKCE) login flow.
-            // Defaults to Authup's built-in "admin-console" system client at the
-            // call site; override per deployment (deployments on Authup
+            // Defaults to Authup's built-in "admin-console" system client;
+            // override per deployment (deployments on Authup
             // <= v1.0.0-beta.58 set AUTHUP_CLIENT_ID=web). The portal origin
             // must be listed in Authup's TRUSTED_ORIGINS so the redirect to
             // `<portal-origin>/login/callback` is allowed.
-            authupClientId: process.env.AUTHUP_CLIENT_ID,
+            authupClientId: z.string().default(process.env.AUTHUP_CLIENT_ID || CLIENT_ADMIN_CONSOLE_NAME),
             // Realm hint for resolving a name-identified client on `/authorize`
-            // (Authup requires it). Accepts a realm UUID or name; defaults to
-            // REALM_MASTER_NAME at the call site.
-            authupRealmId: process.env.AUTHUP_REALM_ID,
+            // (Authup requires it). Accepts a realm UUID or name.
+            authupRealmId: z.string().default(process.env.AUTHUP_REALM_ID || REALM_MASTER_NAME),
             // Self-service account console (profile, password, authenticators,
             // sessions, applications), served under `/console/account` on the
             // IdP origin as of v1.0.0-beta.64. The portal has no settings area
             // of its own and links here instead. Empty falls back to
             // `<authupUrl>/console/account` at the call site; override per deployment
             // (NUXT_PUBLIC_ACCOUNT_URL at container runtime).
-            accountUrl: process.env.ACCOUNT_URL || '',
-            cookieDomain: process.env.COOKIE_DOMAIN,
+            accountUrl: z.string().default(process.env.ACCOUNT_URL || ''),
+            cookieDomain: z.string().default(process.env.COOKIE_DOMAIN || ''),
         },
     },
 

@@ -9,6 +9,7 @@ export function template(
             match,
         ) => {
             const key = match[1];
+
             if (key !== undefined && typeof data[key] !== 'undefined') {
                 return acc.replace(match[0], data[key]);
             }

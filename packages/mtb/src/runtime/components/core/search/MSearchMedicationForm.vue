@@ -19,6 +19,7 @@ import {
     VCFormCheckboxGroup, 
     VCFormGroup, 
     VCFormInput, 
+    VCFormRadioGroup,
     VCFormSelectSearch, 
 } from '@vuecs/forms';
 import {
@@ -39,6 +40,7 @@ export default defineComponent({
         VCFormCheckboxGroup,
         VCFormGroup,
         VCFormInput,
+        VCFormRadioGroup,
         VCFormSelectSearch,
     },
     props: {
@@ -114,23 +116,21 @@ export default defineComponent({
         ]);
 
         const currentTab = ref('atc');
-        const tabs = ref([
-            { id: 'atc', value: 'ATC' },
-            { id: 'custom', value: 'Unregistriert' },
-        ]);
-
-        const changeTab = (id: string) => {
-            currentTab.value = id;
-        };
+        const tabs: FormOption[] = [
+            { value: 'atc', label: 'ATC' },
+            { value: 'custom', label: 'Unregistriert' },
+        ];
 
         const handleChanged = () => {
             const drugs: Coding[] = [];
+
             for (const drug of form.atcDrugs) {
                 drugs.push({
                     code: drug,
                     system: 'atc',
                 });
             }
+
             for (const drug of form.customDrugs) {
                 // `drug.value` is `FormOption`'s `AcceptableValue` union, not statically a string.
                 // eslint-disable-next-line unicorn/no-useless-template-literals
@@ -161,17 +161,22 @@ export default defineComponent({
 
         const dropCustom = ({ id, value }: { id: string, value: string }) => {
             let index = form.atcDrugs.findIndex((el) => el === id);
+
             if (index !== -1) {
                 form.atcDrugs.splice(index, 1);
                 handleChanged();
+
                 return;
             }
 
             index = form.customDrugs.findIndex((el) => el.value === id && el.label === value);
-            if (index !== -1) {
-                form.customDrugs.splice(index, 1);
-                handleChanged();
+
+            if (!(index !== -1)) {
+                return;
             }
+
+            form.customDrugs.splice(index, 1);
+            handleChanged();
         };
 
         return {
@@ -184,7 +189,6 @@ export default defineComponent({
             handleChanged,
             transformCodings,
 
-            changeTab,
             currentTab,
             tabs,
         };
@@ -232,26 +236,13 @@ export default defineComponent({
             </VCFormCheckboxGroup>
         </div>
 
-        <ul class="nav nav-pills mt-1 mb-1">
-            <template
-                v-for="(tab, index) in tabs"
-                :key="index"
-            >
-                <li
-                    class="nav-item"
-                >
-                    <a
-                        style="padding: 0.25rem 0.5rem;"
-                        href="#"
-                        class="nav nav-link"
-                        :class="{'active': tab.id === currentTab}"
-                        @click.prevent="changeTab(tab.id)"
-                    >
-                        {{ tab.value }}
-                    </a>
-                </li>
-            </template>
-        </ul>
+        <VCFormRadioGroup
+            v-model="currentTab"
+            :options="tabs"
+            :theme-variant="{ size: 'sm' }"
+            segmented
+            class="my-1"
+        />
         <div v-show="currentTab === 'atc'">
             <VCFormGroup>
                 <template #label>

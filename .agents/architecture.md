@@ -76,6 +76,12 @@ Provides helper functions and types for feature modules to register themselves i
 - **Authup** framework handles authentication and session management
 - OAuth/OIDC support
 - HTTP client (`hapic`) is configured with Authup tokens
+- **Logout ends the Authup session too.** `packages/portal/pages/logout.vue`
+  reads `store.idToken`, calls `store.logout()` (which clears it), then
+  redirects to `buildEndSessionURL(...)` with `post_logout_redirect_uri =
+  <portal-origin>/login`. The page must not carry `REQUIRED_LOGGED_OUT`: the
+  routing interceptor would log out first and the id token hint would be gone.
+  The portal origin must be in the OAuth2 client's post-logout redirect allowlist.
 - **Permission checks name a definition's owner.** Since authup beta.72 a bare
   name resolves the *global* definition only. The dnpm-dip permissions
   (`mtb_*`, `rd_*`, `connection_report_read`) exist as master-realm rows on
@@ -95,6 +101,15 @@ Provides helper functions and types for feature modules to register themselves i
   - `API_URL` (default: `https://dnpm-dip.net/api/`)
   - `AUTHUP_URL` (default: `https://dnpm-dip.net/auth/`)
   - `COOKIE_DOMAIN`
+- `runtimeConfig` values in `packages/portal/nuxt.config.ts` are zod schemas
+  (Nuxt 4.7 validated runtime config): `NUXT_*` env overrides are checked and
+  coerced at server start, and the values are typed `string` (no casts).
+- `experimental.staticRoutes` is on: the route table is fixed after build, so
+  `router.addRoute`/`removeRoute` throw. Feature modules register pages only at
+  build time (`pages:extend` via `nuxt-kit`); keep it that way.
+- Every request through the base HTTP client has a 30 s deadline
+  (`timeout` in `packages/portal/plugins/kit.ts`); a timeout renders a German
+  message via `isClientErrorDueTimeout` in `renderError` and `useToast().showError`.
 
 ## UI Framework
 

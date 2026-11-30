@@ -12,6 +12,7 @@ export function extendRefRecord<T extends Record<string, any>>(
     input: Partial<T>,
 ) : Ref<T> {
     const keys = Object.keys(input) as (keyof T)[];
+
     for (const key of keys) {
         src.value[key] = input[key] as T[keyof T];
     }

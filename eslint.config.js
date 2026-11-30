@@ -1,8 +1,8 @@
 import config from '@tada5hi/eslint-config';
 import globals from 'globals';
 
-export default [
-    ...await config(),
+export default config(
+    {},
     {
         ignores: [
             '**/dist/**',
@@ -27,6 +27,9 @@ export default [
                 caughtErrorsIgnorePattern: '^_',
                 destructuredArrayIgnorePattern: '^_',
             }],
+            // `Promise.resolve().then(fn)` defers `fn` to a microtask on purpose
+            // (e.g. loading after setup() returned); `Promise.try` runs it synchronously.
+            'unicorn/prefer-promise-try': 'off',
         },
     },
-];
+);

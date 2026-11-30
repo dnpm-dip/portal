@@ -48,12 +48,11 @@ import type { AccountConsoleURLOptions } from './types';
 export function useAccountConsoleURL() : (options?: AccountConsoleURLOptions) => string | undefined {
     const runtimeConfig = useRuntimeConfig();
 
-    const authupUrl = ((runtimeConfig.public.authupUrl as string | undefined) ?? '')
-        .replace(/\/+$/, '');
-    const baseUrl = ((runtimeConfig.public.accountUrl as string | undefined) || (authupUrl ? `${authupUrl}/console/account` : ''))
+    const authupUrl = runtimeConfig.public.authupUrl.replace(/\/+$/, '');
+    const baseUrl = (runtimeConfig.public.accountUrl || (authupUrl ? `${authupUrl}/console/account` : ''))
         .replace(/\/+$/, '');
 
-    const realmIdDefault = (runtimeConfig.public.authupRealmId as string | undefined) || REALM_MASTER_NAME;
+    const realmIdDefault = runtimeConfig.public.authupRealmId || REALM_MASTER_NAME;
 
     const ref = encodeURIComponent(useRequestURL().origin);
 
@@ -70,6 +69,7 @@ export function useAccountConsoleURL() : (options?: AccountConsoleURLOptions) =>
             options.realmId;
 
         let query = `?ref=${ref}`;
+
         if (realmId) {
             query += `&realmId=${encodeURIComponent(realmId)}`;
         }

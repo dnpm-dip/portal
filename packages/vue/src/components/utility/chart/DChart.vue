@@ -24,9 +24,11 @@ const component = defineComponent({
     setup(props) {
         const optionsNormalized = computed(() => {
             let temp : ChartOptions;
+
             switch (props.type) {
                 case 'doughnut': {
                     temp = { responsive: true };
+
                     break;
                 }
                 default: {

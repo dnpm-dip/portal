@@ -12,7 +12,8 @@ import type { PageMetaKey } from './core';
 
 export type InstallOptions = {
     baseURL: string,
-    httpClient?: IHTTPClient
+    httpClient?: IHTTPClient,
+    timeout?: number
 };
 
 export type NavigationItemMeta = {

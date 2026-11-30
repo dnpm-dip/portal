@@ -58,6 +58,7 @@ export default defineComponent({
         const load = async () => {
             try {
                 let response : QueryTherapyRecommendedFilter;
+
                 if (props.type === 'recommended') {
                     response = await httpClient.query.getTherapyRecommendedFilter(props.queryId);
                 } else {
@@ -88,6 +89,7 @@ export default defineComponent({
             }
 
             let startIndex : number;
+
             if (offset.value > 0) {
                 startIndex = offset.value - 1;
             } else {
@@ -130,16 +132,20 @@ export default defineComponent({
             items.value = storeItems;
 
             const [item] = storeItems;
-            if (item) {
-                const index = itemsAvailable.value.findIndex((el) => el.id === item);
-                if (index === -1) {
-                    return;
-                }
 
-                offset.value = index === 0 ?
-                    0 :
-                    Math.floor((index + 1) / limit.value) * limit.value;
+            if (!item) {
+                return;
             }
+
+            const index = itemsAvailable.value.findIndex((el) => el.id === item);
+
+            if (index === -1) {
+                return;
+            }
+
+            offset.value = index === 0 ?
+                0 :
+                Math.floor((index + 1) / limit.value) * limit.value;
         };
 
         const listenForFilterUpdates = ref(true);
@@ -165,6 +171,7 @@ export default defineComponent({
             if (itemsAvailable.value.length !== items.value.length) {
                 for (let i = 0; i < items.value.length; i++) {
                     const entry = itemsAvailable.value.find((el) => el.id === items.value[i]);
+
                     if (!entry) {
                         continue;
                     }

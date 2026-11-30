@@ -39,7 +39,7 @@ export default defineComponent({
                 error.value = null;
                 data.value = await api.query.getDiagnostics(props.queryId, queryFilterStore.buildURLRecord());
             } catch (e) {
-                error.value = e instanceof Error ? e : new Error('Failed to load diagnostics');
+                error.value = Error.isError(e) ? e : new Error('Failed to load diagnostics');
             }
         });
 

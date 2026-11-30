@@ -8,9 +8,14 @@ import type { InstallOptions } from './types';
 export function install(app: App, options: InstallOptions) : void {
     app.component('DKVTable', DKVTable);
 
-    installHTTPClient(app, { baseURL: options.baseURL, client: options.httpClient });
+    installHTTPClient(app, {
+        baseURL: options.baseURL,
+        client: options.httpClient,
+        timeout: options.timeout,
+    });
 
     const queryEventBus = createQueryEventBus();
+
     provideQueryEventBus(queryEventBus, app);
 
     installQueryFilterStore(app, { queryEventBus });

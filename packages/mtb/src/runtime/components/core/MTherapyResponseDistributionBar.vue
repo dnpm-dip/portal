@@ -30,6 +30,7 @@ export default defineComponent({
 
             for (let i = 0; i < props.distribution.elements.length; i++) {
                 const element = props.distribution.elements[i];
+
                 if (!element) {
                     continue;
                 }

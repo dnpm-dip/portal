@@ -1,9 +1,6 @@
 import type { IHTTPClient } from '@dnpm-dip/http-kit';
 import type { ConnectionReport } from '../../domains/connection-report';
-
-export interface IAdminAPIClient {
-    getConnectionReport() : Promise<ConnectionReport>;
-}
+import type { IAdminAPIClient } from './types';
 
 export class AdminHTTPClient implements IAdminAPIClient {
     protected client: IHTTPClient;
@@ -14,6 +11,7 @@ export class AdminHTTPClient implements IAdminAPIClient {
 
     async getConnectionReport() : Promise<ConnectionReport> {
         const response = await this.client.get('admin/connection-report');
+
         return response.data;
     }
 }

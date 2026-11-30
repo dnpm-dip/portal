@@ -1,8 +1,9 @@
-import { isClientError } from 'hapic';
+import { isClientError, isClientErrorDueTimeout } from 'hapic';
 import { h } from 'vue';
 import type { VNodeArrayChildren, VNodeChild } from 'vue';
 import { VCAlert } from '@vuecs/elements';
 import { APIClientErrorIssueSeverity, extractAPIClientErrorIssues } from '@dnpm-dip/http-kit';
+import { HTTP_CLIENT_TIMEOUT_MESSAGE } from '../http-client';
 import { hasNormalizedSlot, normalizeSlot } from '../utils';
 import type {
     ErrorCollectionSlotProps,
@@ -25,8 +26,14 @@ const toAlertColor = (severity: APIClientErrorIssueSeverity) => {
 export function renderError(context: ErrorRenderContext) : VNodeChild {
     const data : ErrorRenderElement[] = [];
 
-    if (isClientError(context.error)) {
+    if (isClientErrorDueTimeout(context.error)) {
+        data.push({
+            message: HTTP_CLIENT_TIMEOUT_MESSAGE,
+            severity: APIClientErrorIssueSeverity.ERROR,
+        });
+    } else if (isClientError(context.error)) {
         const issues = extractAPIClientErrorIssues(context.error);
+
         for (const issue of issues) {
             data.push({
                 severity: issue.severity,

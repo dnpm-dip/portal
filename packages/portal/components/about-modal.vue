@@ -26,7 +26,7 @@ const tools = TOOLS;
                 <h6 class="mb-0">
                     Über
                 </h6>
-                <VCModalClose class="cursor-pointer border-0 bg-transparent text-fg-muted hover:text-fg" />
+                <VCModalClose class="border-0 bg-transparent text-fg-muted hover:text-fg" />
             </div>
             <div class="px-4 py-3 text-sm">
                 <div class="mb-3 flex items-center gap-3">

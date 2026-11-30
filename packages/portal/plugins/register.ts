@@ -16,6 +16,7 @@ import { Navigation, provideNavigation } from '../core';
 import { useModuleStore } from '../stores/modules';
 
 declare module '#app' {
+    // eslint-disable-next-line @typescript-eslint/naming-convention
     interface RuntimeNuxtHooks {
         'register': (element: ModuleMeta) => HookResult
     }
@@ -71,6 +72,7 @@ export default defineNuxtPlugin<Record<string, any>>({
         const moduleStore = useModuleStore(nuxt.$pinia as Pinia);
 
         const navigation = new Navigation(authStore);
+
         provideNavigation(navigation, nuxt.vueApp);
 
         nuxt.hook('register', (context: ModuleMeta) => {

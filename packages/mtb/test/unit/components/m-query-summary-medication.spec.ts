@@ -70,7 +70,9 @@ async function mountSummary(entity = summary) {
             eventBus = injectQueryEventBus(app);
         },
     });
+
     await flushPromises();
+
     return {
         ...mounted, 
         store: store!, 
@@ -97,6 +99,7 @@ describe('MQuerySummaryMedication', () => {
         expect(distribution().props('data')).toEqual(summary.recommendations.distributionBySupportingVariant[0]!.value.elements);
 
         const alterations = card().findAllComponents(DQuerySummaryGrouped)[1]!;
+
         expect(alterations.findComponent(VCFormSelectSearch).props('options')).toEqual([
             { value: 0, label: 'Alle Alterationen' },
             { value: 1, label: 'PTEN R130Q' },
@@ -122,6 +125,7 @@ describe('MQuerySummaryMedication', () => {
     it('should reset alteration selection when switching genes and support genes without children', async () => {
         const { wrapper } = await mountSummary();
         const selectors = () => wrapper.findAllComponents(DQuerySummaryGrouped);
+
         selectors()[1]!.findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', 2);
         await flushPromises();
 
@@ -141,11 +145,13 @@ describe('MQuerySummaryMedication', () => {
     it('should refresh the selected alteration distribution when the query results change', async () => {
         const entity = structuredClone(summary);
         const { wrapper, eventBus } = await mountSummary(entity);
+
         wrapper.findAllComponents(DQuerySummaryGrouped)[1]!
             .findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', 1);
         await flushPromises();
 
         const distribution = entity.recommendations.distributionBySupportingVariant[0]!.children![0]!.value;
+
         distribution.total = 4;
         distribution.elements[0]!.value = { count: 4, percent: 100 };
         eventBus.emit(QueryEventBusEventName.SESSION_UPDATED);
@@ -160,10 +166,12 @@ describe('MQuerySummaryMedication', () => {
         const entity = structuredClone(summary);
         const { wrapper, eventBus } = await mountSummary(entity);
         const selectors = () => wrapper.findAllComponents(DQuerySummaryGrouped);
+
         selectors()[1]!.findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', 1);
         await flushPromises();
 
         const pten = entity.recommendations.distributionBySupportingVariant[0]!;
+
         entity.recommendations.distributionBySupportingVariant.reverse();
         pten.children!.reverse();
         pten.children![1]!.value.total = 7;
@@ -179,6 +187,7 @@ describe('MQuerySummaryMedication', () => {
     it.each([1, 2])('should return to gene totals when selected alteration %i disappears', async (index) => {
         const entity = structuredClone(summary);
         const { wrapper, eventBus } = await mountSummary(entity);
+
         wrapper.findAllComponents(DQuerySummaryGrouped)[1]!
             .findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', index);
         await flushPromises();
@@ -198,6 +207,7 @@ describe('MQuerySummaryMedication', () => {
 
     it('should still apply the medication filter from an alteration distribution', async () => {
         const { wrapper, store } = await mountSummary();
+
         wrapper.findAllComponents(DQuerySummaryGrouped)[1]!
             .findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', 1);
         await flushPromises();

@@ -5,19 +5,11 @@ import vuecs from '@vuecs/core';
 import { createPinia } from 'pinia';
 import type { App, Component } from 'vue';
 import { createFakeClient } from '@dnpm-dip/http-kit/testing';
-import type { FakeClient, FakeHandlerMap } from '@dnpm-dip/http-kit/testing';
+import type { FakeHandlerMap } from '@dnpm-dip/http-kit/testing';
 import { install } from '../install';
+import type { MountOptions } from './types';
 
 const noop = () => undefined;
-
-export type MountOptions = {
-    /**
-     * Runs against the app BEFORE mount, so whatever it provides is visible
-     * to the component's setup(). Feature modules use it to provide their own
-     * client on top of the base one — providing after mount would be too late.
-     */
-    onApp?: (app: App, client: FakeClient) => void
-};
 
 export function mountComponent(
     component: Component,

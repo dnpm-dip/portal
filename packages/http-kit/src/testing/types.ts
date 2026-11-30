@@ -16,3 +16,8 @@ export type FakeClientOptions = HTTPClientOptions & {
     handlers?: FakeHandlerMap,
     fallback?: FakeHandler
 };
+
+export type RouteMatch = {
+    handler: FakeHandler,
+    params: Record<string, string>
+};

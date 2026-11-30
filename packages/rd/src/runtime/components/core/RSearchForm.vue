@@ -80,7 +80,9 @@ export default defineComponent({
         });
 
         const reset = async () => {
-            if (busy.value) return;
+            if (busy.value) {
+                return;
+            }
 
             busy.value = true;
 
@@ -101,6 +103,7 @@ export default defineComponent({
                         const data: QueryCriteriaVariant<string> = {};
 
                         const keys = Object.keys(variant);
+
                         for (const key of keys) {
                             data[key as keyof typeof data] = variant[key as keyof QueryCriteriaVariant]?.code;
                         }
@@ -140,9 +143,11 @@ export default defineComponent({
 
         const buildCriteria = () : QueryCriteria => {
             const payload : QueryCriteria = {};
+
             if (variants.value.length > 0) {
                 for (const entry of variants.value) {
                     const variant = entry.data;
+
                     if (!variant) {
                         continue;
                     }
@@ -153,6 +158,7 @@ export default defineComponent({
 
                     for (const key of keys) {
                         const code = variant[key as keyof typeof variant];
+
                         if (code && code.length > 0) {
                             group[key] = { code };
                             isValid = true;
@@ -199,7 +205,9 @@ export default defineComponent({
         };
 
         const submit = async () => {
-            if (busy.value) return;
+            if (busy.value) {
+                return;
+            }
 
             busy.value = true;
 
@@ -227,7 +235,7 @@ export default defineComponent({
                     emit('created', query);
                 }
             } catch (e) {
-                if (e instanceof Error) {
+                if (Error.isError(e)) {
                     emit('failed', e);
                 }
             } finally {

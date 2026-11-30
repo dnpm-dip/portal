@@ -20,12 +20,14 @@ export function queryGeneAlterationToString(entity: QueryGeneAlteration): string
             const cnvType = typeof entity.copyNumberType === 'string' ?
                 entity.copyNumberType :
                 codingToString(entity.copyNumberType);
+
             return `${codingToString(entity.gene)} ${cnvType || 'CNV'}`;
         }
         case 'Fusion': {
             const partner = typeof entity.partner === 'string' ?
                 entity.partner :
                 codingToString(entity.partner);
+
             return `${codingToString(entity.gene)}-${partner || '?'} Fusion`;
         }
         default:

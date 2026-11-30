@@ -18,6 +18,7 @@ describe('extractAPIClientErrorIssues', () => {
         });
 
         let error : unknown;
+
         try {
             await client.site.getItems('mtb');
         } catch (e) {
@@ -39,6 +40,7 @@ describe('extractAPIClientErrorIssues', () => {
         const client = createFakeClient({ handlers: { 'GET /mtb/sites': () => fakeResponse(500, { message: 'Interner Fehler' }) } });
 
         let error : unknown;
+
         try {
             await client.site.getItems('mtb');
         } catch (e) {

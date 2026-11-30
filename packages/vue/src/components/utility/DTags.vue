@@ -54,6 +54,7 @@ export default defineComponent({
 
         const drop = (value: string) => {
             const index = tags.value.findIndex((el) => el.value === value);
+
             if (index !== -1) {
                 if (!props.emitOnly) {
                     tags.value.splice(index, 1);

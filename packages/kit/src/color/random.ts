@@ -11,11 +11,13 @@ import type { RGB } from './types';
 export function generateRandomColorTuple(slices = 6) : [RGB, RGB] {
     const sectionSize = Math.floor(360 / slices);
     let section : number;
+
     if (slices === 1) {
         section = 0;
     } else {
         section = Math.round(Math.random() * slices);
     }
+
     const sectionMin = sectionSize * section;
     const sectionMax = Math.min(sectionMin + sectionSize, 360);
 

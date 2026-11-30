@@ -53,7 +53,9 @@ export function createResourceRecordManager<
     });
 
     const load : ResourceRecordFn = async (reset?: boolean) => {
-        if (loading.value || busy.value) return;
+        if (loading.value || busy.value) {
+            return;
+        }
 
         if (!reset && data.value) {
             if (context.emit) {

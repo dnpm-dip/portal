@@ -51,11 +51,13 @@ export default defineComponent({
             entity.value = data;
         } catch {
             await navigateTo({ path: '/admin/clients' });
+
             throw createError({});
         }
 
         const items = computed<NavigationItem[]>(() => {
             const base = `/admin/clients/${entity.value.id}`;
+
             return [
                 {
                     name: '',

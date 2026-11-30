@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { PaginationMeta } from '@vuecs/pagination';
 import { VCPagination } from '@vuecs/pagination';
-import { VCAlert } from '@vuecs/elements';
+import { VCEmptyState } from '@vuecs/elements';
 import { VCIcon } from '@vuecs/icon';
 import { VCPlaceholder } from '@vuecs/placeholder';
 import {
@@ -23,7 +23,7 @@ export default defineNuxtComponent({
     components: {
         QueryPatientMatchEntity,
         QueryPatientMatchList,
-        VCAlert,
+        VCEmptyState,
         VCIcon,
         VCPagination,
         VCPlaceholder,
@@ -125,13 +125,13 @@ export default defineNuxtComponent({
                     </div>
                 </template>
                 <template v-else-if="!props.busy">
-                    <VCAlert
-                        color="info"
-                        variant="soft"
-                        size="sm"
-                    >
-                        Es wurden keine Patienten gefunden, die die Suchkriterien erfüllen.
-                    </VCAlert>
+                    <VCEmptyState
+                        variant="noResults"
+                        icon="fa6-solid:user-injured"
+                        title="Keine Patienten gefunden"
+                        description="Es wurden keine Patienten gefunden, die die Suchkriterien erfüllen."
+                        action-label=""
+                    />
                 </template>
                 <VCPagination
                     class="mt-3"

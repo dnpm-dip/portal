@@ -1,6 +1,6 @@
 <script lang="ts">
 import { DFact } from '@dnpm-dip/vue';
-import { VCAlert } from '@vuecs/elements';
+import { VCEmptyState } from '@vuecs/elements';
 import { VCIcon } from '@vuecs/icon';
 import type { PropType } from 'vue';
 import { defineNuxtComponent } from '#app';
@@ -37,7 +37,7 @@ const CONSENT_MISSING_LABELS: Record<string, string> = {
 export default defineNuxtComponent({
     components: {
         DFact,
-        VCAlert,
+        VCEmptyState,
         VCIcon,
     },
     props: {
@@ -179,12 +179,10 @@ export default defineNuxtComponent({
         </template>
     </template>
     <template v-else>
-        <VCAlert
-            color="info"
-            variant="soft"
-            size="sm"
-        >
-            Es sind keine Metadaten vorhanden.
-        </VCAlert>
+        <VCEmptyState
+            icon="fa6-solid:folder-open"
+            title="Keine Metadaten"
+            description="Es sind keine Metadaten vorhanden."
+        />
     </template>
 </template>

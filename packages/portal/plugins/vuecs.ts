@@ -1,4 +1,9 @@
-import { buildSubmitButtonDefaults, injectTranslatorLocale } from '@authup/client-web-kit';
+import {
+    buildEmptyStateDefaults,
+    buildSubmitButtonDefaults,
+    injectTranslatorLocale,
+    runInAppScope,
+} from '@authup/client-web-kit';
 import { createValidup } from '@validup/vue';
 import { OptionalValue } from 'validup';
 import { de } from 'date-fns/locale/de';
@@ -37,13 +42,17 @@ export default defineNuxtPlugin({
         // 2.1+ reads the active locale via `useLocale()` — its per-package
         // `injectLocale()` ref was removed.
         const locale = injectTranslatorLocale();
+
         locale.value = 'de';
 
         app.use(vuecs, {
             themes: [clientWebKitTheme(), dnpmTheme()],
             icons: [fontAwesome()],
             config: { locale },
-            defaults: { submitButton: buildSubmitButtonDefaults() },
+            defaults: runInAppScope(app, () => ({
+                submitButton: buildSubmitButtonDefaults(),
+                emptyState: buildEmptyStateDefaults(),
+            })),
         });
 
         app.use(createValidup({

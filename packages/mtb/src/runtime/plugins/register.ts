@@ -12,6 +12,7 @@ import { defineNuxtPlugin } from '#imports';
 import { PermissionName } from '../domains';
 
 declare module '#app' {
+    // eslint-disable-next-line @typescript-eslint/naming-convention
     interface RuntimeNuxtHooks {
         'register': (element: ModuleMeta) => HookResult
     }

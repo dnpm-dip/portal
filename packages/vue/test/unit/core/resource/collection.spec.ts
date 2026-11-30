@@ -62,7 +62,11 @@ describe('createResourceCollectionManager', () => {
 
         const { wrapper } = mountCollection(
             async () => ({ data: [{ id: '1', name: 'A' }, { id: '2', name: 'B' }], total: 2 }),
-            { default: defaultSlot((props) => { slotProps = props; }) },
+            {
+                default: defaultSlot((props) => {
+                    slotProps = props; 
+                }), 
+            },
         );
 
         await flushPromises();
@@ -99,7 +103,11 @@ describe('createResourceCollectionManager', () => {
 
                 return { data: [], total: 0 };
             },
-            { default: defaultSlot((props) => { slotProps = props; }) },
+            {
+                default: defaultSlot((props) => {
+                    slotProps = props; 
+                }), 
+            },
         );
 
         await flushPromises();
@@ -144,7 +152,9 @@ describe('createResourceCollectionManager', () => {
         const error = new Error('Laden fehlgeschlagen');
 
         const { wrapper, host } = mountCollection(
-            async () => { throw error; },
+            async () => {
+                throw error; 
+            },
             { default: defaultSlot() },
         );
 
@@ -160,7 +170,11 @@ describe('createResourceCollectionManager', () => {
 
         const { wrapper, host } = mountCollection(
             async () => ({ data: [{ id: '1', name: 'A' }], total: 1 }),
-            { default: defaultSlot((props) => { slotProps = props; }) },
+            {
+                default: defaultSlot((props) => {
+                    slotProps = props; 
+                }), 
+            },
         );
 
         await flushPromises();
@@ -178,7 +192,11 @@ describe('createResourceCollectionManager', () => {
 
         const { wrapper, host } = mountCollection(
             async () => ({ data: [{ id: '1', name: 'A' }, { id: '2', name: 'B' }], total: 2 }),
-            { default: defaultSlot((props) => { slotProps = props; }) },
+            {
+                default: defaultSlot((props) => {
+                    slotProps = props; 
+                }), 
+            },
         );
 
         await flushPromises();
@@ -196,7 +214,11 @@ describe('createResourceCollectionManager', () => {
 
         const { wrapper, host } = mountCollection(
             async () => ({ data: [{ id: '1', name: 'A' }], total: 1 }),
-            { default: defaultSlot((props) => { slotProps = props; }) },
+            {
+                default: defaultSlot((props) => {
+                    slotProps = props; 
+                }), 
+            },
         );
 
         await flushPromises();
@@ -215,7 +237,11 @@ describe('createResourceCollectionManager', () => {
 
         const { wrapper, host } = mountCollection(
             async () => ({ data: [{ id: '1', name: 'A' }, { id: '2', name: 'B' }], total: 2 }),
-            { default: defaultSlot((props) => { slotProps = props; }) },
+            {
+                default: defaultSlot((props) => {
+                    slotProps = props; 
+                }), 
+            },
         );
 
         await flushPromises();

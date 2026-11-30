@@ -14,6 +14,7 @@ const StoreSymbol = Symbol.for('QueryFilterStore');
 
 export function useQueryFilterStore(pinia?: Pinia, app?: App) : QueryFilterStore {
     const instance = injectQueryFilterStore(app);
+
     if (!instance) {
         throw new Error('The store has not been injected in the app context.');
     }
@@ -23,6 +24,7 @@ export function useQueryFilterStore(pinia?: Pinia, app?: App) : QueryFilterStore
 
 export function injectQueryFilterStore(app?: App) : QueryFilterStoreDefinition {
     const instance = inject<QueryFilterStoreDefinition>(StoreSymbol, app);
+
     if (!instance) {
         throw new Error('The store has not been injected in the app context.');
     }

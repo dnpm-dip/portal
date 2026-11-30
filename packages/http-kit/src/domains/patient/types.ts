@@ -1,6 +1,6 @@
 import type { Address } from '../address';
 import type { Coding } from '../coding';
-import type { Reference } from '../core';
+import type { Reference } from '../types';
 import type { MinMaxRange } from '../utility';
 
 export type PatientInsurance = {

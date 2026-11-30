@@ -44,10 +44,12 @@ export default defineComponent({
         const load = wrapFnWithBusyState(busy, async () => {
             try {
                 error.value = null;
+
                 const response = await api.query.getGeneAlterationDistributions(props.queryId, queryFilterStore.buildURLRecord());
+
                 data.value = response.entries;
             } catch (e) {
-                error.value = e instanceof Error ? e : new Error('Failed to load gene alteration distributions');
+                error.value = Error.isError(e) ? e : new Error('Failed to load gene alteration distributions');
             }
         });
 

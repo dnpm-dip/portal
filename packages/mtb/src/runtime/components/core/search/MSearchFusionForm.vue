@@ -41,7 +41,9 @@ export default defineComponent({
         });
 
         const init = () => {
-            if (!props.entity) return;
+            if (!props.entity) {
+                return;
+            }
 
             form.partner = props.entity?.partner?.code || '';
         };

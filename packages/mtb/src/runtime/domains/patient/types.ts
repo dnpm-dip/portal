@@ -349,6 +349,7 @@ type ProteinExpression = {
     tcScore?: Coding,
 };
 
+// eslint-disable-next-line @typescript-eslint/naming-convention
 type IHCReport = {
     id: string,
     patient: Reference,

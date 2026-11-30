@@ -71,10 +71,12 @@ export default defineComponent({
         const render = () => {
             if (!item.value) {
                 reset();
+
                 return;
             }
 
             const index = props.items?.findIndex((entry) => isEqual(entry.key, item.value?.key)) ?? -1;
+
             if (index === -1) {
                 reset();
             } else {

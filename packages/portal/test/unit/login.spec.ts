@@ -39,6 +39,7 @@ vi.mock('@dnpm-dip/vue', async (importOriginal) => ({
 beforeEach(() => {
     window.location.href = 'https://portal.example/login';
     sessionStorage.clear();
+
     for (const key of Object.keys(query)) {
         delete query[key];
     }
@@ -47,9 +48,12 @@ beforeEach(() => {
 it.each([
     [{}, null],
     [{ redirect: '/mtb?existing=1#results', site: ['a', null, 'b'] }, '/mtb?existing=1&site=a&site=b#results'],
-    [{ redirect: 'https://external.example/rd' }, '/rd'],
+    [{ redirect: 'https://external.example/rd' }, null],
+    [{ redirect: '//external.example/rd' }, null],
+    [{ redirect: '/logout' }, null],
 ])('carries a local post-login destination in the saved and sent callback URI (%j)', async (input, destination) => {
     Object.assign(query, input);
+
     const wrapper = mount(Login, {
         global: {
             stubs: {
@@ -59,16 +63,20 @@ it.each([
             },
         },
     });
+
     await wrapper.get('button').trigger('click');
     await flushPromises();
 
     const request = loadAuthorizationRequest();
+
     expect(request).toMatchObject({
         state: 'state',
         code_verifier: 'verifier',
         client_id: 'admin-console',
     });
+
     const callback = new URL(request!.redirect_uri);
+
     expect(callback.origin).toBe('https://portal.example');
     expect(callback.pathname).toBe('/login/callback');
     expect(callback.searchParams.get('redirect')).toBe(destination);

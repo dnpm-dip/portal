@@ -113,7 +113,9 @@ export default defineComponent({
         const responses = ref<string[]>([]);
 
         const reset = async () => {
-            if (busy.value) return;
+            if (busy.value) {
+                return;
+            }
 
             busy.value = true;
 
@@ -243,6 +245,7 @@ export default defineComponent({
                 const mutationItems = mutations.value.map(
                     (item) => item.data,
                 ).filter((item): item is QueryGeneAlterationCriteria<Coding> => item != null);
+
                 if (mutationItems.length > 0) {
                     payload.geneAlterations = {
                         items: mutationItems,
@@ -268,7 +271,9 @@ export default defineComponent({
         const hasCriteria = computed(() => Object.keys(buildCriteria()).length > 0);
 
         const submit = async () => {
-            if (busy.value || !hasCriteria.value) return;
+            if (busy.value || !hasCriteria.value) {
+                return;
+            }
 
             busy.value = true;
             // await new Promise((resolve) => setTimeout(resolve, 10_000));
@@ -297,7 +302,7 @@ export default defineComponent({
                     emit('created', query);
                 }
             } catch (e) {
-                if (e instanceof Error) {
+                if (Error.isError(e)) {
                     emit('failed', e);
                 }
             } finally {

@@ -78,6 +78,7 @@ export default defineComponent({
 
                     mutationData.value = { type: QueryMutationType.CNV };
                     mutationType.value = QueryMutationType.CNV;
+
                     break;
                 }
                 case QueryMutationType.SNV: {
@@ -85,6 +86,7 @@ export default defineComponent({
 
                     mutationData.value = { type: QueryMutationType.SNV };
                     mutationType.value = QueryMutationType.SNV;
+
                     break;
                 }
                 case QueryMutationType.FUSION: {
@@ -92,6 +94,7 @@ export default defineComponent({
 
                     mutationData.value = { type: QueryMutationType.FUSION };
                     mutationType.value = QueryMutationType.FUSION;
+
                     break;
                 }
 
@@ -99,6 +102,7 @@ export default defineComponent({
                     comp.value = null;
                     mutationData.value = null;
                     mutationType.value = null;
+
                     break;
                 }
             }

@@ -18,6 +18,7 @@ export async function registerPages(ctx: PagesRegisterContext) {
     const files = await resolveFiles(directory, '**/*{.vue,.ts}');
 
     let prefix : string = ctx.baseURL;
+
     if (prefix.endsWith('/')) {
         prefix = prefix.substring(0, prefix.length - 1);
     }

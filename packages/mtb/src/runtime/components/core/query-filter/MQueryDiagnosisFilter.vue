@@ -52,6 +52,7 @@ export default defineComponent({
         const load = async () => {
             try {
                 const response = await httpClient.query.getDiagnosisFilter(props.queryId);
+
                 if (
                     response &&
                     response.code
@@ -76,6 +77,7 @@ export default defineComponent({
             }
 
             let startIndex : number;
+
             if (offset.value > 0) {
                 startIndex = offset.value - 1;
             } else {
@@ -109,16 +111,20 @@ export default defineComponent({
             items.value = storeItems;
 
             const [item] = storeItems;
-            if (item) {
-                const index = itemsAvailable.value.findIndex((el) => el.code === item);
-                if (index === -1) {
-                    return;
-                }
 
-                offset.value = index === 0 ?
-                    0 :
-                    Math.floor((index + 1) / limit.value) * limit.value;
+            if (!item) {
+                return;
             }
+
+            const index = itemsAvailable.value.findIndex((el) => el.code === item);
+
+            if (index === -1) {
+                return;
+            }
+
+            offset.value = index === 0 ?
+                0 :
+                Math.floor((index + 1) / limit.value) * limit.value;
         };
 
         const listenForFilterUpdates = ref(true);

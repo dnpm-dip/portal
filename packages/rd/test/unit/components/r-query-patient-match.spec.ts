@@ -87,6 +87,7 @@ describe('RQueryPatientMatch', () => {
         const { wrapper } = mountPatientMatch();
 
         const toggle = wrapper.find('[aria-label="Kriterien ein-/ausklappen"]');
+
         await toggle.trigger('click');
 
         expect(wrapper.text()).not.toContain('ORPHA:98896');

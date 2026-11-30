@@ -41,11 +41,13 @@ export function extractCodeFromCodingsRecord(
             output[key] = value
                 .filter((v) => isCoding(v))
                 .map((v) => v.code);
+
             continue;
         }
 
         if (isCoding(value)) {
             output[key] = value.code;
+
             continue;
         }
 
@@ -64,19 +66,23 @@ function isFormSelectOption(input: unknown) : input is FormSelectOption {
 
 export function buildCodingsRecord(input: Record<string, any>) : Record<string, any> {
     const output : Record<string, any> = {};
+
     for (const [key, value] of Object.entries(input)) {
         if (Array.isArray(value)) {
             output[key] = value.map((v) => ({ code: isFormSelectOption(v) ? v.value : v } satisfies Coding));
+
             continue;
         }
 
         if (isCoding(value)) {
             output[key] = { code: value.code } satisfies Coding;
+
             continue;
         }
 
         if (isFormSelectOption(value)) {
             output[key] = { code: `${value.value}` } satisfies Coding;
+
             continue;
         }
 
@@ -85,6 +91,7 @@ export function buildCodingsRecord(input: Record<string, any>) : Record<string, 
             value.length > 0
         ) {
             output[key] = { code: value } satisfies Coding;
+
             continue;
         }
 
@@ -92,12 +99,15 @@ export function buildCodingsRecord(input: Record<string, any>) : Record<string, 
             output[key] = value;
         }
     }
+
     return output;
 }
 
 export function serializeCoding(coding: Coding) {
     const parts: string[] = [];
+
     parts.push(`${coding.code}`);
+
     if (coding.system) {
         parts.push(coding.system);
 

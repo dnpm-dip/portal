@@ -136,7 +136,11 @@ describe('createResourceRecordManager', () => {
         const { wrapper } = mountRecord({
             data: ref({ id: 'record-2', name: 'Vorgeladen' }),
             load: async (id: string) => ({ id, name: 'Nachgeladen' }),
-        }, { default: defaultSlot((props) => { slotProps = props; }) });
+        }, {
+            default: defaultSlot((props) => {
+                slotProps = props; 
+            }), 
+        });
 
         await flushPromises();
 
@@ -171,7 +175,9 @@ describe('createResourceRecordManager', () => {
 
         const { wrapper, host } = mountRecord({
             id: 'record-1',
-            load: async () => { throw error; },
+            load: async () => {
+                throw error; 
+            },
         }, { default: defaultSlot() });
 
         await flushPromises();
@@ -194,7 +200,11 @@ describe('createResourceRecordManager', () => {
 
                 return { id, name: 'Bericht' };
             },
-        }, { default: defaultSlot((props) => { slotProps = props; }) });
+        }, {
+            default: defaultSlot((props) => {
+                slotProps = props; 
+            }), 
+        });
 
         await flushPromises();
 
@@ -211,7 +221,11 @@ describe('createResourceRecordManager', () => {
         const { wrapper, host } = mountRecord({
             id: 'record-1',
             load: async (id: string) => ({ id, name: 'Bericht' }),
-        }, { default: defaultSlot((props) => { slotProps = props; }) });
+        }, {
+            default: defaultSlot((props) => {
+                slotProps = props; 
+            }), 
+        });
 
         await flushPromises();
 

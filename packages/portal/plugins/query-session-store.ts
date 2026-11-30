@@ -25,6 +25,7 @@ export default defineNuxtPlugin({
         eventBus.on(QueryEventBusEventName.SESSION_EXPIRING, async (session, useCase) => {
             if (!useCase) {
                 eventBus.emit(QueryEventBusEventName.SESSION_REFRESH_FAILED, session, useCase);
+
                 return;
             }
 

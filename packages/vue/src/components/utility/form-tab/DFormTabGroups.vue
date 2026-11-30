@@ -44,7 +44,9 @@ export default defineComponent({
         };
 
         const init = () => {
-            if (!props.modelValue) return;
+            if (!props.modelValue) {
+                return;
+            }
 
             items.value = props.modelValue.map((el, index) => {
                 const item: FormTab = {
@@ -91,6 +93,7 @@ export default defineComponent({
             if (items.value.length === props.minItems) {
                 if (index === 0 && items.value.length === 1) {
                     const first = items.value[index];
+
                     if (first) {
                         first.data = null;
                         first.label = props.label;
@@ -108,12 +111,14 @@ export default defineComponent({
 
             for (let i = 0; i < items.value.length; i++) {
                 const item = items.value[i];
+
                 if (item) {
                     item.index = i;
                 }
             }
 
             const nextIndex = index - 1;
+
             currentIndex.value = nextIndex < 0 ? 0 : nextIndex;
 
             emit('update:modelValue', items.value);

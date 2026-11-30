@@ -2,5 +2,6 @@ import type { IHTTPClient } from '@dnpm-dip/http-kit';
 
 export type BaseHTTPClientInstallOptions = {
     baseURL?: string,
-    client?: IHTTPClient
+    client?: IHTTPClient,
+    timeout?: number
 };

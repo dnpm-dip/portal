@@ -1,9 +1,5 @@
 import { isObject } from '@dnpm-dip/kit';
-
-export type MinMaxRange = {
-    min: number,
-    max: number
-};
+import type { MinMaxRange } from './types';
 
 export function isMinMaxRange(input: unknown): input is MinMaxRange {
     return isObject(input) &&

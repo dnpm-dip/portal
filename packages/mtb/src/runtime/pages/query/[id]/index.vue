@@ -56,6 +56,7 @@ export default defineNuxtComponent({
             }
 
             const keys = Object.keys(props.entity.criteria);
+
             return keys.length > 0;
         });
 

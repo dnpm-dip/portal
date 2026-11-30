@@ -14,6 +14,7 @@ const StoreSymbol = Symbol.for('QuerySessionStore');
 
 export function useQuerySessionStore(pinia?: Pinia, app?: App) : QuerySessionStore {
     const instance = injectQuerySessionStore(app);
+
     if (!instance) {
         throw new Error('The store has not been injected in the app context.');
     }
@@ -23,6 +24,7 @@ export function useQuerySessionStore(pinia?: Pinia, app?: App) : QuerySessionSto
 
 export function injectQuerySessionStore(app?: App) : QuerySessionStoreDefinition {
     const instance = inject<QuerySessionStoreDefinition>(StoreSymbol, app);
+
     if (!instance) {
         throw new Error('The store has not been injected in the app context.');
     }

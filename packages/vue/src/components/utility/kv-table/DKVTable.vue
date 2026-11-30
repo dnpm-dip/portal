@@ -122,6 +122,7 @@ export default defineComponent({
             if (props.columns) {
                 return props.columns(props.level).map((column) => {
                     const defaults = COLUMN_DEFAULTS[column.key];
+
                     return {
                         key: column.key,
                         label: column.label ?? defaults.label,
@@ -132,6 +133,7 @@ export default defineComponent({
             }
 
             const result: TableColumn[] = [];
+
             if (!props.keyHidden) {
                 result.push({
                     key: 'key',
@@ -140,6 +142,7 @@ export default defineComponent({
                     cellClass: COLUMN_DEFAULTS.key.cellClass,
                 });
             }
+
             if (!props.valueHidden) {
                 result.push({
                     key: 'value',
@@ -148,6 +151,7 @@ export default defineComponent({
                     cellClass: COLUMN_DEFAULTS.value.cellClass,
                 });
             }
+
             if (!props.percentHidden) {
                 result.push({
                     key: 'percent',
@@ -156,6 +160,7 @@ export default defineComponent({
                     cellClass: COLUMN_DEFAULTS.percent.cellClass,
                 });
             }
+
             return result;
         });
 
@@ -165,14 +170,17 @@ export default defineComponent({
 
         const handleItemClick = (key: string) => {
             const index = items.value.findIndex((el) => el.key === key);
+
             if (index === -1) {
                 return;
             }
 
             const record = props.data[index];
+
             if (!record) {
                 return;
             }
+
             const itemKey = record.key;
 
             if (isCoding(itemKey)) {
@@ -183,19 +191,23 @@ export default defineComponent({
 
             if (isMinMaxRange(itemKey)) {
                 emit('clicked', [{ code: itemKey.min }, { code: itemKey.max }]);
+
                 return;
             }
 
             if (typeof itemKey === 'string') {
                 emit('clicked', [{ code: itemKey } satisfies Coding]);
+
                 return;
             }
 
             const value : Coding[] = [];
+
             if (Array.isArray(itemKey)) {
                 for (const k of itemKey) {
                     if (isCoding(k)) {
                         value.push(k);
+
                         continue;
                     }
 

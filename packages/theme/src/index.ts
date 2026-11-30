@@ -1,5 +1,6 @@
 import { defineTheme } from '@vuecs/core';
 
+// eslint-disable-next-line @tada5hi/no-reexport-shims
 export { default as clientWebKitTheme, merge } from '@authup/client-web-kit-theme';
 
 /**

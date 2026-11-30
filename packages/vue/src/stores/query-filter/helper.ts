@@ -10,6 +10,7 @@ import type { QueryFilterItem, QueryFilters } from './types';
 
 export function buildQueryFilterURLValue(items: QueryFilterItem[]) {
     const output : string[] = [];
+
     for (const item of items) {
         if (isCoding(item)) {
             output.push(serializeCoding(item));
@@ -33,7 +34,9 @@ export function buildQueryFiltersURLRecord(items: QueryFilters) {
         if (!filterItems) {
             continue;
         }
+
         const value = buildQueryFilterURLValue(filterItems);
+
         if (value) {
             output[key] = value;
         }

@@ -27,6 +27,7 @@ describe('PreparedQueryAPI', () => {
         await api.create({ criteria: {} });
 
         const body = client.requests[0]?.body as { name?: string };
+
         expect(body.name).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
     });
 

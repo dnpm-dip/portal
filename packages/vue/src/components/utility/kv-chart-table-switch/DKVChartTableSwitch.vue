@@ -11,6 +11,7 @@ import {
     defineComponent,
     ref,
 } from 'vue';
+import { VCFormRadio, VCFormRadioGroup } from '@vuecs/forms';
 import { VCIcon } from '@vuecs/icon';
 import type { KeyValueRecord } from '@dnpm-dip/http-kit';
 import { DKVChart } from '../kv-chart';
@@ -21,6 +22,8 @@ const component = defineComponent({
     components: {
         DKVTable,
         DKVChart,
+        VCFormRadio,
+        VCFormRadioGroup,
         VCIcon,
     },
     props: {
@@ -76,11 +79,7 @@ const component = defineComponent({
     },
     emits: ['clicked'],
     setup(_, { emit }) {
-        const variant = ref('table');
-
-        const setVariant = (input: string) => {
-            variant.value = input;
-        };
+        const variant = ref<'chart' | 'table'>('table');
 
         const handleClick = (key: unknown) => {
             emit('clicked', key);
@@ -90,7 +89,6 @@ const component = defineComponent({
             handleClick,
 
             variant,
-            setVariant,
         };
     },
 });
@@ -101,28 +99,28 @@ export default component as Component;
     <div class="flex flex-col gap-2">
         <div class="flex flex-row">
             <div class="ms-auto">
-                <ul class="nav-pills nav">
-                    <li class="nav-item">
-                        <button
-                            type="button"
-                            class="nav-link px-1.5! py-1.25! text-xs!"
-                            :class="{'router-link-exact-active': variant === 'chart'}"
-                            @click.prevent="setVariant('chart')"
-                        >
+                <VCFormRadioGroup
+                    v-model="variant"
+                    :theme-variant="{ size: 'xs' }"
+                    segmented
+                >
+                    <VCFormRadio
+                        value="chart"
+                        aria-label="Diagramm"
+                    >
+                        <template #label>
                             <VCIcon name="fa6-solid:chart-bar" />
-                        </button>
-                    </li>
-                    <li class="nav-item">
-                        <button
-                            type="button"
-                            class="nav-link px-1.5! py-1.25! text-xs!"
-                            :class="{'router-link-exact-active': variant === 'table'}"
-                            @click.prevent="setVariant('table')"
-                        >
+                        </template>
+                    </VCFormRadio>
+                    <VCFormRadio
+                        value="table"
+                        aria-label="Tabelle"
+                    >
+                        <template #label>
                             <VCIcon name="fa6-solid:table" />
-                        </button>
-                    </li>
-                </ul>
+                        </template>
+                    </VCFormRadio>
+                </VCFormRadioGroup>
             </div>
         </div>
         <div>
