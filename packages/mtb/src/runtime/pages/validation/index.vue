@@ -7,13 +7,13 @@
 <script lang="ts">
 import { defineComponent } from 'vue';
 import { VCIcon } from '@vuecs/icon';
-import { VCAlert } from '@vuecs/elements';
+import { VCEmptyState } from '@vuecs/elements';
 import { DValidationReportCard, DValidations } from '@dnpm-dip/vue';
 
 export default defineComponent({
     components: {
         VCIcon,
-        VCAlert,
+        VCEmptyState,
         DValidationReportCard,
         DValidations,
     },
@@ -62,13 +62,11 @@ export default defineComponent({
                     </div>
                 </template>
                 <template v-else>
-                    <VCAlert
-                        color="info"
-                        variant="soft"
-                        size="sm"
-                    >
-                        Es liegen keine Meldungen vor.
-                    </VCAlert>
+                    <VCEmptyState
+                        icon="fa6-solid:shield"
+                        title="Keine Meldungen"
+                        description="Es liegen keine Meldungen vor."
+                    />
                 </template>
             </template>
         </DValidations>

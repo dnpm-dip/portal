@@ -7,7 +7,7 @@
 <script lang="ts">
 import { usePermissionCheck } from '@authup/client-web-kit';
 import { DConnectionPeerCard } from '@dnpm-dip/vue';
-import { VCAlert } from '@vuecs/elements';
+import { VCEmptyState } from '@vuecs/elements';
 import { VCIcon } from '@vuecs/icon';
 import { defineNuxtComponent } from '#imports';
 import AConnectionReport from '../components/AConnectionReport';
@@ -17,7 +17,7 @@ export default defineNuxtComponent({
     components: {
         AConnectionReport,
         DConnectionPeerCard,
-        VCAlert,
+        VCEmptyState,
         VCIcon,
     },
     setup() {
@@ -73,13 +73,11 @@ export default defineNuxtComponent({
                         </div>
 
                         <template v-if="data.peers.length === 0">
-                            <VCAlert
-                                color="info"
-                                variant="soft"
-                                size="sm"
-                            >
-                                Es sind keine externen Standorte erreichbar.
-                            </VCAlert>
+                            <VCEmptyState
+                                icon="fa6-solid:location-dot"
+                                title="Keine Standorte erreichbar"
+                                description="Es sind keine externen Standorte erreichbar."
+                            />
                         </template>
                     </div>
                 </div>

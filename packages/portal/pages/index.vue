@@ -91,9 +91,11 @@
                 </div>
             </template>
             <template v-else>
-                <p class="text-center text-fg-muted">
-                    Es sind keine Anwendungsfälle registriert.
-                </p>
+                <VCEmptyState
+                    icon="fa6-solid:circle-nodes"
+                    title="Keine Anwendungsfälle"
+                    description="Es sind keine Anwendungsfälle registriert."
+                />
             </template>
         </section>
     </div>
@@ -102,6 +104,7 @@
 import { computed } from 'vue';
 import { ModuleType, PageMetaKey, PageNavigationTopID } from '@dnpm-dip/vue';
 import { storeToRefs } from '@authup/client-web-kit';
+import { VCEmptyState } from '@vuecs/elements';
 import { defineNuxtComponent, definePageMeta } from '#imports';
 import ModuleMetaCard from '../components/ModuleMetaCard.vue';
 import WorldHealth from '../components/svg/WorldHealth';
@@ -110,6 +113,7 @@ import { useModuleStore } from '../stores/modules';
 export default defineNuxtComponent({
     components: {
         ModuleMetaCard,
+        VCEmptyState,
         WorldHealth,
     },
     setup() {
