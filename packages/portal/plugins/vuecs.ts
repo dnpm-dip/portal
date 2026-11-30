@@ -52,6 +52,13 @@ export default defineNuxtPlugin({
             defaults: runInAppScope(app, () => ({
                 submitButton: buildSubmitButtonDefaults(),
                 emptyState: buildEmptyStateDefaults(),
+                pagination: {
+                    firstLabel: 'Erste Seite',
+                    prevLabel: 'Vorherige Seite',
+                    nextLabel: 'Nächste Seite',
+                    lastLabel: 'Letzte Seite',
+                    pageLabel: (page: number) => `Seite ${page}`,
+                },
             })),
         });
 
