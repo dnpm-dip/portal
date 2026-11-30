@@ -5,6 +5,7 @@ import {
     createPKCE,
     createState,
     injectHTTPClient,
+    resolveLoginRedirect,
     saveAuthorizationRequest,
 } from '@authup/client-web-kit';
 import { PageMetaKey, useToast } from '@dnpm-dip/vue';
@@ -43,7 +44,7 @@ export default defineNuxtComponent({
         // The portal origin must be listed in Authup's TRUSTED_ORIGINS (or be
         // the publicUrl origin) so `<portal-origin>/login/callback` is covered
         // by the client's redirect allowlist.
-        const clientId = (runtimeConfig.public.authupClientId as string) || CLIENT_ADMIN_CONSOLE_NAME;
+        const clientId = runtimeConfig.public.authupClientId || CLIENT_ADMIN_CONSOLE_NAME;
 
         // A name-identified client (e.g. the built-in "admin-console") is only
         // resolvable with a realm hint — every realm ships a client with that
@@ -52,7 +53,7 @@ export default defineNuxtComponent({
         // realm UUID or name; dnpm-dip runs a single (master) realm, so we
         // default to REALM_MASTER_NAME and allow an override per deployment
         // (AUTHUP_REALM_ID).
-        const realmId = (runtimeConfig.public.authupRealmId as string) || REALM_MASTER_NAME;
+        const realmId = runtimeConfig.public.authupRealmId || REALM_MASTER_NAME;
 
         const busy = ref(false);
 
@@ -60,6 +61,7 @@ export default defineNuxtComponent({
         // form and the configured identity providers; the portal only starts the flow.
         const startLogin = async () => {
             busy.value = true;
+
             try {
                 const pkce = await createPKCE();
                 const state = createState();
@@ -67,9 +69,13 @@ export default defineNuxtComponent({
 
                 // Preserve the post-login destination AND any sibling query
                 // params on the login URL (e.g. /login?redirect=/mtb&x=1 → /mtb?x=1).
+                // Only a site-relative path outside /login and /logout survives.
                 const { redirect, ...rest } = route.query;
-                if (typeof redirect === 'string') {
-                    const url = new URL(redirect, window.location.origin);
+                const destination = resolveLoginRedirect(redirect);
+
+                if (destination) {
+                    const url = new URL(destination, window.location.origin);
+
                     for (const [key, value] of Object.entries(rest)) {
                         if (Array.isArray(value)) {
                             for (const entry of value) {
@@ -81,8 +87,10 @@ export default defineNuxtComponent({
                             url.searchParams.set(key, value);
                         }
                     }
+
                     callbackURL.searchParams.set('redirect', `${url.pathname}${url.search}${url.hash}`);
                 }
+
                 const redirectUri = callbackURL.href;
 
                 saveAuthorizationRequest({
@@ -106,10 +114,11 @@ export default defineNuxtComponent({
             } catch (e) {
                 // The redirect never fired — let the user try again.
                 busy.value = false;
+
                 if (toast) {
                     toast.show({
                         variant: 'warning',
-                        body: e instanceof Error ? e.message : 'Die Anmeldung konnte nicht gestartet werden.',
+                        body: Error.isError(e) ? e.message : 'Die Anmeldung konnte nicht gestartet werden.',
                     });
                 }
             }

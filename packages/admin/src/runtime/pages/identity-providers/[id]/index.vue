@@ -39,7 +39,7 @@ export default defineNuxtComponent({
         const runtimeConfig = useRuntimeConfig();
 
         return {
-            apiUrl: runtimeConfig.public.apiUrl as string,
+            apiUrl: runtimeConfig.public.apiUrl,
             handleUpdated,
             handleFailed,
         };

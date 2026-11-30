@@ -29,9 +29,10 @@ export default defineNuxtComponent({
         const config = useRuntimeConfig();
 
         const generatedUrl = computed(() => {
-            const apiUrl = config.public.apiUrl as string;
+            const { apiUrl } = config.public;
             const baseUrl = apiUrl.endsWith('/') ? apiUrl : `${apiUrl}/`;
             const link = new URL('authorize', baseUrl);
+
             link.searchParams.set('client_id', props.entity.id);
             link.searchParams.set('response_type', 'code');
 
@@ -48,6 +49,7 @@ export default defineNuxtComponent({
 
         const toggleScope = (scope: string) => {
             const index = scopes.value.indexOf(scope);
+
             if (index === -1) {
                 scopes.value.push(scope);
             } else {
