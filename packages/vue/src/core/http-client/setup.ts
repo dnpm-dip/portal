@@ -11,5 +11,6 @@ import type { IHTTPClient } from '@dnpm-dip/http-kit';
 
 export function setupBaseHTTPClient(app: App, client: IHTTPClient) {
     const tokenHook = injectHTTPClientAuthenticationHook(app);
+
     tokenHook.attach(client);
 }

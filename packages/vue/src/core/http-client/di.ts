@@ -15,6 +15,7 @@ export function provideHTTPClient(client: IHTTPClient, app?: App) {
 
 export function injectHTTPClient(app?: App) : IHTTPClient {
     const instance = inject<IHTTPClient>(APIClientSymbol, app);
+
     if (!instance) {
         throw new Error('The APIClient is not set.');
     }
