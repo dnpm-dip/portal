@@ -89,21 +89,26 @@ export default defineComponent({
 
         const refresh = async (): Promise<void> => {
             busy.value = true;
+
             try {
                 const sort: Record<string, 'asc' | 'desc'> = {};
+
                 sortBy.value.forEach((s: SortDescriptor) => {
                     if (s.direction) {
                         switch (s.key) {
                             case 'tumorEntity': {
                                 sort['tumorEntity.code'] = s.direction;
+
                                 break;
                             }
                             case 'gene': {
                                 sort['alteration.gene.code'] = s.direction;
+
                                 break;
                             }
                             default: {
                                 sort[s.key] = s.direction;
+
                                 break;
                             }
                         }
@@ -118,6 +123,7 @@ export default defineComponent({
                 };
 
                 const response = await api.query.getGeneAlterationInfos(props.queryId, meta);
+
                 total.value = response.size ?? response.entries.length;
                 limit.value = response.limit ?? limit.value;
                 offset.value = response.offset ?? offset.value;

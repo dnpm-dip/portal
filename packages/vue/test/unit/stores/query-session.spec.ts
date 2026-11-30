@@ -89,6 +89,7 @@ describe('querySessionStore', () => {
 
     it('should pass a null use case when none was set', () => {
         const expired : unknown[][] = [];
+
         eventBus.on(QueryEventBusEventName.SESSION_EXPIRED, (...args) => {
             expired.push(args);
         });
@@ -101,6 +102,7 @@ describe('querySessionStore', () => {
 
     it('should cancel the pending timers on unTrack', () => {
         let emissions = 0;
+
         eventBus.on(QueryEventBusEventName.SESSION_EXPIRING, () => {
             emissions += 1;
         });
@@ -118,6 +120,7 @@ describe('querySessionStore', () => {
 
     it('should reschedule the timers when a second query is tracked', () => {
         const expired : unknown[][] = [];
+
         eventBus.on(QueryEventBusEventName.SESSION_EXPIRED, (...args) => {
             expired.push(args);
         });
@@ -131,6 +134,7 @@ describe('querySessionStore', () => {
             id: 'query-2', 
             expiresAfter: 1800, 
         };
+
         store.track(next);
 
         expect(store.expireDate).toEqual(new Date('2024-01-01T00:31:00.000Z'));

@@ -12,6 +12,7 @@ const items = [
 describe('DQuerySummaryGrouped', () => {
     it('should preserve the selected key when refreshed items are reordered', async () => {
         const { wrapper } = mountComponent(DQuerySummaryGrouped, { items, selectFirst: true });
+
         await wrapper.setProps({
             items: [
                 { key: { code: 'BRAF' }, value: 4 },
@@ -27,6 +28,7 @@ describe('DQuerySummaryGrouped', () => {
 
     it('should fall back to the first item when the selected key disappears', async () => {
         const { wrapper } = mountComponent(DQuerySummaryGrouped, { items, selectFirst: true });
+
         wrapper.findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', 1);
         await flushPromises();
 
@@ -39,6 +41,7 @@ describe('DQuerySummaryGrouped', () => {
 
     it('should clear both selection and content on reset without selectFirst', async () => {
         const { wrapper } = mountComponent(DQuerySummaryGrouped, { items });
+
         wrapper.findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', 1);
         await flushPromises();
         expect(wrapper.vm.item).toEqual(items[1]);
@@ -52,6 +55,7 @@ describe('DQuerySummaryGrouped', () => {
 
     it.each([null, undefined, ''])('should clear the selection when the control emits %s', async (value) => {
         const { wrapper } = mountComponent(DQuerySummaryGrouped, { items, selectFirst: true });
+
         wrapper.findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', 1);
         await flushPromises();
 
@@ -64,6 +68,7 @@ describe('DQuerySummaryGrouped', () => {
 
     it('should clear a removed selection without selectFirst', async () => {
         const { wrapper } = mountComponent(DQuerySummaryGrouped, { items });
+
         wrapper.findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', 1);
         await flushPromises();
 
@@ -76,6 +81,7 @@ describe('DQuerySummaryGrouped', () => {
 
     it('should clear empty lists and select the first item when results return', async () => {
         const { wrapper } = mountComponent(DQuerySummaryGrouped, { items, selectFirst: true });
+
         await wrapper.setProps({ items: [] });
         wrapper.vm.reset();
         await flushPromises();

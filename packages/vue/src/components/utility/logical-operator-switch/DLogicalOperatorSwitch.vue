@@ -22,6 +22,7 @@ export default defineComponent({
     setup(props, { emit }) {
         const operator = ref<`${LogicalOperator}`>(LogicalOperator.OR);
         const operatorProp = toRef(props, 'modelValue');
+
         if (operatorProp.value) {
             operator.value = operatorProp.value;
         }

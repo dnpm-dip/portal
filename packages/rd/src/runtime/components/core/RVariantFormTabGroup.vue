@@ -25,11 +25,13 @@ import type { QueryCriteriaVariant } from '../../domains';
 
 const hgvsValidator: Validator = (ctx) => {
     const value = ctx.value as string | undefined;
+
     if (!value) {
         return value;
     }
 
     HGVS_CODE_REGEX.lastIndex = 0;
+
     if (!HGVS_CODE_REGEX.test(value)) {
         throw new ValidupError([
             defineIssueItem({

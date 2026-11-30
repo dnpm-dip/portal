@@ -99,6 +99,7 @@ const component = defineComponent({
             ) {
                 preparedQuery.value = undefined;
                 criteria.value = undefined;
+
                 return;
             }
 

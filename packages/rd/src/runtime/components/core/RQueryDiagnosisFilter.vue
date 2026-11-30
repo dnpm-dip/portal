@@ -53,6 +53,7 @@ export default defineComponent({
             if (available.value.category) {
                 category.value = available.value.category.map((el) => el.code);
             }
+
             store.setItems(QueryURLFilterKey.DIAGNOSIS_CATEGORY, []);
         };
 
@@ -65,6 +66,7 @@ export default defineComponent({
 
             if (storeItems.length === 0) {
                 category.value = availableCodes;
+
                 return;
             }
 
@@ -82,13 +84,16 @@ export default defineComponent({
 
             if (available.value.category.length === category.value.length) {
                 store.setItems(QueryURLFilterKey.DIAGNOSIS_CATEGORY, []);
+
                 return;
             }
 
             const data : Coding[] = [];
+
             for (let i = 0; i < category.value.length; i++) {
                 const index = available.value.category.findIndex((el) => el.code === category.value[i]);
                 const found = index !== -1 ? available.value.category[index] : undefined;
+
                 if (found) {
                     data.push(found);
                 }

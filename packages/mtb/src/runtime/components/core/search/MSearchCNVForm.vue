@@ -41,7 +41,9 @@ export default defineComponent({
         });
 
         const init = () => {
-            if (!props.entity) return;
+            if (!props.entity) {
+                return;
+            }
 
             if (props.entity.copyNumberType) {
                 // Generic defaults to `Coding` (`code: any`); wrapper guarantees a real string here.

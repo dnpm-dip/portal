@@ -48,7 +48,7 @@ export default defineComponent({
                 error.value = null;
                 data.value = await api.query.getTumorDiagnostics(props.queryId, queryFilterStore.buildURLRecord());
             } catch (e) {
-                error.value = e instanceof Error ? e : new Error('Failed to load tumor diagnostics');
+                error.value = Error.isError(e) ? e : new Error('Failed to load tumor diagnostics');
             }
         });
 
@@ -67,6 +67,7 @@ export default defineComponent({
 
         const handleClick = (keys: Coding[]) => {
             const [coding] = keys;
+
             if (typeof coding === 'undefined') {
                 return;
             }

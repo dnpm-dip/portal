@@ -1,6 +1,6 @@
 import type { App } from 'vue';
 import { inject, provide } from '@dnpm-dip/vue';
-import type { IAdminAPIClient } from './module';
+import type { IAdminAPIClient } from './types';
 
 export const HTTPClientSymbol = Symbol.for('AdminHTTPClient');
 
@@ -14,6 +14,7 @@ export function provideHTTPClient(client: IAdminAPIClient, app?: App) {
 
 export function injectHTTPClient() : IAdminAPIClient {
     const instance = inject<IAdminAPIClient>(HTTPClientSymbol);
+
     if (!instance) {
         throw new Error('The APIClient is not set.');
     }

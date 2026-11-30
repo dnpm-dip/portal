@@ -73,7 +73,9 @@ export default defineComponent({
         const v = useValidup(new PreparedQueryValidator(), form);
 
         const submit = async () => {
-            if (isBusy.value) return;
+            if (isBusy.value) {
+                return;
+            }
 
             isBusy.value = true;
 

@@ -9,9 +9,11 @@ import type { RGB } from './types';
 
 export function hexToRgb(hex: string) : RGB {
     const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+
     if (!result || !result[1] || !result[2] || !result[3]) {
         throw new SyntaxError('The input is not a valid hex string.');
     }
+
     return {
         r: Number.parseInt(result[1], 16),
         g: Number.parseInt(result[2], 16),

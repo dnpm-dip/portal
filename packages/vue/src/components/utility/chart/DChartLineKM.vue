@@ -72,6 +72,7 @@ const component = defineComponent({
 
         const timeUnitLabel = computed(() => {
             const { timeUnit } = props.report;
+
             if (!timeUnit) {
                 return undefined;
             }

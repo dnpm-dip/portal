@@ -1,10 +1,5 @@
 import { isObject } from './is-object';
-
-export type URlQueryRecordScalarValue = string | string[] | number | number[];
-export type URLQueryRecord = Record<
-    string,
-URlQueryRecordScalarValue | Record<string, URlQueryRecordScalarValue>
->;
+import type { URLQueryRecord, URlQueryRecordScalarValue } from './types';
 
 function extendQueryParts(
     parts: string[],
@@ -26,6 +21,7 @@ export function serializeURLQueryRecord(record: URLQueryRecord) : string {
     for (const [key, value] of Object.entries(record)) {
         if (isObject(value)) {
             const childRecord = value as Record<string, URlQueryRecordScalarValue>;
+
             for (const [childKey, childValue] of Object.entries(childRecord)) {
                 if (childValue === undefined) {
                     continue;

@@ -40,6 +40,7 @@ export default defineComponent({
 
         if (typeof route.params.patientId !== 'string') {
             await navigateTo({ path: `/mtb/query/${props.entity.id}` });
+
             throw createError({});
         }
 
@@ -47,6 +48,7 @@ export default defineComponent({
             entity.value = await api.query.getPatientRecord(props.entity.id, route.params.patientId);
         } catch {
             await navigateTo({ path: `/mtb/query/${props.entity.id}/patients` });
+
             throw createError({});
         }
 

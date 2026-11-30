@@ -35,26 +35,32 @@ export function parseSegment(segment: string): SegmentToken[] {
         if (!buffer) {
             return;
         }
+
         if (state === SegmentParserState.initial) {
             throw new Error('wrong state');
         }
 
         let type: SegmentTokenType;
+
         switch (state) {
             case SegmentParserState.static: {
                 type = SegmentTokenType.static;
+
                 break;
             }
             case SegmentParserState.dynamic: {
                 type = SegmentTokenType.dynamic;
+
                 break;
             }
             case SegmentParserState.optional: {
                 type = SegmentTokenType.optional;
+
                 break;
             }
             default: {
                 type = SegmentTokenType.catchall;
+
                 break;
             }
         }
@@ -69,6 +75,7 @@ export function parseSegment(segment: string): SegmentToken[] {
 
     while (i < segment.length) {
         const c = segment[i];
+
         if (c === undefined) {
             break;
         }
@@ -76,12 +83,14 @@ export function parseSegment(segment: string): SegmentToken[] {
         switch (state) {
             case SegmentParserState.initial:
                 buffer = '';
+
                 if (c === '[') {
                     state = SegmentParserState.dynamic;
                 } else {
                     i--;
                     state = SegmentParserState.static;
                 }
+
                 break;
 
             case SegmentParserState.static:
@@ -91,6 +100,7 @@ export function parseSegment(segment: string): SegmentToken[] {
                 } else {
                     buffer += c;
                 }
+
                 break;
 
             case SegmentParserState.catchall:
@@ -100,15 +110,18 @@ export function parseSegment(segment: string): SegmentToken[] {
                     buffer = '';
                     state = SegmentParserState.catchall;
                 }
+
                 if (c === '[' && state === SegmentParserState.dynamic) {
                     state = SegmentParserState.optional;
                 }
+
                 if (c === ']' && (state !== SegmentParserState.optional || segment[i - 1] === ']')) {
                     if (!buffer) {
                         throw new Error('Empty param');
                     } else {
                         consumeBuffer();
                     }
+
                     state = SegmentParserState.initial;
                 } else if (/[\w\d_.]/.test(c)) {
                     buffer += c;
@@ -116,6 +129,7 @@ export function parseSegment(segment: string): SegmentToken[] {
 
                 break;
         }
+
         i++;
     }
 

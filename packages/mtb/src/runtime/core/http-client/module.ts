@@ -1,23 +1,13 @@
 import {
     type IHTTPClient,
-    type IPreparedQueryAPI,
-    type IValidationAPI,
     PreparedQueryAPI,
     ValidationAPI,
 } from '@dnpm-dip/http-kit';
 import {
-    type IKaplanMeierAPI,
-    type IQueryAPI,
     KaplanMeierAPI,
     QueryAPI,
 } from '../../domains';
-
-export interface IMTBAPIClient {
-    readonly kaplanMeier : IKaplanMeierAPI;
-    readonly preparedQuery : IPreparedQueryAPI;
-    readonly query : IQueryAPI;
-    readonly validation : IValidationAPI;
-}
+import type { IMTBAPIClient } from './types';
 
 export class MTBAPIClient implements IMTBAPIClient {
     readonly kaplanMeier : KaplanMeierAPI;

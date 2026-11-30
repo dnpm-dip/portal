@@ -26,11 +26,13 @@ import { type QueryGeneAlterationSNVCriteria, QueryMutationType } from '../../..
 
 const hgvsValidator: Validator = (ctx) => {
     const value = ctx.value as string | undefined;
+
     if (!value) {
         return value;
     }
 
     HGVS_CODE_REGEX.lastIndex = 0;
+
     if (!HGVS_CODE_REGEX.test(value)) {
         throw new ValidupError([
             defineIssueItem({
@@ -69,7 +71,9 @@ export default defineComponent({
         const v = useValidup(new SNVCriteriaValidator(), form);
 
         const init = () => {
-            if (!props.entity) return;
+            if (!props.entity) {
+                return;
+            }
 
             form.dnaChange = props.entity?.dnaChange || '';
             form.proteinChange = props.entity?.proteinChange || '';

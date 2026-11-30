@@ -21,6 +21,7 @@ export default defineComponent({
         const expanded = ref(false);
 
         const propRef = toRef(props, 'modelValue');
+
         watch(propRef, (value) => {
             expanded.value = value;
         });

@@ -137,21 +137,27 @@ export default defineComponent({
 
         const refresh = async (): Promise<void> => {
             revision += 1;
+
             const current = revision;
 
             busy.value = true;
+
             try {
                 error.value = null;
+
                 const sort: Record<string, 'asc' | 'desc'> = {};
+
                 sortBy.value.forEach((s: SortDescriptor) => {
                     if (s.direction) {
                         switch (s.key) {
                             case 'tumorEntity': {
                                 sort['tumorEntity.display'] = s.direction;
+
                                 break;
                             }
                             default: {
                                 sort[s.key] = s.direction;
+
                                 break;
                             }
                         }
@@ -166,6 +172,7 @@ export default defineComponent({
                 };
 
                 const response = await api.query.getCoarseTherapyResponses(props.queryId, meta);
+
                 if (revision !== current) {
                     return;
                 }
@@ -179,7 +186,7 @@ export default defineComponent({
                     return;
                 }
 
-                error.value = e instanceof Error ? e : new Error('Therapie-Ansprechen konnte nicht geladen werden.');
+                error.value = Error.isError(e) ? e : new Error('Therapie-Ansprechen konnte nicht geladen werden.');
             } finally {
                 if (revision === current) {
                     busy.value = false;

@@ -64,7 +64,7 @@ export default defineComponent({
                 error.value = null;
                 data.value = await api.query.getMedication(props.queryId, queryFilterStore.buildURLRecord());
             } catch (e) {
-                error.value = e instanceof Error ? e : new Error('Failed to load medication');
+                error.value = Error.isError(e) ? e : new Error('Failed to load medication');
             }
         });
 
@@ -78,6 +78,7 @@ export default defineComponent({
             removeSessionHandler();
             removeFiltersHandler();
         });
+
         const recommendedVNode = ref<null | typeof DQuerySummaryNested>(null);
         const recommendedByVariantVNode = ref<null | typeof DQuerySummaryGrouped>(null);
         const recommendedAlterationVNode = ref<null | typeof DQuerySummaryGrouped>(null);
@@ -102,22 +103,24 @@ export default defineComponent({
             queryFilterStore.setActive('recommended');
             queryFilterStore.commit();
 
-            if (!hasChanged) {
-                if (
-                    type === 'recommended' &&
-                    recommendedVNode.value
-                ) {
-                    recommendedVNode.value.reset();
-                }
-
-                if (
-                    type === 'recommendedByVariant' &&
-                    recommendedByVariantVNode.value
-                ) {
-                    recommendedByVariantVNode.value.reset();
-                    recommendedAlterationVNode.value?.reset();
-                }
+            if (hasChanged) {
+                return;
             }
+
+            if (
+                type === 'recommended' &&
+                recommendedVNode.value
+            ) {
+                recommendedVNode.value.reset();
+            }
+
+            if (!(type === 'recommendedByVariant' &&
+                recommendedByVariantVNode.value)) {
+                return;
+            }
+
+            recommendedByVariantVNode.value.reset();
+            recommendedAlterationVNode.value?.reset();
         };
 
         const handleUsedClick = (keys: Coding[]) => {
@@ -178,6 +181,7 @@ export default defineComponent({
                 }
 
                 const key = item.key as { gene?: Coding };
+
                 if (isCoding(key.gene)) {
                     return key.gene.display || key.gene.code;
                 }

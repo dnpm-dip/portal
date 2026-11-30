@@ -75,6 +75,7 @@ const component = defineComponent({
             }],
             labels: items.value.map((item) => {
                 let text : string;
+
                 if (typeof item.value === 'number') {
                     // Label generator can return undefined; wrapper stringifies to "undefined" for `text: string`.
                     // eslint-disable-next-line unicorn/no-useless-template-literals
@@ -95,14 +96,17 @@ const component = defineComponent({
 
         const chartOptions = computed<ChartOptions | undefined>(() => {
             const scales: Record<string, unknown> = {};
+
             if (props.xAxisLabel) {
                 scales.x = { title: { display: true, text: props.xAxisLabel } };
             }
+
             if (props.yAxisLabel) {
                 scales.y = { title: { display: true, text: props.yAxisLabel } };
             }
 
             const hasScales = Object.keys(scales).length > 0;
+
             if (!props.options && !hasScales) {
                 return undefined;
             }

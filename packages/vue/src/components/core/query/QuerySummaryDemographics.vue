@@ -27,6 +27,7 @@ const component = defineComponent({
 
         const handleLocationClick = (keys: Coding[]) => {
             const [coding] = keys;
+
             if (typeof coding === 'undefined') {
                 return;
             }
@@ -51,6 +52,7 @@ const component = defineComponent({
 
         const handleGenderClick = (keys: Coding[]) => {
             const [coding] = keys;
+
             if (typeof coding === 'undefined') {
                 return;
             }
@@ -75,6 +77,7 @@ const component = defineComponent({
 
         const handleAgeClick = (keys: Coding[]) => {
             const [min, max] = keys;
+
             if (typeof min === 'undefined' || typeof max === 'undefined') {
                 return;
             }

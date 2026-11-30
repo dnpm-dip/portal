@@ -54,6 +54,7 @@ export class FakeClient extends HTTPClient {
                 const match = matchRoute(method, request.url, map);
 
                 const headers : Record<string, string> = {};
+
                 new Headers(request.headers).forEach((value, key) => {
                     headers[key.toLowerCase()] = value;
                 });
@@ -65,6 +66,7 @@ export class FakeClient extends HTTPClient {
                     params: match ? match.params : {},
                     headers,
                 };
+
                 requests.push(entry);
 
                 const data = match ?

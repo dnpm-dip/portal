@@ -117,6 +117,7 @@ export default defineComponent({
             let items = store.getItems(QueryFilterURLKey.GENDER)
                 .filter((el) => isCoding(el))
                 .map((el) => el.code);
+
             if (items.length > 0) {
                 gender.value = items;
             } else {
@@ -126,6 +127,7 @@ export default defineComponent({
             items = store.getItems(QueryFilterURLKey.VITAL_STATUS)
                 .filter((el) => isCoding(el))
                 .map((el) => el.code);
+
             if (items.length > 0) {
                 vitalStatus.value = items;
             } else {
@@ -135,6 +137,7 @@ export default defineComponent({
             items = store.getItems(QueryFilterURLKey.SITE)
                 .filter((el) => isCoding(el))
                 .map((el) => el.code);
+
             if (items.length > 0) {
                 site.value = items;
             } else {
@@ -144,6 +147,7 @@ export default defineComponent({
             items = store.getItems(QueryFilterURLKey.AGE_MIN)
                 .filter((el) => isCoding(el))
                 .map((el) => el.code);
+
             if (items.length > 0) {
                 age.value.min = Number.parseInt(items[0], 10);
             } else {
@@ -153,6 +157,7 @@ export default defineComponent({
             items = store.getItems(QueryFilterURLKey.AGE_MAX)
                 .filter((el) => isCoding(el))
                 .map((el) => el.code);
+
             if (items.length > 0) {
                 age.value.max = Number.parseInt(items[0], 10);
             } else {
@@ -205,11 +210,7 @@ export default defineComponent({
             const minRounded = Math.round(nextMin);
             const maxRounded = Math.round(nextMax);
 
-            if (minRounded < available.value.ageRange.min) {
-                return;
-            }
-
-            if (maxRounded > available.value.ageRange.max) {
+            if ((minRounded < available.value.ageRange.min) || (maxRounded > available.value.ageRange.max)) {
                 return;
             }
 
@@ -241,6 +242,7 @@ export default defineComponent({
 
         const handleGenderChanged = () => {
             const data : Coding[] = [];
+
             if (
                 available.value &&
                 available.value.gender &&
@@ -256,6 +258,7 @@ export default defineComponent({
 
         const handleVitalStatusChanged = () => {
             const data : Coding[] = [];
+
             if (
                 available.value &&
                 available.value.vitalStatus &&
@@ -271,6 +274,7 @@ export default defineComponent({
 
         const handleSiteChanged = () => {
             const data : Coding[] = [];
+
             if (
                 available.value &&
                 available.value.site &&

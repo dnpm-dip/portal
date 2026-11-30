@@ -40,8 +40,7 @@ import type {
 import { parseSegment } from './segment';
 
 export function escapeStringRegexp(input: string) {
-    return input
-        .replace(/[|\\{}()[\]^$+*?.]/g, '\\$&')
+    return RegExp.escape(input)
         .replace(/-/g, '\\x2d');
 }
 
@@ -115,6 +114,7 @@ export async function generateNuxtPages(context: NuxtPagesGenerateContext) : Pro
 function prepareRoutes(context : RoutesPrepareContext) {
     for (let i = 0; i < context.routes.length; i++) {
         const route = context.routes[i];
+
         if (!route) {
             continue;
         }
@@ -161,18 +161,22 @@ function generateRoutePath(tokens: SegmentToken[]): string {
         switch (token.type) {
             case SegmentTokenType.optional: {
                 suffix = `:${token.value}?`;
+
                 break;
             }
             case SegmentTokenType.dynamic: {
                 suffix = `:${token.value}()`;
+
                 break;
             }
             case SegmentTokenType.catchall: {
                 suffix = `:${token.value}(.*)*`;
+
                 break;
             }
             default: {
                 suffix = encodePath(token.value).replace(/:/g, '\\:');
+
                 break;
             }
         }

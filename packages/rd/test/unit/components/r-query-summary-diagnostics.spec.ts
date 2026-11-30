@@ -178,6 +178,7 @@ describe('RQuerySummaryDiagnostics', () => {
         const { wrapper } = await mountSummary();
 
         const grouped = wrapper.findComponent({ name: 'DQuerySummaryGrouped' });
+
         (grouped.vm as unknown as { id: number }).id = 0;
         await flushPromises();
 

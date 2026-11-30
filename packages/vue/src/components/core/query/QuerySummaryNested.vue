@@ -48,6 +48,7 @@ export default defineComponent({
         const id = ref(null) as Ref<string | number | null>;
         const transformToIndex = (input: string | number | null) => {
             let index = -1;
+
             if (typeof input === 'number') {
                 index = input - 1;
             } else if (typeof input === 'string') {
@@ -74,6 +75,7 @@ export default defineComponent({
 
         const items = computed(() => {
             const index = transformToIndex(id.value);
+
             if (index > -1 && props.data[index]) {
                 return props.data[index].children || [];
             }

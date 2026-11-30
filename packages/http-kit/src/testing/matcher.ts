@@ -1,9 +1,4 @@
-import type { FakeHandler, FakeHandlerMap } from './types';
-
-export type RouteMatch = {
-    handler: FakeHandler,
-    params: Record<string, string>
-};
+import type { FakeHandlerMap, RouteMatch } from './types';
 
 function matchPath(pattern: string, path: string) : Record<string, string> | null {
     const patternSegments = pattern.split('/').filter(Boolean);
@@ -14,8 +9,10 @@ function matchPath(pattern: string, path: string) : Record<string, string> | nul
     }
 
     const params : Record<string, string> = {};
+
     for (const [index, patternSegment] of patternSegments.entries()) {
         const pathSegment = pathSegments[index];
+
         if (typeof pathSegment === 'undefined') {
             return null;
         }
@@ -42,19 +39,18 @@ export function matchRoute(
     for (const [key, handler] of Object.entries(handlers)) {
         if (key === '*') {
             catchAll = { handler, params: {} };
+
             continue;
         }
 
         const separatorIndex = key.indexOf(' ');
-        if (separatorIndex === -1) {
-            continue;
-        }
 
-        if (key.slice(0, separatorIndex).toUpperCase() !== method) {
+        if ((separatorIndex === -1) || (key.slice(0, separatorIndex).toUpperCase() !== method)) {
             continue;
         }
 
         const params = matchPath(key.slice(separatorIndex + 1), path);
+
         if (params) {
             return { handler, params };
         }

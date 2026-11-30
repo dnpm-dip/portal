@@ -24,6 +24,7 @@ export function createResourceCollectionManager<
     const data : Ref<T[]> = ref([]);
     const error : Ref<Error | null> = ref(null);
     const filters : Ref<ObjectLiteral | undefined> = ref(undefined);
+
     if (context.filters) {
         if (isRef(context.filters)) {
             watch(context.filters, (value: ObjectLiteral) => {
@@ -37,7 +38,9 @@ export function createResourceCollectionManager<
     }
 
     const load : ResourceCollectionLoadFn = async (record = {}) => {
-        if (busy.value) return;
+        if (busy.value) {
+            return;
+        }
 
         busy.value = true;
 
@@ -96,6 +99,7 @@ export function createResourceCollectionManager<
         if (hasOwnProperty(el, 'id')) {
             return el.id === entity.id;
         }
+
         return false;
     });
 
@@ -105,13 +109,16 @@ export function createResourceCollectionManager<
         }
 
         const index = findIndexInCollection(entity);
-        if (index !== -1) {
-            data.value.splice(index, 1);
-            total.value--;
 
-            if (context.emit) {
-                context.emit('deleted', entity);
-            }
+        if (!(index !== -1)) {
+            return;
+        }
+
+        data.value.splice(index, 1);
+        total.value--;
+
+        if (context.emit) {
+            context.emit('deleted', entity);
         }
     };
 
@@ -122,13 +129,15 @@ export function createResourceCollectionManager<
 
         const index = findIndexInCollection(entity);
 
-        if (index === -1) {
-            data.value.push(entity);
-            total.value++;
+        if (!(index === -1)) {
+            return;
+        }
 
-            if (context.emit) {
-                context.emit('created', entity);
-            }
+        data.value.push(entity);
+        total.value++;
+
+        if (context.emit) {
+            context.emit('created', entity);
         }
     };
 
@@ -139,12 +148,14 @@ export function createResourceCollectionManager<
 
         const index = findIndexInCollection(entity);
 
-        if (index !== -1) {
-            data.value[index] = entity; // todo: maybe merge props
+        if (!(index !== -1)) {
+            return;
+        }
 
-            if (context.emit) {
-                context.emit('updated', entity);
-            }
+        data.value[index] = entity; // todo: maybe merge props
+
+        if (context.emit) {
+            context.emit('updated', entity);
         }
     };
 

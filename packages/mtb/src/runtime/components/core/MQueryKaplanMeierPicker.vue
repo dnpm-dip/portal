@@ -52,6 +52,7 @@ export default defineComponent({
             }
 
             const entry = data.value.find((v) => v.key.code === type.value);
+
             if (!entry) {
                 return [];
             }

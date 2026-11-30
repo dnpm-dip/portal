@@ -27,6 +27,7 @@ export function createQuerySessionStore(ctx: StoreCreateOptions) {
         clearTimeout(expiredTimeout);
 
         const expiresMS = input.expiresAfter * 1000;
+
         expireDate.value = new Date(Date.now() + expiresMS);
 
         expiringTimeout = setTimeout(() => {

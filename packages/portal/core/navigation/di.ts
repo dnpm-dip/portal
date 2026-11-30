@@ -17,6 +17,7 @@ export function provideNavigation(navigation: Navigation, app?: App) {
 
 export function injectNavigation(app?: App) : Navigation {
     const instance = inject<Navigation>(NavigationSymbol, app);
+
     if (!instance) {
         throw new Error('The Navigation is not set.');
     }

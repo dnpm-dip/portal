@@ -8,6 +8,7 @@ const useModuleStore = defineStore(
 
         const register = (item: ModuleMeta) => {
             const index = items.value.findIndex((el) => el.name === item.name);
+
             if (index === -1) {
                 items.value.push(item);
             }

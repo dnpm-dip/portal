@@ -29,6 +29,7 @@ describe('DTags', () => {
         expect(wrapper.text()).not.toContain('Alpha');
 
         const emitted = wrapper.emitted('update:modelValue');
+
         expect(emitted).toHaveLength(1);
         expect(emitted?.[0]?.[0]).toEqual([{ id: 2, value: 'Beta' }]);
     });

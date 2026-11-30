@@ -52,6 +52,7 @@ export default defineComponent({
             if (available.value.value) {
                 items.value = available.value.value.map((el) => el.code);
             }
+
             store.setItems(QueryURLFilterKey.HPO_VALUE, []);
         };
 
@@ -64,6 +65,7 @@ export default defineComponent({
 
             if (storeItems.length === 0) {
                 items.value = availableCodes;
+
                 return;
             }
 
@@ -81,13 +83,16 @@ export default defineComponent({
 
             if (available.value.value.length === items.value.length) {
                 store.setItems(QueryURLFilterKey.HPO_VALUE, []);
+
                 return;
             }
 
             const data : Coding[] = [];
+
             for (let i = 0; i < items.value.length; i++) {
                 const index = available.value.value.findIndex((el) => el.code === items.value[i]);
                 const found = index !== -1 ? available.value.value[index] : undefined;
+
                 if (found) {
                     data.push(found);
                 }

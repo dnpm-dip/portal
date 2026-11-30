@@ -14,6 +14,7 @@ export function defineResourceCollectionEvents<T>() : ResourceCollectionEventsTy
 
 export function stringifyResourceCollectionMeta(meta: ResourceCollectionLoadMeta = {}) {
     let qs : string = '';
+
     if (typeof meta !== 'undefined') {
         const {
             filters, 
@@ -23,6 +24,7 @@ export function stringifyResourceCollectionMeta(meta: ResourceCollectionLoadMeta
         } = meta;
 
         const queryRecord : URLQueryRecord = { ...(filters || {}) };
+
         if (typeof limit !== 'undefined') {
             queryRecord.limit = limit;
         }
@@ -46,6 +48,7 @@ export function stringifyResourceCollectionMeta(meta: ResourceCollectionLoadMeta
         }
 
         qs = serializeURLQueryRecord(queryRecord);
+
         if (qs.length > 0) {
             qs = `?${qs}`;
         }

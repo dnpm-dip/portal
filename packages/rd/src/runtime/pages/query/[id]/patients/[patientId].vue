@@ -40,6 +40,7 @@ export default defineComponent({
 
         if (typeof route.params.patientId !== 'string') {
             await navigateTo({ path: `/rd/query/${props.entity.id}` });
+
             throw createError({});
         }
 
@@ -47,11 +48,13 @@ export default defineComponent({
             entity.value = await api.query.getPatientRecord(props.entity.id, route.params.patientId);
         } catch {
             await navigateTo({ path: `/rd/query/${props.entity.id}` });
+
             throw createError({});
         }
 
         const navItems = computed<NavigationItem[]>(() => {
             const base = `/rd/query/${props.entity.id}/patients/${entity.value?.patient.id}`;
+
             return [
                 {
                     name: 'Überblick', 

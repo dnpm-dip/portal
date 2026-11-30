@@ -1,17 +1,9 @@
 import {
     type IHTTPClient,
-    type IPreparedQueryAPI,
     PreparedQueryAPI,
 } from '@dnpm-dip/http-kit';
-import {
-    type IQueryAPI,
-    QueryAPI,
-} from '../../domains';
-
-export interface IRDHTTPClient {
-    readonly query : IQueryAPI;
-    readonly preparedQuery : IPreparedQueryAPI;
-}
+import { QueryAPI } from '../../domains';
+import type { IRDHTTPClient } from './types';
 
 export class RDHTTPClient implements IRDHTTPClient {
     readonly query : QueryAPI;

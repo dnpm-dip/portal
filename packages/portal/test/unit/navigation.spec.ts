@@ -30,12 +30,15 @@ describe('navigation authorization', () => {
                 },
             }),
         }))(createPinia());
+
         await store.login({ name: 'admin', password: 'test' });
         vi.spyOn(store, 'resolve').mockResolvedValue(undefined);
         expect(store.status).toBe(StoreAuthStatus.AUTHENTICATED);
+
         const evaluate = vi.spyOn(store.permissionEvaluator, 'preEvaluateOneOf')
             .mockRejectedValue(new Error('Denied'));
         const navigation = new Navigation(store);
+
         navigation.addSideElements('admin', [{
             name: 'Users',
             meta: { requireLoggedIn: true },
@@ -43,11 +46,14 @@ describe('navigation authorization', () => {
         }]);
 
         const denied = await navigation.getSideItems('admin');
+
         expect(denied[0]?.children).toEqual([]);
 
         evaluate.mockResolvedValue(undefined);
         store.permissionRevision += 1;
+
         const allowed = await navigation.getSideItems('admin');
+
         expect(allowed[0]?.children?.map((item) => item.name)).toEqual(['Add user']);
         expect(evaluate).toHaveBeenCalledWith(expect.objectContaining({ name: ['user_create'] }));
         expect(denied[0]?.children).toEqual([]);

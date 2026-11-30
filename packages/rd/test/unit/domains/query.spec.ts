@@ -190,6 +190,7 @@ describe('rd QueryAPI', () => {
         const response = await moduleClient.query.getPatients('q-1', meta);
 
         const url = client.requests[0]?.url ?? '';
+
         expect(url).toContain('limit=25');
         expect(url).toContain('offset=50');
         expect(url).toContain('sort=-age');
