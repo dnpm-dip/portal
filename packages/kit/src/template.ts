@@ -1,7 +1,7 @@
 export function template(
     str: string,
     data: Record<string, any>,
-    regex = /\{\{(.+?)\}\}/g,
+    regex = /\{\{([^{}]+)\}\}/g,
 ) : string {
     return Array.from(str.matchAll(regex))
         .reduce((
