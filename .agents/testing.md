@@ -23,7 +23,19 @@ npm run test --workspace=packages/vue
 npm run test --workspace=packages/mtb
 npm run test --workspace=packages/rd
 npm run test --workspace=packages/admin
+
+# Rerun only the failures of the previous local run
+npm run test --workspace=packages/admin -- --last-failed
+
+# Rerun tests whose recorded dependencies changed since the last run,
+# plus previous failures (experimental)
+npm run test --workspace=packages/admin -- --since-last-run
 ```
+
+Both read the previous local run's cache, so they need one first;
+`--last-failed` exits `1` when there are no failures to rerun. Neither
+regenerates `dist/` or `.nuxt`. A full `npm run test` stays the CI and
+final check.
 
 ## No Build Prerequisite (for `admin`, `mtb`, `rd`)
 
