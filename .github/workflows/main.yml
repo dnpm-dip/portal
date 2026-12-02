@@ -54,6 +54,24 @@ jobs:
             - name: Build
               uses: ./.github/actions/build
 
+    lint:
+        name: Lint Packages
+        needs: [install]
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v6
+
+            - name: Install
+              uses: ./.github/actions/install
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  node-registry: ${{ env.NODE_REGISTRY }}
+
+            # Uncached, as @tada5hi/eslint-config 3.3.0 advises for CI.
+            - name: Lint
+              run: npm run lint -- --no-cache
+
     test:
         name: Test Packages
         needs: [build]

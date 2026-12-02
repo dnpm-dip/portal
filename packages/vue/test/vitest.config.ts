@@ -5,6 +5,7 @@ export default defineConfig({
     test: {
         environment: 'happy-dom',
         include: ['test/unit/**/*.spec.ts'],
+        injectCjsGlobals: false,
     },
     plugins: [vue()],
 });

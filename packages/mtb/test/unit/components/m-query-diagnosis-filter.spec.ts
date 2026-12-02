@@ -118,8 +118,7 @@ describe('MQueryDiagnosisFilter', () => {
         } = await mountFilter();
 
         await wrapper.findComponent({ name: 'VCFormCheckboxGroup' })
-            .vm.$emit('update:modelValue', ['C25', 'C34']);
-        await flushPromises();
+            .emit('update:modelValue', ['C25', 'C34']);
 
         expect(store.getItems(QueryFilterURLKey.DIAGNOSIS_CODE)).toEqual([
             { code: 'C25' },
@@ -137,10 +136,8 @@ describe('MQueryDiagnosisFilter', () => {
 
         const group = wrapper.findComponent({ name: 'VCFormCheckboxGroup' });
 
-        await group.vm.$emit('update:modelValue', ['C25']);
-        await flushPromises();
-        await group.vm.$emit('update:modelValue', ['C25', 'C34', 'C50']);
-        await flushPromises();
+        await group.emit('update:modelValue', ['C25']);
+        await group.emit('update:modelValue', ['C25', 'C34', 'C50']);
 
         expect(store.getItems(QueryFilterURLKey.DIAGNOSIS_CODE)).toEqual([]);
         expect(instance.vm.active).toBe(false);
@@ -154,11 +151,9 @@ describe('MQueryDiagnosisFilter', () => {
         } = await mountFilter();
 
         await wrapper.findComponent({ name: 'VCFormCheckboxGroup' })
-            .vm.$emit('update:modelValue', ['C25']);
-        await flushPromises();
+            .emit('update:modelValue', ['C25']);
 
-        await wrapper.findComponent({ name: 'DQueryFilterBox' }).vm.$emit('reset');
-        await flushPromises();
+        await wrapper.findComponent({ name: 'DQueryFilterBox' }).emit('reset');
 
         expect(instance.vm.items).toEqual(['C25', 'C34', 'C50']);
         expect(store.getItems(QueryFilterURLKey.DIAGNOSIS_CODE)).toEqual([]);

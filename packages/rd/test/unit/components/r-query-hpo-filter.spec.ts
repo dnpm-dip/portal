@@ -109,8 +109,7 @@ describe('RQueryHPOFilter', () => {
         } = await mountFilter();
 
         await wrapper.findComponent({ name: 'VCFormCheckboxGroup' })
-            .vm.$emit('update:modelValue', ['HP:0001250', 'HP:0001252']);
-        await flushPromises();
+            .emit('update:modelValue', ['HP:0001250', 'HP:0001252']);
 
         expect(store.getItems(QueryURLFilterKey.HPO_VALUE)).toEqual([
             { code: 'HP:0001250', display: 'Seizure' },
@@ -128,10 +127,8 @@ describe('RQueryHPOFilter', () => {
 
         const group = wrapper.findComponent({ name: 'VCFormCheckboxGroup' });
 
-        await group.vm.$emit('update:modelValue', ['HP:0001250']);
-        await flushPromises();
-        await group.vm.$emit('update:modelValue', ['HP:0001250', 'HP:0001263', 'HP:0001252']);
-        await flushPromises();
+        await group.emit('update:modelValue', ['HP:0001250']);
+        await group.emit('update:modelValue', ['HP:0001250', 'HP:0001263', 'HP:0001252']);
 
         expect(store.getItems(QueryURLFilterKey.HPO_VALUE)).toEqual([]);
         expect(instance.vm.active).toBe(false);
@@ -145,11 +142,9 @@ describe('RQueryHPOFilter', () => {
         } = await mountFilter();
 
         await wrapper.findComponent({ name: 'VCFormCheckboxGroup' })
-            .vm.$emit('update:modelValue', ['HP:0001250']);
-        await flushPromises();
+            .emit('update:modelValue', ['HP:0001250']);
 
-        await wrapper.findComponent({ name: 'DQueryFilterBox' }).vm.$emit('reset');
-        await flushPromises();
+        await wrapper.findComponent({ name: 'DQueryFilterBox' }).emit('reset');
 
         expect(instance.vm.items).toEqual(['HP:0001250', 'HP:0001263', 'HP:0001252']);
         expect(store.getItems(QueryURLFilterKey.HPO_VALUE)).toEqual([]);

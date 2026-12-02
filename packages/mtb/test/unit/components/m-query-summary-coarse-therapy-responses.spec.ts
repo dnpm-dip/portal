@@ -88,7 +88,7 @@ describe('MQuerySummaryCoarseTherapyResponses', () => {
         }));
 
         await wrapper.findComponent({ name: 'VCTableSortIndicators' })
-            .vm.$emit('update:sort', [{ key: 'count', direction: 'asc' }]);
+            .emit('update:sort', [{ key: 'count', direction: 'asc' }]);
         await flushPromises();
 
         expect(client.requests[1]?.url).toContain('limit=25');
@@ -99,7 +99,7 @@ describe('MQuerySummaryCoarseTherapyResponses', () => {
         const { wrapper, client } = await mountSummary();
 
         await wrapper.findComponent({ name: 'VCTableSortIndicators' })
-            .vm.$emit('update:sort', [{ key: 'tumorEntity', direction: 'desc' }]);
+            .emit('update:sort', [{ key: 'tumorEntity', direction: 'desc' }]);
         await flushPromises();
 
         expect(client.requests[1]?.url).toContain('sort=-tumorEntity.display');
@@ -109,7 +109,7 @@ describe('MQuerySummaryCoarseTherapyResponses', () => {
         const { wrapper, client } = await mountSummary();
 
         await wrapper.findComponent({ name: 'VCTableSortIndicators' })
-            .vm.$emit('update:sort', [{ key: 'count', direction: 'asc' }]);
+            .emit('update:sort', [{ key: 'count', direction: 'asc' }]);
         await flushPromises();
 
         expect(client.requests[1]?.url).toContain('sort=count');

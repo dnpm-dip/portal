@@ -110,8 +110,7 @@ describe('RQueryDiagnosisFilter', () => {
         } = await mountFilter();
 
         await wrapper.findComponent({ name: 'VCFormCheckboxGroup' })
-            .vm.$emit('update:modelValue', ['ORPHA:98896', 'ORPHA:773']);
-        await flushPromises();
+            .emit('update:modelValue', ['ORPHA:98896', 'ORPHA:773']);
 
         expect(store.getItems(QueryURLFilterKey.DIAGNOSIS_CATEGORY)).toEqual([
             { code: 'ORPHA:98896', display: 'Ataxie' },
@@ -129,10 +128,8 @@ describe('RQueryDiagnosisFilter', () => {
 
         const group = wrapper.findComponent({ name: 'VCFormCheckboxGroup' });
 
-        await group.vm.$emit('update:modelValue', ['ORPHA:98896']);
-        await flushPromises();
-        await group.vm.$emit('update:modelValue', ['ORPHA:98896', 'ORPHA:773', 'ORPHA:586']);
-        await flushPromises();
+        await group.emit('update:modelValue', ['ORPHA:98896']);
+        await group.emit('update:modelValue', ['ORPHA:98896', 'ORPHA:773', 'ORPHA:586']);
 
         expect(store.getItems(QueryURLFilterKey.DIAGNOSIS_CATEGORY)).toEqual([]);
         expect(instance.vm.active).toBe(false);
@@ -146,11 +143,9 @@ describe('RQueryDiagnosisFilter', () => {
         } = await mountFilter();
 
         await wrapper.findComponent({ name: 'VCFormCheckboxGroup' })
-            .vm.$emit('update:modelValue', ['ORPHA:98896']);
-        await flushPromises();
+            .emit('update:modelValue', ['ORPHA:98896']);
 
-        await wrapper.findComponent({ name: 'DQueryFilterBox' }).vm.$emit('reset');
-        await flushPromises();
+        await wrapper.findComponent({ name: 'DQueryFilterBox' }).emit('reset');
 
         expect(instance.vm.category).toEqual(['ORPHA:98896', 'ORPHA:773', 'ORPHA:586']);
         expect(store.getItems(QueryURLFilterKey.DIAGNOSIS_CATEGORY)).toEqual([]);
