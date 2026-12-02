@@ -1,3 +1,4 @@
+import { VCButton } from '@vuecs/button';
 import { flushPromises } from '@vue/test-utils';
 import {
     describe,
@@ -193,5 +194,46 @@ describe('RQuerySummaryDiagnostics', () => {
         const { wrapper } = await mountSummary(() => fakeResponse(500, { issues: [{ severity: 'error', details: 'boom' }] }));
 
         expect(wrapper.text()).toContain('Daten konnten nicht geladen werden.');
+    });
+
+    it('should retry a failed load from the error alert', async () => {
+        let attempts = 0;
+        const { wrapper, client } = await mountSummary(() => {
+            attempts += 1;
+
+            return attempts === 1 ?
+                fakeResponse(500, { issues: [{ severity: 'error', details: 'boom' }] }) :
+                summary;
+        });
+
+        expect(client.requests).toHaveLength(1);
+        expect(wrapper.text()).toContain('Daten konnten nicht geladen werden.');
+
+        const retry = wrapper.findComponent(VCButton);
+
+        expect(retry.text()).toContain('Erneut versuchen');
+
+        await retry.trigger('click');
+        await flushPromises();
+
+        expect(client.requests).toHaveLength(2);
+        expect(client.requests[1]?.url).toBe(client.requests[0]?.url);
+        expect(wrapper.text()).not.toContain('Daten konnten nicht geladen werden.');
+    });
+
+    it('should show the error alert instead of stale data when a reload fails', async () => {
+        let fail = false;
+        const { wrapper, eventBus } = await mountSummary(() => (fail ?
+            fakeResponse(500, { issues: [{ severity: 'error', details: 'boom' }] }) :
+            summary));
+
+        expect(wrapper.text()).not.toContain('Daten konnten nicht geladen werden.');
+
+        fail = true;
+        eventBus.emit(QueryEventBusEventName.FILTERS_COMMITED);
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('Daten konnten nicht geladen werden.');
+        expect(wrapper.findComponent(VCButton).exists()).toBe(true);
     });
 });
