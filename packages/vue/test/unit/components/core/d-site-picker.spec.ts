@@ -61,7 +61,7 @@ describe('DSitePicker', () => {
 
         await flushPromises();
 
-        wrapper.findComponent(VCFormSelectSearch).vm.$emit('change', ['site-b', 'site-c']);
+        await wrapper.findComponent(VCFormSelectSearch).emit('change', ['site-b', 'site-c']);
 
         expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([[
             { code: 'site-b', display: 'Standort B' },
@@ -74,7 +74,7 @@ describe('DSitePicker', () => {
 
         await flushPromises();
 
-        wrapper.findComponent(VCFormSelectSearch).vm.$emit('change', null);
+        await wrapper.findComponent(VCFormSelectSearch).emit('change', null);
 
         expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([[]]);
     });

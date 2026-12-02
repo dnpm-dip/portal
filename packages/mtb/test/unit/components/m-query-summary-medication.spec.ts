@@ -90,9 +90,8 @@ describe('MQuerySummaryMedication', () => {
         const card = () => wrapper.findAll('.entity-card')[0]!;
         const distribution = () => card().findComponent(DKVChartTableSwitch);
         const selectAlteration = async (index: number) => {
-            card().findAllComponents(DQuerySummaryGrouped)[1]!
-                .findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', index);
-            await flushPromises();
+            await card().findAllComponents(DQuerySummaryGrouped)[1]!
+                .findComponent(VCFormSelectSearch).emit('update:modelValue', index);
         };
 
         expect(card().text()).toContain('N = 2');
@@ -126,18 +125,15 @@ describe('MQuerySummaryMedication', () => {
         const { wrapper } = await mountSummary();
         const selectors = () => wrapper.findAllComponents(DQuerySummaryGrouped);
 
-        selectors()[1]!.findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', 2);
-        await flushPromises();
+        await selectors()[1]!.findComponent(VCFormSelectSearch).emit('update:modelValue', 2);
 
-        selectors()[0]!.findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', 1);
-        await flushPromises();
+        await selectors()[0]!.findComponent(VCFormSelectSearch).emit('update:modelValue', 1);
         expect(wrapper.findAll('.entity-card')[0]!.text()).toContain('N = 3');
         expect(selectors()[1]!.findComponent(VCFormSelectSearch).props('options')).toEqual([
             { value: 0, label: 'Alle Alterationen' },
         ]);
 
-        selectors()[0]!.findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', 0);
-        await flushPromises();
+        await selectors()[0]!.findComponent(VCFormSelectSearch).emit('update:modelValue', 0);
         expect(wrapper.findAll('.entity-card')[0]!.text()).toContain('N = 2');
         wrapper.unmount();
     });
@@ -146,9 +142,8 @@ describe('MQuerySummaryMedication', () => {
         const entity = structuredClone(summary);
         const { wrapper, eventBus } = await mountSummary(entity);
 
-        wrapper.findAllComponents(DQuerySummaryGrouped)[1]!
-            .findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', 1);
-        await flushPromises();
+        await wrapper.findAllComponents(DQuerySummaryGrouped)[1]!
+            .findComponent(VCFormSelectSearch).emit('update:modelValue', 1);
 
         const distribution = entity.recommendations.distributionBySupportingVariant[0]!.children![0]!.value;
 
@@ -167,8 +162,7 @@ describe('MQuerySummaryMedication', () => {
         const { wrapper, eventBus } = await mountSummary(entity);
         const selectors = () => wrapper.findAllComponents(DQuerySummaryGrouped);
 
-        selectors()[1]!.findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', 1);
-        await flushPromises();
+        await selectors()[1]!.findComponent(VCFormSelectSearch).emit('update:modelValue', 1);
 
         const pten = entity.recommendations.distributionBySupportingVariant[0]!;
 
@@ -188,9 +182,8 @@ describe('MQuerySummaryMedication', () => {
         const entity = structuredClone(summary);
         const { wrapper, eventBus } = await mountSummary(entity);
 
-        wrapper.findAllComponents(DQuerySummaryGrouped)[1]!
-            .findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', index);
-        await flushPromises();
+        await wrapper.findAllComponents(DQuerySummaryGrouped)[1]!
+            .findComponent(VCFormSelectSearch).emit('update:modelValue', index);
 
         entity.recommendations.distributionBySupportingVariant[0]!.children!.splice(index - 1, 1);
         eventBus.emit(QueryEventBusEventName.SESSION_UPDATED);
@@ -208,15 +201,14 @@ describe('MQuerySummaryMedication', () => {
     it('should still apply the medication filter from an alteration distribution', async () => {
         const { wrapper, store } = await mountSummary();
 
-        wrapper.findAllComponents(DQuerySummaryGrouped)[1]!
-            .findComponent(VCFormSelectSearch).vm.$emit('update:modelValue', 1);
-        await flushPromises();
+        await wrapper.findAllComponents(DQuerySummaryGrouped)[1]!
+            .findComponent(VCFormSelectSearch).emit('update:modelValue', 1);
 
-        wrapper.findComponent(DKVChartTableSwitch).vm.$emit('clicked', everolimus);
+        await wrapper.findComponent(DKVChartTableSwitch).emit('clicked', everolimus);
         await flushPromises();
         expect(store.buildURLRecord()).toEqual({ [QueryFilterURLKey.THERAPY_RECOMMENDED]: 'L01EG02' });
 
-        wrapper.findComponent(DKVChartTableSwitch).vm.$emit('clicked', everolimus);
+        await wrapper.findComponent(DKVChartTableSwitch).emit('clicked', everolimus);
         await flushPromises();
         expect(store.buildURLRecord()).not.toHaveProperty(QueryFilterURLKey.THERAPY_RECOMMENDED);
         expect(wrapper.findAll('.entity-card')[0]!.text()).toContain('N = 2');
