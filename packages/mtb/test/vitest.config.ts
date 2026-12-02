@@ -11,11 +11,11 @@ export default defineConfig({
     plugins: [vue()],
     resolve: {
         alias: {
-            '@dnpm-dip/vue/testing': path.resolve(__dirname, '../../vue/src/testing'),
-            '@dnpm-dip/http-kit/testing': path.resolve(__dirname, '../../http-kit/src/testing'),
-            '@dnpm-dip/vue': path.resolve(__dirname, '../../vue/src'),
-            '@dnpm-dip/http-kit': path.resolve(__dirname, '../../http-kit/src'),
-            '@dnpm-dip/kit': path.resolve(__dirname, '../../kit/src'),
+            '@dnpm-dip/vue/testing': path.resolve(import.meta.dirname, '../../vue/src/testing'),
+            '@dnpm-dip/http-kit/testing': path.resolve(import.meta.dirname, '../../http-kit/src/testing'),
+            '@dnpm-dip/vue': path.resolve(import.meta.dirname, '../../vue/src'),
+            '@dnpm-dip/http-kit': path.resolve(import.meta.dirname, '../../http-kit/src'),
+            '@dnpm-dip/kit': path.resolve(import.meta.dirname, '../../kit/src'),
         },
     },
 });
