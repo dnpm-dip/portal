@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.1.0](https://github.com/dnpm-dip/portal/compare/v2.0.0...v2.1.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* http-kit no longer exports BaseAPI and BaseAPIContext; import them from hapic.
+
+### Features
+
+* adopt runtime features from hapic, authup, vuecs, ilingo and nuxt ([#1381](https://github.com/dnpm-dip/portal/issues/1381)) ([61883eb](https://github.com/dnpm-dip/portal/commit/61883eb3c9fab86092232367ddbb1b909921d140))
+* update dependencies and adopt upstream features ([#1365](https://github.com/dnpm-dip/portal/issues/1365)) ([5ff9d65](https://github.com/dnpm-dip/portal/commit/5ff9d65b76697316d839084b2086d53c3c9cdaf4))
+
+
+### Bug Fixes
+
+* **deps:** adapt publish script to monoship 2.2 cli ([5793f89](https://github.com/dnpm-dip/portal/commit/5793f893a78283e5587734a785ff4842c0473830))
+* **deps:** bump ilingo, validup and vuecs packages ([#1369](https://github.com/dnpm-dip/portal/issues/1369)) ([5563870](https://github.com/dnpm-dip/portal/commit/5563870a423a1c6d83cad4a85981be49142f708e)), closes [#1368](https://github.com/dnpm-dip/portal/issues/1368)
+* **deps:** bump node-forge to 1.4.1 ([#1353](https://github.com/dnpm-dip/portal/issues/1353)) ([343bd62](https://github.com/dnpm-dip/portal/commit/343bd62405eb423d37e29bd755bbd92a80d755a3))
+* follow-ups from the upstream-feature adoptions ([#1382](https://github.com/dnpm-dip/portal/issues/1382)) ([d5bdca9](https://github.com/dnpm-dip/portal/commit/d5bdca9e9f1bd4cd5fbfb2288fdbc253561e6abc))
+* resolve easily fixable CodeQL and Dependabot alerts ([#1383](https://github.com/dnpm-dip/portal/issues/1383)) ([8e72e0c](https://github.com/dnpm-dip/portal/commit/8e72e0c7f95d0e7dc21bfb35c1581e417db54093))
+
 ## [2.0.0](https://github.com/dnpm-dip/portal/compare/v1.35.0...v2.0.0) (2026-11-10)
 
 

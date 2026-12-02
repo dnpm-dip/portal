@@ -1,7 +1,7 @@
 {
     "name": "@dnpm-dip/admin",
     "type": "module",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "private": true,
     "description": "Admin module for the DNPM:DIP Portal.",
     "repository": {
@@ -34,10 +34,10 @@
     "dependencies": {
         "@authup/core-kit": "^1.0.0-beta.77",
         "@authup/client-web-kit": "^1.0.0-beta.77",
-        "@dnpm-dip/http-kit": "^2.0.0",
-        "@dnpm-dip/kit": "^2.0.0",
-        "@dnpm-dip/nuxt-kit": "^2.0.0",
-        "@dnpm-dip/vue": "^2.0.0",
+        "@dnpm-dip/http-kit": "^2.1.0",
+        "@dnpm-dip/kit": "^2.1.0",
+        "@dnpm-dip/nuxt-kit": "^2.1.0",
+        "@dnpm-dip/vue": "^2.1.0",
         "@nuxt/kit": "^4.7.0",
         "@vuecs/table": "^1.6.3",
         "@vuecs/timeago": "^2.2.2",

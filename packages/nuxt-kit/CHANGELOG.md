@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.1.0](https://github.com/dnpm-dip/portal/compare/v2.0.0...v2.1.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* http-kit no longer exports BaseAPI and BaseAPIContext; import them from hapic.
+
+### Features
+
+* update dependencies and adopt upstream features ([#1365](https://github.com/dnpm-dip/portal/issues/1365)) ([5ff9d65](https://github.com/dnpm-dip/portal/commit/5ff9d65b76697316d839084b2086d53c3c9cdaf4))
+
+
+### Bug Fixes
+
+* resolve easily fixable CodeQL and Dependabot alerts ([#1383](https://github.com/dnpm-dip/portal/issues/1383)) ([8e72e0c](https://github.com/dnpm-dip/portal/commit/8e72e0c7f95d0e7dc21bfb35c1581e417db54093))
+
 ## [2.0.0](https://github.com/dnpm-dip/portal/compare/v1.28.1...v2.0.0) (2026-11-10)
 
 
