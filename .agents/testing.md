@@ -167,6 +167,16 @@ from prose (rather than read off the `I*API` method's return type in
 API. `SiteAPI` is the notable exception to the usual `{ entries, size }`
 portal-collection shape: `SiteAPI#getItems` resolves `{ local, others }`.
 
+**The declared type can itself be stale.** The `I*API` types are hand-written
+copies of the backend's JSON, and nothing checks them against it. When you add
+or touch a fixture, compare the type with a real response (or the backend's
+case class in `dnpm-dip/*-query-service`) as well. Field names can change in
+backend commits that don't look breaking. Example: `rd-query-service` 4f43bf9c
+("Upgraded to Scala 2.13.16") renamed the RD diagnosis filter's `category` to
+`codes`. The portal type kept `category`, so the specs stayed green while the
+filter box rendered empty. The request side did not change: api-gateway still
+reads the `diagnosis[category]` query parameter.
+
 ## `mountComponent` (`@dnpm-dip/vue/testing`)
 
 Mounts a Vue component with the full plugin chain a real page would see,
