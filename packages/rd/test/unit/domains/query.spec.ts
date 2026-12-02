@@ -133,7 +133,7 @@ describe('rd QueryAPI', () => {
     });
 
     it('should address the diagnosis filter endpoint', async () => {
-        const filter : QueryDiagnosisFilter = { category: [{ code: 'ORPHA:98896', display: 'Ataxie' }] };
+        const filter : QueryDiagnosisFilter = { codes: [{ code: 'ORPHA:98896', display: 'Ataxie' }] };
 
         const { client, moduleClient } = createModuleClient({ 'GET /rd/queries/:id/filters/diagnosis': () => filter });
 
@@ -141,7 +141,7 @@ describe('rd QueryAPI', () => {
 
         expect(client.requests[0]?.method).toBe('GET');
         expect(client.requests[0]?.url).toContain('/rd/queries/q-1/filters/diagnosis');
-        expect(response.category).toHaveLength(1);
+        expect(response.codes).toHaveLength(1);
     });
 
     it('should address the hpo filter endpoint', async () => {

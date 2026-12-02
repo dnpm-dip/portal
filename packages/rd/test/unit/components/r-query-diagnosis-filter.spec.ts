@@ -12,7 +12,7 @@ import type { QueryDiagnosisFilter } from '../../../src/runtime/domains';
 import { mountModuleComponent } from '../../utils';
 
 const filter : QueryDiagnosisFilter = {
-    category: [
+    codes: [
         { code: 'ORPHA:98896', display: 'Ataxie' },
         { code: 'ORPHA:773', display: 'Neurofibromatose' },
         { code: 'ORPHA:586', display: 'Mukoviszidose' },

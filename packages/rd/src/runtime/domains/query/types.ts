@@ -43,7 +43,7 @@ export type QuerySessionCreate = {
 };
 
 export type QueryDiagnosisFilter = {
-    category?: Coding[],
+    codes?: Coding[],
 };
 
 export type QueryHpoFilter = {
