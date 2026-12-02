@@ -1,5 +1,32 @@
 # Changelog
 
+## [2.1.0](https://github.com/dnpm-dip/portal/compare/v2.0.0...v2.1.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* http-kit no longer exports BaseAPI and BaseAPIContext; import them from hapic.
+
+### Features
+
+* adopt runtime features from hapic, authup, vuecs, ilingo and nuxt ([#1381](https://github.com/dnpm-dip/portal/issues/1381)) ([61883eb](https://github.com/dnpm-dip/portal/commit/61883eb3c9fab86092232367ddbb1b909921d140))
+* update dependencies and adopt upstream features ([#1365](https://github.com/dnpm-dip/portal/issues/1365)) ([5ff9d65](https://github.com/dnpm-dip/portal/commit/5ff9d65b76697316d839084b2086d53c3c9cdaf4))
+
+
+### Bug Fixes
+
+* follow-ups from the upstream-feature adoptions ([#1382](https://github.com/dnpm-dip/portal/issues/1382)) ([d5bdca9](https://github.com/dnpm-dip/portal/commit/d5bdca9e9f1bd4cd5fbfb2288fdbc253561e6abc))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @dnpm-dip/http-kit bumped from ^2.0.0 to ^2.1.0
+    * @dnpm-dip/kit bumped from ^2.0.0 to ^2.1.0
+    * @dnpm-dip/nuxt-kit bumped from ^2.0.0 to ^2.1.0
+    * @dnpm-dip/vue bumped from ^2.0.0 to ^2.1.0
+
 ## [2.0.0](https://github.com/dnpm-dip/portal/compare/v1.10.1...v2.0.0) (2026-11-10)
 
 
