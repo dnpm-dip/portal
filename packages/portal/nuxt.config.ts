@@ -87,6 +87,10 @@ export default defineNuxtConfig({
         },
     },
 
+    // `nuxt dev` reports type errors in the overlay; production builds keep
+    // the separate `nuxt typecheck` step of the build script instead.
+    typescript: { typeCheck: 'dev' },
+
     experimental: {
         scanPageMeta: false,
         // Pages are only added at build time (`pages:extend`), never via
