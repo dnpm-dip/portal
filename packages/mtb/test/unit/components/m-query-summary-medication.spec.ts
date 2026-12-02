@@ -1,3 +1,4 @@
+import { VCButton } from '@vuecs/button';
 import installTable from '@vuecs/table';
 import { VCFormSelectSearch } from '@vuecs/forms';
 import { flushPromises } from '@vue/test-utils';
@@ -10,6 +11,8 @@ import {
     useQueryFilterStore,
 } from '@dnpm-dip/vue';
 import { mountComponent } from '@dnpm-dip/vue/testing';
+import { fakeResponse } from '@dnpm-dip/http-kit/testing';
+import type { FakeHandler } from '@dnpm-dip/http-kit/testing';
 import MQuerySummaryMedication from '../../../src/runtime/components/core/query-summary/MQuerySummaryMedication.vue';
 import { MTBAPIClient, provideHTTPClient } from '../../../src/runtime/core/http-client';
 import { QueryFilterURLKey } from '../../../src/runtime/constants';
@@ -59,10 +62,10 @@ const summary : QuerySummaryMedication = {
     },
 };
 
-async function mountSummary(entity = summary) {
+async function mountSummary(entity = summary, handler: FakeHandler = () => entity) {
     let store : ReturnType<typeof useQueryFilterStore>;
     let eventBus : ReturnType<typeof injectQueryEventBus>;
-    const mounted = mountComponent(MQuerySummaryMedication, { queryId: 'q-1' }, { 'GET /mtb/queries/:id/medication': () => entity }, {
+    const mounted = mountComponent(MQuerySummaryMedication, { queryId: 'q-1' }, { 'GET /mtb/queries/:id/medication': handler }, {
         onApp: (app, client) => {
             app.use(installTable);
             provideHTTPClient(new MTBAPIClient(client), app);
@@ -212,6 +215,50 @@ describe('MQuerySummaryMedication', () => {
         await flushPromises();
         expect(store.buildURLRecord()).not.toHaveProperty(QueryFilterURLKey.THERAPY_RECOMMENDED);
         expect(wrapper.findAll('.entity-card')[0]!.text()).toContain('N = 2');
+        wrapper.unmount();
+    });
+
+    it('should retry a failed load from the error alert', async () => {
+        let attempts = 0;
+        const { wrapper, client } = await mountSummary(summary, () => {
+            attempts += 1;
+
+            return attempts === 1 ?
+                fakeResponse(500, { issues: [{ severity: 'error', details: 'boom' }] }) :
+                summary;
+        });
+
+        expect(client.requests).toHaveLength(1);
+        expect(wrapper.text()).toContain('Daten konnten nicht geladen werden.');
+
+        const retry = wrapper.findComponent(VCButton);
+
+        expect(retry.text()).toContain('Erneut versuchen');
+
+        await retry.trigger('click');
+        await flushPromises();
+
+        expect(client.requests).toHaveLength(2);
+        expect(client.requests[1]?.url).toBe(client.requests[0]?.url);
+        expect(wrapper.text()).not.toContain('Daten konnten nicht geladen werden.');
+        expect(wrapper.findAll('.entity-card')[0]!.text()).toContain('N = 2');
+        wrapper.unmount();
+    });
+
+    it('should show the error alert instead of stale data when a reload fails', async () => {
+        let fail = false;
+        const { wrapper, eventBus } = await mountSummary(summary, () => (fail ?
+            fakeResponse(500, { issues: [{ severity: 'error', details: 'boom' }] }) :
+            summary));
+
+        expect(wrapper.text()).not.toContain('Daten konnten nicht geladen werden.');
+
+        fail = true;
+        eventBus.emit(QueryEventBusEventName.SESSION_UPDATED);
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('Daten konnten nicht geladen werden.');
+        expect(wrapper.findAll('.entity-card')).toHaveLength(0);
         wrapper.unmount();
     });
 });

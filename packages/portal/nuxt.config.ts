@@ -78,7 +78,18 @@ export default defineNuxtConfig({
         themes: [],
         colorMode: { value: 'system' },
         colorPalette: false,
+        // The UI is German only (plugins/vuecs.ts): pin the resolved locale,
+        // so neither a browser preference nor a `vc-locale` cookie can emit
+        // another language in `<html lang>`.
+        locale: {
+            supported: ['de'],
+            fallback: 'de',
+        },
     },
+
+    // `nuxt dev` reports type errors in the overlay; production builds keep
+    // the separate `nuxt typecheck` step of the build script instead.
+    typescript: { typeCheck: 'dev' },
 
     experimental: {
         scanPageMeta: false,

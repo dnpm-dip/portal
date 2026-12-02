@@ -1,4 +1,4 @@
-import { Client as BaseClient } from 'hapic';
+import { Client as BaseClient, stripClientError } from 'hapic';
 import {
     CodeSystemAPI,
     QueryAPI,
@@ -18,7 +18,10 @@ export class HTTPClient extends BaseClient implements IHTTPClient {
     readonly valueSet : ValueSetAPI;
 
     constructor(options: HTTPClientOptions = {}) {
-        super(options);
+        super({
+            errorTransform: stripClientError,
+            ...options,
+        });
 
         this.codeSystem = new CodeSystemAPI({ client: this });
         this.query = new QueryAPI({ client: this });

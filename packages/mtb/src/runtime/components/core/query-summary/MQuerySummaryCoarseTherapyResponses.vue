@@ -27,7 +27,9 @@ import {
     toCodingGroup,
 } from '@dnpm-dip/http-kit';
 import type { PaginationMeta } from '@vuecs/pagination';
+import { VCButton } from '@vuecs/button';
 import { VCAlert } from '@vuecs/elements';
+import { VCIcon } from '@vuecs/icon';
 import { VCPlaceholder } from '@vuecs/placeholder';
 import { QueryFilterURLKey } from '../../../constants';
 import { injectHTTPClient } from '../../../core/http-client';
@@ -43,6 +45,8 @@ export default defineComponent({
         VCTableSortIndicators,
         MTherapyResponseDistributionBar,
         VCAlert,
+        VCButton,
+        VCIcon,
         VCPlaceholder,
     },
     props: {
@@ -259,6 +263,7 @@ export default defineComponent({
             items,
             busy,
             error,
+            refresh,
             total,
             offset,
             limit,
@@ -279,8 +284,22 @@ export default defineComponent({
         color="error"
         variant="soft"
         size="sm"
+        align="center"
     >
         Daten konnten nicht geladen werden.
+        <template #actions>
+            <VCButton
+                type="button"
+                color="neutral"
+                variant="soft"
+                size="sm"
+                :disabled="busy"
+                @click="refresh()"
+            >
+                <VCIcon name="fa6-solid:arrows-rotate" />
+                Erneut versuchen
+            </VCButton>
+        </template>
     </VCAlert>
     <table
         v-if="!error && busy && total === 0"

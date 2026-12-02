@@ -1,3 +1,4 @@
+import { VCButton } from '@vuecs/button';
 import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import type { App } from 'vue';
@@ -207,5 +208,30 @@ describe('MQuerySummaryCoarseTherapyResponses', () => {
         expect(wrapper.vm.formatNumber(12.34)).toBe('12.3');
         expect(wrapper.vm.formatNumber(50, 0)).toBe('50');
         expect(wrapper.vm.formatNumber(undefined)).toBe('—');
+    });
+
+    it('should retry a failed load from the error alert', async () => {
+        let attempts = 0;
+        const { wrapper, client } = await mountSummary(() => {
+            attempts += 1;
+
+            return attempts === 1 ?
+                fakeResponse(500, { issues: [{ severity: 'error', details: 'boom' }] }) :
+                collection;
+        });
+
+        expect(client.requests).toHaveLength(1);
+        expect(wrapper.text()).toContain('Daten konnten nicht geladen werden.');
+
+        const retry = wrapper.findComponent(VCButton);
+
+        expect(retry.text()).toContain('Erneut versuchen');
+
+        await retry.trigger('click');
+        await flushPromises();
+
+        expect(client.requests).toHaveLength(2);
+        expect(client.requests[1]?.url).toBe(client.requests[0]?.url);
+        expect(wrapper.text()).not.toContain('Daten konnten nicht geladen werden.');
     });
 });

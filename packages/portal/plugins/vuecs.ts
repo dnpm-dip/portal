@@ -4,6 +4,7 @@ import {
     injectTranslatorLocale,
     runInAppScope,
 } from '@authup/client-web-kit';
+import { useTranslateSync } from '@ilingo/vue';
 import { createValidup } from '@validup/vue';
 import { OptionalValue } from 'validup';
 import { de } from 'date-fns/locale/de';
@@ -45,6 +46,8 @@ export default defineNuxtPlugin({
 
         locale.value = 'de';
 
+        const translate = useTranslateSync(app);
+
         app.use(vuecs, {
             themes: [clientWebKitTheme(), dnpmTheme()],
             icons: [fontAwesome()],
@@ -57,7 +60,11 @@ export default defineNuxtPlugin({
                     prevLabel: 'Vorherige Seite',
                     nextLabel: 'Nächste Seite',
                     lastLabel: 'Letzte Seite',
-                    pageLabel: (page: number) => `Seite ${page}`,
+                    pageLabel: (page: number) => translate({
+                        namespace: 'default',
+                        key: 'paginationPage',
+                        data: { page },
+                    }),
                 },
             })),
         });

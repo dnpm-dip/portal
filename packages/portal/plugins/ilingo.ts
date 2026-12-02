@@ -18,12 +18,18 @@ export default defineNuxtPlugin({
         const catalog = defineCatalog([
             defineLocale('de', [
                 defineNamespace('default', [
-                    defineTranslations({ hgvs: 'Es müssen ein oder mehrere HGVS-Codes in 3-Buchstaben-Format in der Eingabe vorkommen' }),
+                    defineTranslations({
+                        hgvs: 'Es müssen ein oder mehrere HGVS-Codes in 3-Buchstaben-Format in der Eingabe vorkommen',
+                        paginationPage: 'Seite {{page}}',
+                    }),
                 ]),
             ]),
             defineLocale('en', [
                 defineNamespace('default', [
-                    defineTranslations({ hgvs: 'One or more HGVS codes in 3-letter format must be present in the input' }),
+                    defineTranslations({
+                        hgvs: 'One or more HGVS codes in 3-letter format must be present in the input',
+                        paginationPage: 'Page {{page}}',
+                    }),
                 ]),
             ]),
         ]);

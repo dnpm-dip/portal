@@ -7,7 +7,9 @@ import {
     injectQueryEventBus,
     useQueryFilterStore,
 } from '@dnpm-dip/vue';
+import { VCButton } from '@vuecs/button';
 import { VCAlert } from '@vuecs/elements';
+import { VCIcon } from '@vuecs/icon';
 import { VCPlaceholder } from '@vuecs/placeholder';
 import { defineComponent, onUnmounted, ref } from 'vue';
 import { injectHTTPClient } from '../../core';
@@ -18,6 +20,8 @@ export default defineComponent({
         DKVChart,
         DQuerySummaryGrouped,
         VCAlert,
+        VCButton,
+        VCIcon,
         VCPlaceholder,
     },
     props: {
@@ -40,6 +44,7 @@ export default defineComponent({
                 data.value = await api.query.getDiagnostics(props.queryId, queryFilterStore.buildURLRecord());
             } catch (e) {
                 error.value = Error.isError(e) ? e : new Error('Failed to load diagnostics');
+                data.value = null;
             }
         });
 
@@ -58,6 +63,7 @@ export default defineComponent({
             busy,
             data,
             error,
+            load,
         };
     },
 });
@@ -172,8 +178,22 @@ export default defineComponent({
             color="error"
             variant="soft"
             size="sm"
+            align="center"
         >
             Daten konnten nicht geladen werden.
+            <template #actions>
+                <VCButton
+                    type="button"
+                    color="neutral"
+                    variant="soft"
+                    size="sm"
+                    :disabled="busy"
+                    @click="load()"
+                >
+                    <VCIcon name="fa6-solid:arrows-rotate" />
+                    Erneut versuchen
+                </VCButton>
+            </template>
         </VCAlert>
     </template>
 </template>
