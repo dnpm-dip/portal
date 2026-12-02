@@ -50,15 +50,15 @@ export default defineComponent({
         const category = ref<string[]>([]);
 
         const reset = () => {
-            if (available.value.category) {
-                category.value = available.value.category.map((el) => el.code);
+            if (available.value.codes) {
+                category.value = available.value.codes.map((el) => el.code);
             }
 
             store.setItems(QueryURLFilterKey.DIAGNOSIS_CATEGORY, []);
         };
 
         const init = () => {
-            const availableCodes = (available.value.category || []).map((el) => el.code);
+            const availableCodes = (available.value.codes || []).map((el) => el.code);
             const storeItems = store.getItems(QueryURLFilterKey.DIAGNOSIS_CATEGORY)
                 .filter((el) => isCoding(el))
                 .map((el) => el.code)
@@ -78,11 +78,11 @@ export default defineComponent({
             .then(() => init());
 
         const handleChanged = () => {
-            if (!available.value.category) {
+            if (!available.value.codes) {
                 return;
             }
 
-            if (available.value.category.length === category.value.length) {
+            if (available.value.codes.length === category.value.length) {
                 store.setItems(QueryURLFilterKey.DIAGNOSIS_CATEGORY, []);
 
                 return;
@@ -91,8 +91,8 @@ export default defineComponent({
             const data : Coding[] = [];
 
             for (let i = 0; i < category.value.length; i++) {
-                const index = available.value.category.findIndex((el) => el.code === category.value[i]);
-                const found = index !== -1 ? available.value.category[index] : undefined;
+                const index = available.value.codes.findIndex((el) => el.code === category.value[i]);
+                const found = index !== -1 ? available.value.codes[index] : undefined;
 
                 if (found) {
                     data.push(found);
@@ -130,7 +130,7 @@ export default defineComponent({
         </template>
         <template #default>
             <div
-                v-if="available.category"
+                v-if="available.codes"
                 class="mb-3"
             >
                 <h6><VCIcon name="fa6-solid:tags" /> Kategorie</h6>
@@ -140,7 +140,7 @@ export default defineComponent({
                     @update:model-value="handleChanged"
                 >
                     <template
-                        v-for="item in available.category"
+                        v-for="item in available.codes"
                         :key="item.code"
                     >
                         <div class="form-check">
