@@ -5,7 +5,7 @@ import {
     defineNamespace,
     defineTranslations,
 } from 'ilingo';
-import { install as installIlingoVue } from '@ilingo/vue';
+import { applyInstallInput } from '@ilingo/vue';
 import { install as installIlingoValidup } from '@ilingo/validup-vue';
 import { defineNuxtPlugin } from '#app';
 
@@ -34,7 +34,7 @@ export default defineNuxtPlugin({
             ]),
         ]);
 
-        installIlingoVue(app, { store: new MemoryStore({ data: catalog }) });
+        applyInstallInput(app, { store: new MemoryStore({ data: catalog }) });
         installIlingoValidup(app);
     },
 });

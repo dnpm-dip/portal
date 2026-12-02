@@ -54,7 +54,11 @@ export default defineComponent({
                 .getOne(route.params.id as string, { fields: ['+email'] }, { timeout: 30_000 });
 
             entity.value = data;
-        } catch {
+        } catch (e) {
+            if (Error.isError(e)) {
+                toast.showError(e);
+            }
+
             await navigateTo({ path: '/admin/users' });
 
             throw createError({});

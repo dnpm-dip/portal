@@ -5,8 +5,6 @@ import {
     runInAppScope,
 } from '@authup/client-web-kit';
 import { useTranslateSync } from '@ilingo/vue';
-import { createValidup } from '@validup/vue';
-import { OptionalValue } from 'validup';
 import { de } from 'date-fns/locale/de';
 
 import vuecs from '@vuecs/core';
@@ -68,11 +66,6 @@ export default defineNuxtPlugin({
                 },
             })),
         });
-
-        app.use(createValidup({
-            optionalValue: [OptionalValue.UNDEFINED, OptionalValue.NULL, OptionalValue.EMPTY_STRING],
-            optionalAs: null,
-        }));
 
         app.use(installButton);
         app.use(installElements);
