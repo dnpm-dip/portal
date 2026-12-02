@@ -175,7 +175,9 @@ function generateRoutePath(tokens: SegmentToken[]): string {
                 break;
             }
             default: {
-                suffix = encodePath(token.value).replace(/:/g, '\\:');
+                suffix = encodePath(token.value)
+                    .replace(/\\/g, '\\\\')
+                    .replace(/:/g, '\\:');
 
                 break;
             }
