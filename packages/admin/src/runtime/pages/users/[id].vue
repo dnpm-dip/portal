@@ -51,7 +51,7 @@ export default defineComponent({
         try {
             const { data } = await authup
                 .user
-                .getOne(route.params.id as string, { fields: ['+email'] });
+                .getOne(route.params.id as string, { fields: ['+email'] }, { timeout: 30_000 });
 
             entity.value = data;
         } catch {
