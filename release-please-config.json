@@ -2,7 +2,7 @@
     "bootstrap-sha": "c66e8053a0789224db60e8cc853c6b030466752a",
     "include-component-in-tag": false,
     "release-type": "node",
-    "release-as": "2.0.0",
+    "release-as": "2.1.0",
     "bump-minor-pre-major": true,
     "bump-patch-for-minor-pre-major": true,
     "packages": {
