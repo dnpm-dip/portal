@@ -42,6 +42,12 @@ const compact = computed(() => {
             Übersicht nicht verfügbar
         </p>
         <p
+            v-else-if="data.hits === 0"
+            role="status"
+        >
+            Keine Treffer
+        </p>
+        <p
             v-else-if="variant === 'compact'"
             class="truncate text-xs"
             :title="compact"
@@ -52,14 +58,7 @@ const compact = computed(() => {
             <DFact label="Treffer">
                 {{ data.hits }}
             </DFact>
-            <p
-                v-if="data.hits === 0"
-                role="status"
-            >
-                Keine Treffer
-            </p>
             <div
-                v-else
                 role="group"
                 class="grid gap-3 md:grid-cols-2"
                 aria-label="Trefferübersicht"

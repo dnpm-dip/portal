@@ -133,11 +133,17 @@ describe.each([result])('G1.9 RD overview', (fixture) => {
         expect(labels).not.toContain('Zurückgegeben');
     });
 
-    it('renders the empty state for zero hits', () => {
-        const { wrapper } = mountModuleComponent(RSimilarityOverview, { overview: { ...fixture.overview, hits: 0 }, counts: fixture.counts });
+    it.each(['full', 'compact'] as const)('renders the empty state for zero hits in the %s overview', (variant) => {
+        const { wrapper } = mountModuleComponent(RSimilarityOverview, {
+            overview: { ...fixture.overview, hits: 0 },
+            counts: fixture.counts,
+            variant,
+        });
 
-        expect(wrapper.text()).toContain('Keine Treffer');
+        expect(wrapper.get('[role="status"]').text()).toBe('Keine Treffer');
         expect(wrapper.find('[role="group"][aria-label="Trefferübersicht"]').exists()).toBe(false);
+        expect(wrapper.find('[title]').exists()).toBe(false);
+        wrapper.unmount();
     });
 
     it('hides overview details and shows unknown counts for a null overview', () => {

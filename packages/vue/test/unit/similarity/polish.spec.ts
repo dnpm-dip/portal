@@ -1,6 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import { mountComponent } from '../../../src/testing';
+import { useSimilarityWorkspaceStore } from '../../../src/stores/similarity-workspace';
+import type { SimilarityWorkspaceStore } from '../../../src/stores/similarity-workspace';
 import {
     DSimilarityCompare,
     DSimilarityEqualizerColumn,
@@ -8,10 +10,59 @@ import {
     DSimilarityParameterPanel,
     DSimilarityResultRow,
     DSimilarityRowItems,
+    DSimilarityStatusBar,
+    DSimilarityWorkspace,
 } from '../../../src/components/similarity';
-import { cases, comparisonFor } from './helpers';
+import { apiFor, cases, comparisonFor } from './helpers';
 
 const sample = cases[0];
+
+it.each(cases)('G1 status controls stay outside the live region for $name', async (fixture) => {
+    const { api } = apiFor(fixture);
+    let store!: SimilarityWorkspaceStore;
+    const { wrapper } = mountComponent(DSimilarityWorkspace, {
+        api,
+        useCase: fixture.config.useCase,
+        patientId: fixture.view.patientId,
+    }, {}, {
+        onApp: (app) => {
+            store = useSimilarityWorkspaceStore(undefined, app);
+        },
+    });
+
+    await flushPromises();
+
+    const status = wrapper.getComponent(DSimilarityStatusBar);
+
+    expect(status.findAll('select')).toHaveLength(1);
+    expect(status.findAll('input[type="number"]')).toHaveLength(1);
+    expect(status.findAll('details')).toHaveLength(1);
+
+    for (const control of status.findAll('select, input, details')) {
+        expect(control.element.closest('[aria-live]')).toBeNull();
+    }
+
+    expect(status.get('[aria-live="polite"]').text()).toContain(`Geprüft: ${fixture.result.counts.checked}`);
+    store.status = 'requerying';
+    await flushPromises();
+    expect(status.get('[aria-live="polite"]').text()).toContain('Wird berechnet …');
+    wrapper.unmount();
+});
+
+it('G1 RD diagnosis tower has no empty parameter disclosure', () => {
+    const fixture = cases.find((c) => c.name === 'RD')!;
+    const { wrapper } = mountComponent(DSimilarityParameterPanel, {
+        descriptor: fixture.descriptor,
+        parameters: fixture.view.request.parameters,
+    });
+    const diagnosis = wrapper.findAll('.equalizer-modality').find((column) => column.get('h2').text().includes('Diagnose'))!;
+
+    expect(fixture.descriptor.id).toBe('dip-rd-v0');
+    expect(diagnosis.find('[role="slider"]').exists()).toBe(true);
+    expect(diagnosis.find('details').exists()).toBe(false);
+    expect(wrapper.findAll('.equalizer-disclosure').length).toBeGreaterThan(0);
+    wrapper.unmount();
+});
 
 it('omits a repeated weight label while retaining the slider name and distinct labels', async () => {
     const descriptor = structuredClone(sample.descriptor);

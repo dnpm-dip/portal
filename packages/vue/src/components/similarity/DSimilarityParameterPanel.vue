@@ -43,8 +43,11 @@ function update(spec: ParameterSpec, value: unknown) {
 
     emit('update:parameter', spec.id, value);
 }
+function modalityControls(id: string) {
+    return props.descriptor.parameters.filter((p) => p.modality === id && p.kind !== 'WEIGHT_STEP' && p.kind !== 'STRING_LIST' && p.visibility === 'USER');
+}
 function modalityChoice(id: string) {
-    return props.descriptor.parameters.filter((p) => p.modality === id && p.kind !== 'WEIGHT_STEP' && p.visibility === 'USER')
+    return modalityControls(id)
         .map((p) => p.kind === 'BOOLEAN' ? `${p.label}: ${props.parameters[p.id] ? 'an' : 'aus'}` :
             p.options?.find((o) => similarityJsonEqual(o.value, props.parameters[p.id]))?.label ?? String(props.parameters[p.id]))
         .join(', ');
@@ -89,29 +92,25 @@ const violations = computed(() =>
                 >
                     Keine aktiven Merkmale
                 </p>
-                <details class="equalizer-disclosure">
+                <details
+                    v-if="modalityControls(modality.id).length"
+                    class="equalizer-disclosure"
+                >
                     <summary
                         class="cursor-pointer text-xs break-words"
                         :title="modalityChoice(modality.id)"
                     >
                         {{ modality.label }}: {{ modalityChoice(modality.id) }}
                     </summary>
-                    <template
-                        v-for="spec in descriptor.parameters"
+                    <component
+                        :is="registry.controls.get(spec.kind)"
+                        v-for="spec in modalityControls(modality.id)"
                         :key="spec.id"
-                    >
-                        <component
-                            :is="registry.controls.get(spec.kind)"
-                            v-if="spec.modality === modality.id &&
-                                spec.kind !== 'WEIGHT_STEP' &&
-                                spec.kind !== 'STRING_LIST' &&
-                                spec.visibility === 'USER'"
-                            :spec="spec"
-                            :value="parameters[spec.id]"
-                            :disabled="disabled(spec)"
-                            @update:value="update(spec, $event)"
-                        />
-                    </template>
+                        :spec="spec"
+                        :value="parameters[spec.id]"
+                        :disabled="disabled(spec)"
+                        @update:value="update(spec, $event)"
+                    />
                 </details>
             </div>
         </div>
