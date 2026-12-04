@@ -1,5 +1,5 @@
 {
-  "contract": "v0.2",
+  "contract": "v0.3",
   "useCase": "RD",
   "defaultMetric": "dip-rd-v0",
   "metrics": [

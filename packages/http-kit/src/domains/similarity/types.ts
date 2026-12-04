@@ -40,10 +40,10 @@ export type SortMode = z.infer<typeof schemas.sortModeSchema>;
 export type FeatureState = z.infer<typeof schemas.featureStateSchema>;
 export type Resources = z.infer<typeof schemas.resourcesSchema>;
 export type Row<TSummary = Record<string, unknown>> = Omit<z.infer<typeof schemas.rowSchema>, 'summary'> & { summary: TSummary };
-export type Pool<TSummary = Record<string, unknown>> = Omit<z.infer<typeof schemas.poolSchema>, 'entries'> & { entries: Row<TSummary>[] };
+export type Pool<TSummary = Record<string, unknown>> = Omit<z.infer<typeof schemas.poolSchema>, 'entries'> & { entries: CompactRow<TSummary>[] };
 export type IndexPatientView<TSummary = Record<string, unknown>> = Omit<z.infer<typeof schemas.indexPatientViewSchema>, 'patient'> & { patient: TSummary };
 export type SearchResult<TSummary = Record<string, unknown>, TOverview = Record<string, unknown>> = Omit<z.infer<typeof schemas.searchResultSchema>, 'results' | 'pool' | 'overview'> & {
-    results: Row<TSummary>[],
+    results: CompactRow<TSummary>[],
     pool: Pool<TSummary> | null,
     overview: TOverview | null
 };
@@ -51,6 +51,7 @@ export interface ISimilarityAPI {
     getConfig(): Promise<SimilarityConfig>;
     getIndexPatient(patientId: string, metric?: string): Promise<IndexPatientView>;
     search(request: SearchRequest): Promise<SearchResult>;
+    explain(request: ExplanationRequest): Promise<ExplanationResult>;
 }
 export type DiagnosisCode = z.infer<typeof adapterSchemas.diagnosisCodeSchema>;
 export type LastRecommendation = z.infer<typeof adapterSchemas.lastRecommendationSchema>;
@@ -75,3 +76,12 @@ export type DiagnosisSystem = z.infer<typeof schemas.diagnosisSystemSchema>;
 export type AgeBand = z.infer<typeof schemas.ageBandSchema>;
 export type Summary = z.infer<typeof adapterSchemas.similaritySummarySchema>;
 export type Overview = z.infer<typeof adapterSchemas.similarityOverviewSchema>;
+
+export type RowMatch = z.infer<typeof schemas.rowMatchSchema>;
+export type RowFact = z.infer<typeof schemas.rowFactSchema>;
+export type RowNote = z.infer<typeof schemas.rowNoteSchema>;
+export type RowItems = z.infer<typeof schemas.rowItemsSchema>;
+export type CompactModalityScore = z.infer<typeof schemas.compactModalityScoreSchema>;
+export type ExplanationRequest = z.infer<typeof schemas.explanationRequestSchema>;
+export type CompactRow<TSummary = Record<string, unknown>> = Omit<z.infer<typeof schemas.compactRowSchema>, 'summary'> & { summary: TSummary };
+export type ExplanationResult<TSummary = Record<string, unknown>> = Omit<z.infer<typeof schemas.explanationResultSchema>, 'row'> & { row: Row<TSummary> };

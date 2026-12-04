@@ -67,6 +67,20 @@ export type KitRequestInput = {
     afterPresetChange?: boolean
 };
 
+export type KitExplanationRequest = {
+    contract: string,
+    useCase: 'MTB' | 'RD',
+    indexPatientId: string,
+    metric: string,
+    preset: string,
+    parameters: Record<string, unknown>,
+    featureStates: Record<string, string>,
+    minLabel: string,
+    limit: number,
+    rerank: Record<string, unknown>,
+    patientId: string
+};
+
 // The public interface name is fixed by Pluggable-Metrics section 5.
 // eslint-disable-next-line @typescript-eslint/naming-convention
 export interface Aggregator {

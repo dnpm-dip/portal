@@ -230,6 +230,55 @@ export function createSimilaritySchemas<
         modalities: z.array(modalityScore),
         summary: summarySchema,
     });
+    const rowMatch = object({
+        display: z.string().nullable(),
+        relation: z.string().nullable(),
+        tone: relationToneSchema,
+    });
+    const rowFact = object({
+        label: z.string(),
+        query: z.string().nullable(),
+        candidate: z.string().nullable(),
+    });
+    const rowNote = object({ text: z.string(), tone: noteToneSchema });
+    const rowItems = object({
+        matches: z.array(rowMatch),
+        facts: z.array(rowFact),
+        notes: z.array(rowNote),
+    });
+    const compactModalityScore = object({
+        modality: z.string(),
+        s: z.number().nullable(),
+        g: z.number().nullable(),
+        assessable: z.boolean(),
+        step: z.number().int().nullable(),
+        w: z.number().int().nullable(),
+        contribution: z.number().nullable(),
+        rowItems,
+    });
+    const compactRow = object({
+        patientId: z.string(),
+        rank: z.number().int(),
+        label: z.string(),
+        S: z.number(),
+        C: z.number().nullable(),
+        rowItems: rowItems.nullable(),
+        modalities: z.array(compactModalityScore),
+        summary: summarySchema,
+    });
+    const explanationRequest = object({
+        ...searchRequest.shape,
+        rerank: parameterValuesSchema,
+        patientId: z.string(),
+    });
+    const explanationResult = object({
+        contract: z.string(),
+        useCase: useCaseSchema,
+        indexPatientId: z.string(),
+        metric: z.string(),
+        request: effectiveProfile,
+        row,
+    });
     const counts = object({
         checked: z.number().int(),
         eligible: z.number().int().nullable(),
@@ -244,7 +293,7 @@ export function createSimilaritySchemas<
     });
     const weightedSumPool = object({ scoreListSize: z.number().int(), lists: z.array(poolList) });
     const pool = object({
-        entries: z.array(row),
+        entries: z.array(compactRow),
         outsideByLabel: z.record(z.string(), z.number().int()),
         aggregation: extraSchema,
     });
@@ -276,7 +325,7 @@ export function createSimilaritySchemas<
         counts,
         overview: overviewSchema.nullable(),
         pool: pool.nullable(),
-        results: z.array(row),
+        results: z.array(compactRow),
         warnings: z.array(warning),
     });
 
@@ -309,6 +358,14 @@ export function createSimilaritySchemas<
         explanation,
         modalityScore,
         row,
+        rowMatch,
+        rowFact,
+        rowNote,
+        rowItems,
+        compactModalityScore,
+        compactRow,
+        explanationRequest,
+        explanationResult,
         counts,
         poolList,
         weightedSumPool,
@@ -361,4 +418,27 @@ export function parseSearchRequest(json: unknown) {
 }
 export function parseSearchResult(json: unknown) {
     return searchResultSchema.parse(json);
+}
+
+export const rowMatchSchema = similaritySchemas.rowMatch;
+
+export const rowFactSchema = similaritySchemas.rowFact;
+
+export const rowNoteSchema = similaritySchemas.rowNote;
+
+export const rowItemsSchema = similaritySchemas.rowItems;
+
+export const compactModalityScoreSchema = similaritySchemas.compactModalityScore;
+
+export const compactRowSchema = similaritySchemas.compactRow;
+
+export const explanationRequestSchema = similaritySchemas.explanationRequest;
+
+export const explanationResultSchema = similaritySchemas.explanationResult;
+
+export function parseExplanationRequest(json: unknown) {
+    return explanationRequestSchema.parse(json);
+}
+export function parseExplanationResult(json: unknown) {
+    return explanationResultSchema.parse(json);
 }

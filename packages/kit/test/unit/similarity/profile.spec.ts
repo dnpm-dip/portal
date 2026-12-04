@@ -96,7 +96,7 @@ describe('effectiveProfile and request form', () => {
                 profile: { ...presetProfile, parameters },
                 filters: hiddenFilters,
                 queryFeatures: [],
-            }))).toBe('{"contract":"v0.2","useCase":"RD","indexPatientId":"Q","metric":"test","preset":"test-preset","parameters":{},"featureStates":{},"minLabel":"LOW","limit":17}');
+            }))).toBe('{"contract":"v0.3","useCase":"RD","indexPatientId":"Q","metric":"test","preset":"test-preset","parameters":{},"featureStates":{},"minLabel":"LOW","limit":17}');
         }
     });
     it('writes byte-exact preset and override forms with descriptor/filter order and canonical states', () => {
@@ -119,8 +119,8 @@ describe('effectiveProfile and request form', () => {
             queryFeatures: [{ id: 'z' }, { id: 'on' }, { id: 'a' }],
         };
 
-        expect(JSON.stringify(buildSearchRequest(input))).toBe('{"contract":"v0.2","useCase":"RD","indexPatientId":"Q","metric":"test","preset":"test-preset","parameters":{"weight.x":0,"enabled":false},"featureStates":{"a":"IGNORE","z":"MUST"},"minLabel":"LOW","limit":50}');
-        expect(JSON.stringify(buildSearchRequest({ ...input, afterPresetChange: true }))).toBe('{"contract":"v0.2","useCase":"RD","indexPatientId":"Q","metric":"test","preset":"test-preset","parameters":{},"minLabel":"LOW","limit":50}');
+        expect(JSON.stringify(buildSearchRequest(input))).toBe('{"contract":"v0.3","useCase":"RD","indexPatientId":"Q","metric":"test","preset":"test-preset","parameters":{"weight.x":0,"enabled":false},"featureStates":{"a":"IGNORE","z":"MUST"},"minLabel":"LOW","limit":50}');
+        expect(JSON.stringify(buildSearchRequest({ ...input, afterPresetChange: true }))).toBe('{"contract":"v0.3","useCase":"RD","indexPatientId":"Q","metric":"test","preset":"test-preset","parameters":{},"minLabel":"LOW","limit":50}');
         expect(Object.keys(buildSearchRequest(input).parameters)).toEqual(['weight.x', 'enabled']);
     });
     it('compares JSON recursively without depending on member order', () => {

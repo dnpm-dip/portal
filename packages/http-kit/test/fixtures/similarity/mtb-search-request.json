@@ -1,5 +1,5 @@
 {
-  "contract": "v0.2",
+  "contract": "v0.3",
   "useCase": "MTB",
   "indexPatientId": "MTB-Q1",
   "metric": "dip-mtb-v0",

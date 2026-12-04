@@ -1,5 +1,7 @@
 import { canonicalSimilarityFeatureStates } from './profile';
-import type { KitRequestInput } from './types';
+import type { KitExplanationRequest, KitProfile, KitRequestInput } from './types';
+
+export const similarityContract = 'v0.3';
 
 /** JSON equality ignores object member order, retaining array order. */
 export function similarityJsonEqual(a: unknown, b: unknown): boolean {
@@ -44,7 +46,7 @@ export function buildSearchRequest(input: KitRequestInput) {
     }
 
     return {
-        contract: input.contract ?? 'v0.2',
+        contract: input.contract ?? similarityContract,
         useCase: input.useCase,
         indexPatientId: input.indexPatientId,
         metric: profile.metric,
@@ -53,5 +55,22 @@ export function buildSearchRequest(input: KitRequestInput) {
         ...(!input.afterPresetChange ? { featureStates: canonicalSimilarityFeatureStates(profile.featureStates, input.queryFeatures) } : {}),
         minLabel: profile.minLabel,
         limit: profile.limit,
+    };
+}
+
+export function buildExplanationRequest(input: KitRequestInput & { ranked: KitProfile, patientId: string }): KitExplanationRequest {
+    const rerank: Record<string, unknown> = {};
+
+    for (const parameter of input.descriptor.parameters) {
+        if (parameter.kind === 'WEIGHT_STEP' && !similarityJsonEqual(input.ranked.parameters[parameter.id], input.profile.parameters[parameter.id])) {
+            rerank[parameter.id] = input.ranked.parameters[parameter.id];
+        }
+    }
+
+    return {
+        ...buildSearchRequest({ ...input, afterPresetChange: false }),
+        featureStates: canonicalSimilarityFeatureStates(input.profile.featureStates, input.queryFeatures),
+        rerank,
+        patientId: input.patientId,
     };
 }
