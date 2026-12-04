@@ -12,6 +12,17 @@ defineSlots<{ summary?: (scope: SimilarityRowScope) => unknown }>();
 
 const props = defineProps<{ descriptor: MetricDescriptor, row: Row }>();
 const emit = defineEmits<{ compare: [row: Row] }>();
+const rowExplanation = computed(() => {
+    const explanations = [props.row.explanation, ...props.descriptor.modalities.map((m) =>
+        props.row.modalities.find((score) => score.modality === m.id)?.explanation)].filter((e) => !!e);
+
+    return {
+        matches: explanations.flatMap((e) => e.matches),
+        facts: explanations.flatMap((e) => e.facts),
+        notes: explanations.flatMap((e) => e.notes),
+        extra: null,
+    };
+});
 const label = computed(() => props.descriptor.labels.find((l) => l.id === props.row.label));
 const modalities = computed(() => props.descriptor.modalities.map((m, i) => ({
     ...m,
@@ -97,16 +108,6 @@ function scoreText(score: number) {
                         :style="{ width: `${modality.score.contribution * 100}%`, background: similarityColor(modality.i) }"
                     />
                 </div>
-                <div class="row-explanation">
-                    <DSimilarityExplanation
-                        v-if="modality.score"
-                        :explanation="modality.score.explanation"
-                        :row="row"
-                        :descriptor="descriptor"
-                        :modality="modality.id"
-                        row-mode
-                    />
-                </div>
             </div>
         </div>
         <p
@@ -116,8 +117,7 @@ function scoreText(score: number) {
             {{ descriptor.modalityScale.text }}
         </p>
         <DSimilarityExplanation
-            v-if="row.explanation"
-            :explanation="row.explanation"
+            :explanation="rowExplanation"
             :descriptor="descriptor"
             :row="row"
             row-mode
@@ -125,8 +125,7 @@ function scoreText(score: number) {
     </article>
 </template>
 <style scoped>
-.similarity-row { padding: 0.5rem; }
-.row-explanation { overflow: hidden; white-space: nowrap; height: 1.25rem; }
+.similarity-row { padding: 0.375rem 0.5rem; }
 .similarity-hatched::before {
     content: '';
     display: inline-block;

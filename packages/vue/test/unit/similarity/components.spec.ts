@@ -350,7 +350,7 @@ describe.each(cases)('components $name', (fixture) => {
             } else {
                 expect(!!details).toBe(spec.kind !== 'WEIGHT_STEP');
 
-                const column = control!.element.closest('.min-w-0.flex.flex-col');
+                const column = control!.element.closest('.equalizer-modality');
 
                 expect(column?.querySelector('h2')?.textContent).toContain(descriptor.modalities.find((m) => m.id === spec.modality)!.label);
             }

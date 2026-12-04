@@ -63,31 +63,33 @@ const violations = computed(() =>
         class="entity-card p-2"
         aria-label="Einstellungen"
     >
-        <div class="grid auto-cols-fr grid-flow-col gap-1">
+        <div class="equalizer-grid">
             <div
                 v-for="modality in towers"
                 :key="modality.id"
                 :style="{ '--similarity-color': similarityColor(modality.index) }"
-                class="min-w-0 flex flex-col gap-1"
+                class="equalizer-modality min-w-0"
             >
                 <h2 class="text-xs break-words">
                     <VCIcon :name="similarityIcon(modality.icon)" /> {{ modality.label }}
                 </h2>
+                <component
+                    :is="registry.controls.get(modality.weight!.kind)"
+                    :spec="modality.weight"
+                    :value="parameters[modality.weight!.id]"
+                    :disabled="disabled(modality.weight!)"
+                    :hide-label="modality.weight!.label === modality.label"
+                    class="equalizer-control"
+                    :minimum="weightMinimum(descriptor, parameters, modality.weight!)"
+                    @update:value="update(modality.weight!, $event)"
+                />
                 <p
                     v-if="queryAssessable?.[modality.id] === false"
                     class="text-sm text-fg-muted"
                 >
                     Keine aktiven Merkmale
                 </p>
-                <component
-                    :is="registry.controls.get(modality.weight!.kind)"
-                    :spec="modality.weight"
-                    :value="parameters[modality.weight!.id]"
-                    :disabled="disabled(modality.weight!)"
-                    :minimum="weightMinimum(descriptor, parameters, modality.weight!)"
-                    @update:value="update(modality.weight!, $event)"
-                />
-                <details>
+                <details class="equalizer-disclosure">
                     <summary
                         class="cursor-pointer text-xs break-words"
                         :title="modalityChoice(modality.id)"
@@ -161,3 +163,16 @@ const violations = computed(() =>
         </p>
     </section>
 </template>
+
+<style scoped>
+.equalizer-grid {
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto auto; gap: 0.25rem;
+}
+.equalizer-modality { display: grid; grid-template-rows: subgrid; grid-row: span 6; }
+.equalizer-control { display: grid; grid-template-rows: subgrid; grid-row: 2 / span 3; }
+.equalizer-control :deep([role="slider"]) { grid-row: 2; }
+.equalizer-control :deep([role="slider"] + span) { grid-row: 3; }
+.equalizer-modality > p { grid-row: 5; }
+.equalizer-disclosure { grid-row: 6; }
+</style>

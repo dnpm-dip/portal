@@ -44,7 +44,7 @@ function keyboard(event: KeyboardEvent) {
         return;
     }
 
-    const nodes = dialog.value?.querySelectorAll<HTMLElement>('button, a[href], input, select, [tabindex="0"]');
+    const nodes = dialog.value?.querySelectorAll<HTMLElement>('button, a[href], input, select, summary, [tabindex="0"]');
 
     if (!nodes?.length) {
         event.preventDefault();
@@ -86,7 +86,7 @@ function keyboard(event: KeyboardEvent) {
                     Schließen
                 </VCButton>
             </div>
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="comparison-patients">
                 <section>
                     <h3 class="section-label">
                         Indexpatient
@@ -140,3 +140,11 @@ function keyboard(event: KeyboardEvent) {
         </section>
     </div>
 </template>
+
+<style scoped>
+.comparison-patients { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.comparison-patients > section { min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 640px) {
+    .comparison-patients { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>

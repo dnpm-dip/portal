@@ -6,6 +6,7 @@ const props = defineProps<{
     spec: ParameterSpec,
     value: unknown,
     disabled?: boolean,
+    hideLabel?: boolean,
     minimum?: unknown
 }>();
 const emit = defineEmits<{ 'update:value': [value: unknown] }>();
@@ -58,7 +59,10 @@ function pointer(event: MouseEvent) {
         class="flex flex-col gap-2"
         :data-parameter="spec.id"
     >
-        <span class="text-sm font-semibold">{{ spec.label }}</span>
+        <span
+            v-if="!hideLabel"
+            class="equalizer-label text-sm font-semibold"
+        >{{ spec.label }}</span>
         <div
             role="slider"
             :tabindex="disabled ? -1 : 0"
@@ -85,3 +89,7 @@ function pointer(event: MouseEvent) {
         <slot />
     </div>
 </template>
+
+<style scoped>
+.equalizer-label { grid-row: 1; }
+</style>

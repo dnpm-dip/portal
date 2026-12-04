@@ -1,104 +1,96 @@
-# W15: similarity workspace layout and accessibility
+# W15-fix: similarity workspace polish
 
-Implemented on portal branch `similarity`; both repositories were clean at the
-start. The previous root report is preserved byte for byte as
-`reports/W2-merge-portal.md`.
+The starting portal and integration worktrees were clean. The previous root
+report is preserved unchanged in `reports/W15.md`. All source changes are in
+similarity components and their tests in `packages/vue/`.
 
 ## Changes
 
-- Desktop workspace: sticky 24 rem controls column from 1280 px, patient content
-  alongside it, document and keyboard order preserved. Smaller screens put the
-  controls in the initially closed “Profil anpassen” disclosure.
-- Compact index band with full details, one wrapping feature flow with a two-line
-  disclosure, status counts/settings/legend together, compact adapter overview,
-  and result cards with compact summaries, modality bars and abbreviated explanations.
-- All four adapter components accept `variant`, defaulting to `full`; compact
-  content retains every fact and null placeholder, with full text in `title`.
-  Typed slot scopes carry compact/full variants through lists and comparison.
-- Equaliser segments are inert, hidden spans. Their slider handles pointer and
-  keyboard input. Radar names have the distinct “Radar:” prefix. Definition lists
-  have no role; the best-response heading labels its section with a unique id.
-  Both pages keep one status landmark and a heading during loading/unavailability;
-  RD has the neutral invalid-summary placeholder. Configuration loading says
-  “Wird geladen …”.
-- Tone text blends with the theme foreground for readable light/dark contrast;
-  muted text and small headings use the workspace foreground. Theme files and
-  modality bar colours are unchanged.
-- G1 coverage retained and extended for compact facts/nulls, slot variants,
-  disclosure toggling, inert slider segments, radar names and the RD status node.
-- Separate integration-repository changes strengthen G2.11/A1–A4, require axe,
-  name the comparison dialog, cover dark contrast for both use cases, and collect
-  portable screenshots, measurements and accessibility results.
+- Equaliser columns suppress a weight label only when it equals the descriptor's
+  modality label. The slider retains its parameter label as its accessible name;
+  distinct labels remain visible.
+- Shared grid rows, including nested subgrids, align modality headers, sliders,
+  option values and disclosures. Inactive-feature notes follow the values in a
+  separate shared row.
+- Result explanations share the full card width. Chips retain full text in
+  `title`, cap their width at 22 rem, and use measured widths and ResizeObserver
+  updates to show the fitting prefix followed by an overflow count.
+- The empty box was the unsupported Unicode circled-information character `ⓘ`
+  emitted for INFO notes. INFO notes now render their text without that marker.
+- Dialogs show matched pairs before the collapsed one-sided matches, with the
+  summary “nur bei einem Patienten: n”. Filtering preserves response order in
+  both lists, including unscored candidate-only entries and group headings.
+  This partition applies to matches with a missing query or candidate reference;
+  facts and notes follow the match list and its disclosure in contract order.
+- Explicit responsive CSS stacks the two patient sections below 640 px, including
+  390 px, and allows long content to wrap. Dialog keyboard navigation includes
+  the new disclosure summaries.
 
-The store, transport forms, descriptor ids, recordings and dependency manifests
-are unchanged. No gateway capture, GitHub access or push was needed.
+The store, request forms, recordings, adapter components, manifests and dependency
+versions are unchanged. No metric, parameter, modality, preset or label ids were
+introduced into production code (D4). No gateway, GitHub access or push was used.
+
+## Regression coverage
+
+Seven new component tests cover repeated/distinct labels and slider naming,
+placement of inactive notes, the shared chip flow, measured fitting and resize
+cleanup, INFO text, collapsed one-sided matches in response order, and the
+keyboard focus loop through the new disclosures. Against the original components, all seven fail;
+with the changes, all seven pass. G1.13's existing placement assertion now locates
+the shared grid column. Existing G1 coverage remains intact.
+
+The browser suite additionally checks common tower/value/disclosure baselines,
+chip widths beyond the old modality-column limit, and the vertical placement and
+absence of horizontal overflow of both patient sections at 390 px. It captures
+both mobile dialogs in addition to the required desktop and mobile screenshots.
 
 ## Portal verification
 
-Sourced `harness/env.sh` before running tools (Node 26). All commands below passed:
+Sourced `harness/env.sh` (Node 26). Required checks passed:
 
 | Check | Result |
 | --- | --- |
-| `npx nx run-many -t build --projects=@dnpm-dip/kit,@dnpm-dip/http-kit,@dnpm-dip/vue` | 3 projects passed |
-| `npx nuxt-module-build prepare` in mtb, rd and admin | All 3 passed |
-| `npx nx run-many -t test` | 738 tests, all passed: kit 51, http-kit 172, vue 227, mtb 120, rd 147, admin 15, portal 6 |
-| `npm run build` | All 9 build targets passed, including Nuxt type checking |
-| `npm run lint` | Passed |
-| Source scan for `<dl ... role=...>` in `packages/*/src` | No matches |
-| Archived report compared with `d8c9bbf7:WP-REPORT.md` | Byte-identical |
+| Targeted kit/http-kit/vue build | 3 projects passed |
+| Nuxt module prepare in mtb, rd, admin | 3 passed |
+| Full Nx test suite | 745 passed: kit 51, http-kit 172, vue 234, mtb 120, rd 147, admin 15, portal 6 |
+| Full production build | 9 targets passed, including Nuxt type checking |
+| Root lint | Passed |
+| Archived W15 report | Byte-identical to the previous root report |
 
-During development, the first build exposed widened slot types; explicit typed
-slot scopes fixed them. Browser iterations guided spacing changes and a selector
-that matched hidden legend text. Final results below supersede those iterations.
+The first full test pass identified an old flex-column selector in G1.13, which
+was updated for the shared grid. The first browser iteration showed that the
+extra chip line height put RD's third row just below the viewport; reducing card
+vertical padding by 2 px per edge restores the three-row requirement. Chip fitting
+also measures the actual overflow-counter width, including narrow remaining gaps.
+A replay restart also waited for another checkout to release ports 3000/4010;
+its processes and files were left untouched. One otherwise passing run ended
+with status 143 during cleanup; the final replay uses its own process session
+to verify a successful exit. Final results below supersede these iterations.
 
-Inspecting axe's raw results also found a silent contrast-rule error in the
-lockfile's axe-core 4.10.3: Chromium serialises neutral colours with hue `none`.
-The test helper normalises only zero-chroma hue to the equivalent `0` in axe's
-in-memory parser. Three Node tests protect that step, the parser marker is
-version-guarded, rule errors fail, and dark contrast must have an actual pass.
-No page styles or axe rules are changed by the helper. Hatching is beside text, so its gradient does not prevent automatic contrast assessment. The working checker then
-exposed the tone/muted-text contrast defects fixed above.
+## Final GUI verification and evidence
 
-Axe's partial-overlap findings for wrapped RD dialog diagnosis lists are retained
-in the evidence and resolved by an additional browser-computed contrast check
-(opaque colours, no gradients/translucency, fully inside the dialog, ≥4.5:1).
-Dark-theme checks require zero incomplete findings. No violation is suppressed.
+The prescribed backend-free Chromium replay passes: **35 PASS, 12 descriptor
+capability SKIP, 0 FAIL** (47 scenarios). No expected failures, retries, flaky
+outcomes, stub misses or proxy errors. The five Node stub/axe compatibility tests
+and syntax checks for all 14 `.mjs` files also pass.
 
-## Decisions and scope
-
-At narrow widths controls start closed and remain user-toggleable. At desktop
-width they open automatically; resizing across the breakpoint updates that state.
-Compact text retains full accessible content and titles; additional explanation
-items are counted with “+n” and available in full in the comparison dialog.
-
-The brief both limits the integration repository to `e2e/` and asks to edit its
-root `INTEGRATION-REPORT.md`. The directory restriction takes precedence here:
-the exact root-report update is provided as `e2e/INTEGRATION-REPORT.patch`, and
-current G2 results live in `e2e/REPORT.md`. Applying that patch to the root report
-is the sole handoff item outside the authorized paths. No other design deviation
-is intended.
-
-## Browser verification and evidence
-
-`npm ci` in `similarity-it/e2e` passed. The full prescribed Chromium replay on
-2026-12-04 passed in 172.3 s: **35 PASS, 12 capability SKIP, 0 FAIL**, no expected
-failure annotations, retries, flaky outcomes or stub misses/errors. Recordings
-were unchanged and no gateway was started. Node smoke/compatibility tests: 5 PASS.
-
-| Browser check | Result |
+| Browser check | Final result |
 | --- | --- |
-| G2.11 / A1–A2, both use cases, default and gene-Jaccard metrics | 3 complete rows; all presets/towers visible; every row 114.80 px |
-| G2.11 / A1–A2, both opaque top-k metrics | 5 complete rows; every row 84.80 px |
-| G2.4 / A3, both default metrics | 3 complete rows after the weight change, no scrolling and no new request |
-| G2.11 / A4, both use cases at 390 px | No horizontal scroll; controls closed |
-| G2.12 and G2.13 | 14 axe scans, no violations or rule errors; both dark scans complete with actual contrast passes |
-| Wrapped RD toy-dialog lists | 10 supplementary measurements; minimum contrast 14.99:1; original axe overlap findings retained |
+| Initial desktop viewport, both use cases | 3 complete rows for default and Jaccard; 5 for opaque top-k |
+| Card heights | Default 114.80 px; Jaccard 110.80 px; opaque top-k 82.80 px; all below 140 px |
+| Tower layout | Towers, values and disclosures align; presets and towers remain visible |
+| Weight change | 3 complete rows remain, without scrolling or an additional request |
+| Mobile, both use cases at 390 px | Controls closed; patient sections stack; no page/dialog horizontal overflow |
+| Axe | 14 scans, zero violations or rule errors; both dark scans complete and contrast passes |
 
-Updated `e2e/evidence/replay.json`, all six viewport screenshots, both dark
-screenshots, six comparison screenshots and both mobile screenshots are committed
-in the integration repository, alongside its updated report and root-report patch.
-The legacy W12b capture evidence remains historical. Ports 3000, 4010, 9000 and
-9001 were checked closed after replay; the run left no owned servers running.
+Axe's known wrapped-list overlap findings remain in the evidence with successful
+supplementary contrast measurements. No accessibility rule is disabled.
+The integration repository contains the refreshed replay JSON and 18 screenshots,
+including the three named desktop files, both mobile workspaces and both mobile
+dialogs. Its G2 report rows are updated directly with this portal commit; the
+obsolete proposed patch is removed. Recordings remain unchanged.
 
-Both worktrees are committed and clean after verification. The only open handoff
-is applying the root integration-report patch outside this package's allowed scope.
+Both worktrees are committed and clean after verification. The replay's owned
+servers are stopped; no gateway was started. Another review checkout immediately
+reused ports 3000/4010 after the successful replay; its servers were left untouched
+and this is recorded in the lifecycle evidence. Open points within W15-fix: none.
