@@ -7,6 +7,7 @@ import {
 } from 'vue';
 import { ref } from 'vue';
 import { VCButton } from '@vuecs/button';
+import { DSimilarityEntryButton } from '@dnpm-dip/vue';
 import { VCIcon } from '@vuecs/icon';
 import { VCNavItems } from '@vuecs/navigation';
 import type { NavigationItem } from '@vuecs/navigation';
@@ -20,6 +21,7 @@ import type { PatientRecord, QuerySession } from '../../../../domains';
 
 export default defineComponent({
     components: {
+        DSimilarityEntryButton,
         VCButton, 
         VCIcon, 
         VCNavItems, 
@@ -70,6 +72,7 @@ export default defineComponent({
         });
 
         return {
+            similarity: api.similarity,
             NuxtLink,
             navItems,
             record: entity.value as PatientRecord,
@@ -94,17 +97,24 @@ export default defineComponent({
                     {{ record.patient.id }}
                 </p>
             </div>
-            <VCButton
-                :as="NuxtLink"
-                :to="'/rd/query/'+ entity.id + '/patients'"
-                size="sm"
-                color="neutral"
-                variant="soft"
-                class="ms-auto"
-            >
-                <VCIcon name="fa6-solid:arrow-left" />
-                Zu den Patienten
-            </VCButton>
+            <div class="ms-auto flex gap-1">
+                <DSimilarityEntryButton
+                    :api="similarity"
+                    use-case="RD"
+                    :patient-id="record.patient.id"
+                    :managing-site="record.patient.managingSite"
+                />
+                <VCButton
+                    :as="NuxtLink"
+                    :to="'/rd/query/'+ entity.id + '/patients'"
+                    size="sm"
+                    color="neutral"
+                    variant="soft"
+                >
+                    <VCIcon name="fa6-solid:arrow-left" />
+                    Zu den Patienten
+                </VCButton>
+            </div>
         </header>
 
         <div class="mb-3">

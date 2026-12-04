@@ -1,0 +1,57 @@
+<script setup lang="ts">
+import { definePageMeta, useRoute } from '#imports';
+import { DSimilarityWorkspace, PageMetaKey, useSimilarityWorkspaceStore } from '@dnpm-dip/vue';
+import { onMounted, ref } from 'vue';
+import { injectHTTPClient } from '../../core';
+import { PermissionName } from '../../domains';
+import RSimilarityPatientSummary from '../../components/core/similarity/RSimilarityPatientSummary.vue';
+import RSimilarityOverview from '../../components/core/similarity/RSimilarityOverview.vue';
+
+definePageMeta({
+    [PageMetaKey.NAVIGATION_TOP_ID]: 'rd',
+    [PageMetaKey.REQUIRED_LOGGED_IN]: true,
+    [PageMetaKey.REQUIRED_PERMISSIONS]: [PermissionName.SIMILARITY_SEARCH],
+});
+
+const api = injectHTTPClient().similarity;
+const route = useRoute();
+const store = useSimilarityWorkspaceStore();
+const available = ref<boolean | null>(null);
+
+onMounted(async () => {
+    available.value = Boolean(await store.ensureConfig(api, 'RD'));
+});
+</script>
+<template>
+    <DSimilarityWorkspace
+        v-if="available"
+        :api="api"
+        use-case="RD"
+        :patient-id="String(route.params.patientId)"
+    >
+        <template #patient="{ summary }">
+            <RSimilarityPatientSummary :summary="summary" />
+        </template>
+        <template #summary="{ row }">
+            <RSimilarityPatientSummary :summary="row.summary" />
+        </template>
+        <template #overview="{ overview, counts }">
+            <RSimilarityOverview
+                :overview="overview"
+                :counts="counts"
+            />
+        </template>
+    </DSimilarityWorkspace>
+    <p
+        v-else-if="available === false"
+        role="status"
+    >
+        Funktion nicht verfügbar
+    </p>
+    <p
+        v-else
+        role="status"
+    >
+        Wird geladen…
+    </p>
+</template>
