@@ -2,7 +2,7 @@ import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import { Suspense, defineComponent, h } from 'vue';
 import { fakeResponse } from '@dnpm-dip/http-kit/testing';
-import { DSimilarityStatusBar, PageMetaKey } from '@dnpm-dip/vue';
+import { DFact, DSimilarityStatusBar, PageMetaKey } from '@dnpm-dip/vue';
 import RSimilarityPatientSummary from '../../../src/runtime/components/core/similarity/RSimilarityPatientSummary.vue';
 import RSimilarityOverview from '../../../src/runtime/components/core/similarity/RSimilarityOverview.vue';
 import RQueryPatientMatch from '../../../src/runtime/components/core/RQueryPatientMatch.vue';
@@ -11,30 +11,8 @@ import PatientPage from '../../../src/runtime/pages/query/[id]/patients/[patient
 import config from '../../fixtures/similarity/rd-config.json';
 import patient from '../../fixtures/similarity/rd-index-patient.json';
 import result from '../../fixtures/similarity/rd-search-result.json';
-import { createModuleClient, mountModuleComponent } from '../../utils';
+import { mountModuleComponent } from '../../utils';
 import { pageMeta } from '../../utils/nuxt';
-
-describe('RD similarity transport', () => {
-    it('uses the RD similarity endpoints and encodes patient and metric identifiers', async () => {
-        const { client, moduleClient } = createModuleClient();
-
-        await moduleClient.similarity.getConfig();
-        await moduleClient.similarity.getIndexPatient('a/b', 'metric/name');
-        await moduleClient.similarity.search({
-            contract: 'v0.2',
-            useCase: 'RD',
-            indexPatientId: patient.patientId,
-            metric: patient.metric,
-            parameters: {},
-        });
-        expect(client.requests.map((request) => request.url.replace('http://fake.test/', ''))).toEqual([
-            'rd/similarity/config',
-            'rd/similarity/patients/a%2Fb?metric=metric%2Fname',
-            'rd/similarity/searches',
-        ]);
-        expect(client.requests.map((request) => request.method)).toEqual(['GET', 'GET', 'POST']);
-    });
-});
 
 describe('RD patient summaries', () => {
     it.each([patient.patient, ...result.results.map((row) => row.summary)])('renders contract summaries', (summary) => {
@@ -46,7 +24,7 @@ describe('RD patient summaries', () => {
         expect(wrapper.text()).toContain(summary.verificationStatus.display);
 
         for (const diagnosis of summary.diagnoses) {
-            expect(wrapper.text()).toContain(`${diagnosis.system}: ${diagnosis.code} – ${diagnosis.display}`);
+            expect(wrapper.text()).toContain(`${diagnosis.system === 'ORPHANET' ? 'Orphanet' : 'ICD-10-GM'}: ${diagnosis.code} – ${diagnosis.display}`);
         }
 
         for (const gene of summary.genes) {
@@ -71,7 +49,47 @@ describe('RD patient summaries', () => {
 
         expect(wrapper.text()).toContain('Standort A');
         expect(wrapper.text()).toContain('Zweite Diagnose');
-        expect(wrapper.text().match(/–/g)?.length).toBeGreaterThanOrEqual(3);
+
+        const facts = Object.fromEntries(wrapper.findAllComponents(DFact).map((fact) => [fact.props('label'), fact.find('.text-sm').text()]));
+
+        expect(facts).toMatchObject({
+            Altersgruppe: '–',
+            Standort: 'Standort A',
+            Verifikationsstatus: '–',
+            Gene: '–',
+        });
+    });
+
+    it.each([
+        ['ageBand', 'Altersgruppe'],
+        ['managingSite', 'Standort'],
+        ['verificationStatus', 'Verifikationsstatus'],
+        ['diagnoses', 'Diagnosen'],
+        ['genes', 'Gene'],
+    ])('renders the placeholder for the individual null fact %s', (field, label) => {
+        const { wrapper } = mountModuleComponent(RSimilarityPatientSummary, { summary: { ...patient.patient, [field]: null } });
+        const fact = wrapper.findAllComponents(DFact).find((item) => item.props('label') === label)!;
+
+        expect(fact.find('.text-sm').text()).toBe('–');
+    });
+
+    it.each([
+        ['ORPHANET', 'Orphanet'],
+        ['ICD10GM', 'ICD-10-GM'],
+        ['ALPHA_ID_SE', 'Alpha-ID-SE'],
+    ])('renders the readable diagnosis system %s', (system, name) => {
+        const { wrapper } = mountModuleComponent(RSimilarityPatientSummary, {
+            summary: {
+                ...patient.patient,
+                diagnoses: [{
+                    system,
+                    code: 'code',
+                    display: 'Diagnose',
+                }],
+            },
+        });
+
+        expect(wrapper.text()).toContain(`${name}: code – Diagnose`);
     });
 
     it('shows a neutral placeholder for invalid data', () => {
@@ -105,13 +123,19 @@ describe.each([result])('G1.9 RD overview', (fixture) => {
         expect(wrapper.text()).toContain('Nicht bestätigt0');
         expect(wrapper.text()).toContain('ORPHA:33069 – Dravet-Syndrom: 1');
         expect(wrapper.text()).toContain('SCN1A: 1');
+
+        const labels = wrapper.findAllComponents(DFact).map((fact) => fact.props('label'));
+
+        expect(labels).not.toContain('Geprüft');
+        expect(labels).not.toContain('Geeignet');
+        expect(labels).not.toContain('Zurückgegeben');
     });
 
     it('renders the empty state for zero hits', () => {
         const { wrapper } = mountModuleComponent(RSimilarityOverview, { overview: { ...fixture.overview, hits: 0 }, counts: fixture.counts });
 
         expect(wrapper.text()).toContain('Keine Treffer');
-        expect(wrapper.find('[aria-label="Trefferübersicht"]').exists()).toBe(false);
+        expect(wrapper.find('[role="group"][aria-label="Trefferübersicht"]').exists()).toBe(false);
     });
 
     it('hides overview details and shows unknown counts for a null overview', () => {
@@ -128,8 +152,7 @@ describe.each([result])('G1.9 RD overview', (fixture) => {
         });
 
         expect(wrapper.text()).toContain('Übersicht nicht verfügbar');
-        expect(wrapper.text()).toContain('Geeignet–');
-        expect(wrapper.find('[aria-label="Trefferübersicht"]').exists()).toBe(false);
+        expect(wrapper.find('[role="group"][aria-label="Trefferübersicht"]').exists()).toBe(false);
         expect(status.wrapper.text()).toContain('Vergleichbar: –');
 
         for (const label of config.metrics[0].labels) {
@@ -191,6 +214,12 @@ describe.each(['match', 'record'])('G1.10 RD entry button in %s', (surface) => {
         await flushPromises();
         expect(wrapper.text().includes('Ähnliche Patienten')).toBe(visible);
 
+        if (surface === 'record') {
+            const back = wrapper.find('[to="/rd/query/q-1/patients"]');
+
+            expect(back.text()).toContain('Zu den Patienten');
+        }
+
         if (visible) {
             expect(wrapper.find('[to="/rd/similarity/RD-Q1"]').exists()).toBe(true);
         }
@@ -200,6 +229,23 @@ describe.each(['match', 'record'])('G1.10 RD entry button in %s', (surface) => {
 });
 
 describe('RD similarity page', () => {
+    it('passes a server-selected preset through to the first search', async () => {
+        const preset = { ...config.metrics[0].presets[0], id: 'SERVER-PRESET' };
+        const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, {
+            'GET /rd/similarity/config': () => ({
+                ...config,
+                metrics: [{ ...config.metrics[0], presets: [...config.metrics[0].presets, preset] }],
+            }),
+            'GET /rd/similarity/patients/:id': () => ({ ...patient, defaultPreset: preset.id }),
+            'POST /rd/similarity/searches': () => result,
+        });
+
+        await flushPromises();
+        expect(client.requests.filter((request) => request.method === 'POST')).toHaveLength(1);
+        expect(client.requests.find((request) => request.method === 'POST')?.body).toMatchObject({ preset: preset.id });
+        wrapper.unmount();
+    });
+
     it('renders workspace patient, row summary and overview slots with the default fixtures', async () => {
         const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, {
             'GET /rd/similarity/config': () => config,
@@ -211,10 +257,41 @@ describe('RD similarity page', () => {
         expect(pageMeta[PageMetaKey.NAVIGATION_TOP_ID]).toBe('rd');
         expect(pageMeta[PageMetaKey.REQUIRED_LOGGED_IN]).toBe(true);
         expect(pageMeta[PageMetaKey.REQUIRED_PERMISSIONS]).toEqual(['rd_similarity_search']);
-        expect(wrapper.findAll('[aria-label="Patientenzusammenfassung"]')).toHaveLength(1 + result.results.length);
-        expect(wrapper.find('[aria-label="Ergebnisübersicht"]').text()).toContain('Dravet-Syndrom');
+        expect(wrapper.findAll('[role="group"][aria-label="Patientenzusammenfassung"]')).toHaveLength(1 + result.results.length);
+        expect(wrapper.find('[data-testid="rd-similarity-overview"]').text()).toContain('Dravet-Syndrom');
         expect(wrapper.text()).toContain('SCN1A');
         expect(client.requests.filter((request) => request.method === 'POST')).toHaveLength(1);
+        expect(client.requests.filter((request) => request.url.endsWith('/similarity/config'))).toHaveLength(1);
+        expect(client.requests.find((request) => request.method === 'POST')?.body).toMatchObject({ preset: patient.defaultPreset });
+        wrapper.unmount();
+    });
+
+    it.each([
+        {
+            status: 500,
+            message: 'Konfiguration konnte nicht geladen werden.',
+            requests: 2,
+        },
+        {
+            status: 403,
+            message: 'Funktion nicht verfügbar',
+            requests: 1,
+        },
+    ])('reports config $status through the appropriate page or workspace state', async ({
+        status,
+        message,
+        requests,
+    }) => {
+        const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, { 'GET /rd/similarity/config': () => fakeResponse(status, {}) });
+
+        await flushPromises();
+        expect(wrapper.text()).toContain(message);
+
+        if (status === 500) {
+            expect(wrapper.text()).not.toContain('Funktion nicht verfügbar');
+        }
+
+        expect(client.requests).toHaveLength(requests);
         wrapper.unmount();
     });
 

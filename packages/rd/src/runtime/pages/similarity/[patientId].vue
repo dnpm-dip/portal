@@ -19,7 +19,8 @@ const store = useSimilarityWorkspaceStore();
 const available = ref<boolean | null>(null);
 
 onMounted(async () => {
-    available.value = Boolean(await store.ensureConfig(api, 'RD'));
+    await store.ensureConfig(api, 'RD');
+    available.value = store.availability.RD !== 'no';
 });
 </script>
 <template>

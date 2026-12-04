@@ -15,18 +15,8 @@ const data = computed(() => {
     <section
         class="entity-card space-y-3 p-4"
         aria-label="Ergebnisübersicht"
+        data-testid="rd-similarity-overview"
     >
-        <div class="flex flex-wrap gap-4">
-            <DFact label="Geprüft">
-                {{ counts.checked }}
-            </DFact>
-            <DFact label="Geeignet">
-                {{ counts.eligible ?? '–' }}
-            </DFact>
-            <DFact label="Zurückgegeben">
-                {{ counts.returned }}
-            </DFact>
-        </div>
         <p
             v-if="!data"
             class="text-fg-muted"
@@ -45,6 +35,7 @@ const data = computed(() => {
             </p>
             <div
                 v-else
+                role="group"
                 class="grid gap-3 md:grid-cols-2"
                 aria-label="Trefferübersicht"
             >

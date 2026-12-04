@@ -4,6 +4,11 @@ import { DFact } from '@dnpm-dip/vue';
 import { computed } from 'vue';
 
 const props = defineProps<{ summary: unknown }>();
+const diagnosisSystems = {
+    ORPHANET: 'Orphanet',
+    ICD10GM: 'ICD-10-GM',
+    ALPHA_ID_SE: 'Alpha-ID-SE',
+};
 const patient = computed(() => {
     const parsed = rdSimilaritySummarySchema.safeParse(props.summary);
 
@@ -13,6 +18,7 @@ const patient = computed(() => {
 <template>
     <div
         v-if="patient"
+        role="group"
         class="grid gap-3 md:grid-cols-2"
         aria-label="Patientenzusammenfassung"
     >
@@ -34,7 +40,7 @@ const patient = computed(() => {
                     v-for="diagnosis in patient.diagnoses"
                     :key="`${diagnosis.system}:${diagnosis.code}`"
                 >
-                    {{ diagnosis.system }}: {{ diagnosis.code }} – {{ diagnosis.display }}
+                    {{ diagnosisSystems[diagnosis.system] }}: {{ diagnosis.code }} – {{ diagnosis.display }}
                 </li>
             </ul>
             <span v-else>–</span>
@@ -48,6 +54,7 @@ const patient = computed(() => {
     </div>
     <p
         v-else
+        role="group"
         class="text-fg-muted"
         aria-label="Patientenzusammenfassung"
     >
