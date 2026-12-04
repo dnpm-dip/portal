@@ -1,4 +1,5 @@
 <script lang="ts">
+import { DSimilarityEntryButton } from '@dnpm-dip/vue';
 import { 
     type PropType, 
     computed, 
@@ -20,6 +21,7 @@ import type { PatientRecord, QuerySession } from '../../../../domains';
 
 export default defineComponent({
     components: {
+        DSimilarityEntryButton,
         VCButton, 
         VCIcon, 
         VCNavItems, 
@@ -89,6 +91,7 @@ export default defineComponent({
         });
 
         return {
+            similarity: api.similarity,
             NuxtLink,
             navItems,
             record: entity.value,
@@ -124,6 +127,12 @@ export default defineComponent({
                 <VCIcon name="fa6-solid:arrow-left" />
                 Zu den Patienten
             </VCButton>
+            <DSimilarityEntryButton
+                :api="similarity"
+                use-case="MTB"
+                :patient-id="record.patient.id"
+                :managing-site="record.patient.managingSite"
+            />
         </header>
 
         <div class="mb-3">

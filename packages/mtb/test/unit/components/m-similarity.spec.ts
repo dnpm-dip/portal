@@ -1,0 +1,184 @@
+import {
+    afterEach,
+    describe,
+    expect,
+    it,
+} from 'vitest';
+import { enableAutoUnmount } from '@vue/test-utils';
+import type { DOMWrapper } from '@vue/test-utils';
+import { DSimilarityStatusBar } from '@dnpm-dip/vue';
+import MSimilarityPatientSummary from '../../../src/runtime/components/core/similarity/MSimilarityPatientSummary.vue';
+import MSimilarityOverview from '../../../src/runtime/components/core/similarity/MSimilarityOverview.vue';
+import { mountModuleComponent } from '../../utils';
+import config from '../../fixtures/similarity/mtb-config.json';
+import view from '../../fixtures/similarity/mtb-index-patient.json';
+import result from '../../fixtures/similarity/mtb-search-result.json';
+import toy from '../../fixtures/similarity/mtb-search-result-toy.json';
+
+enableAutoUnmount(afterEach);
+
+function labelValues(group: DOMWrapper<Element>) {
+    return Object.fromEntries(group.findAll('dt').map((label) => [
+        label.text(),
+        label.element.nextElementSibling!.textContent!.trim(),
+    ]));
+}
+
+describe('MTB patient summaries', () => {
+    it.each([view.patient, ...result.results.map((row) => row.summary), ...toy.results.map((row) => row.summary)])('renders contract summary %#', (summary) => {
+        const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, { summary });
+
+        expect(wrapper.text()).toContain(String(summary.ageYears));
+        expect(wrapper.text()).toContain(summary.sex.display);
+        expect(wrapper.text()).toContain(summary.vitalStatus.display);
+        expect(wrapper.text()).toContain(summary.mainDiagnosis!.code);
+        expect(wrapper.text()).toContain('–');
+    });
+
+    it.each([null, 'Musterlingen'])('maps every first-row contract field with site %s', (managingSite) => {
+        const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, { summary: { ...result.results[0].summary, managingSite } });
+
+        expect(labelValues(wrapper.get('[role="group"]'))).toEqual({
+            'Alter bei Diagnose': '58 Jahre',
+            Geschlecht: 'Weiblich',
+            Vitalstatus: 'Lebend',
+            Standort: managingSite ?? '–',
+            Hauptdiagnose: 'C34.3 · Bösartige Neubildung: Unterlappen (-Bronchus)',
+            'Letzte Empfehlung': '2025-03-10 · Sotorasib',
+            Evidenzgrad: 'm1A',
+            'Bestes Ansprechen': 'Partial Response · 2025-07-02',
+        });
+    });
+
+    it('renders recommendation, evidence and response', () => {
+        const summary = {
+            ...view.patient,
+            lastRecommendation: {
+                issuedOn: '2025-03-01',
+                medications: [{ code: 'A', display: 'Medikament A' }],
+                levelOfEvidence: null,
+            },
+            bestResponse: { response: { code: 'PR', display: 'Partielle Remission' }, date: '2025-04-02' },
+        };
+        const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, { summary });
+
+        expect(wrapper.text()).toContain('2025-03-01 · Medikament A');
+        expect(wrapper.text()).toContain('Partielle Remission · 2025-04-02');
+        expect(wrapper.findAll('dd')[6].text()).toBe('–');
+    });
+
+    it('shows dashes for nullable MTB fields', () => {
+        const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, {
+            summary: {
+                ...view.patient,
+                ageYears: null,
+                mainDiagnosis: null,
+            },
+        });
+
+        expect(wrapper.findAll('dd').map((field) => field.text())).toEqual([
+            '–',
+            'Weiblich',
+            'Lebend',
+            '–',
+            '–',
+            '–',
+            '–',
+            '–',
+        ]);
+    });
+
+    it.each([null, {}, { ...view.patient, ageYears: 'invalid' }])('uses a neutral placeholder for invalid data %#', (summary) => {
+        const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, { summary });
+
+        expect(wrapper.text()).toBe('Zusammenfassung nicht verfügbar');
+        expect(wrapper.find('dl').exists()).toBe(false);
+    });
+});
+
+describe.each([['default', result], ['toy', toy]])('G1.9 MTB overview (%s)', (_name, fixture) => {
+    it('maps distinct counts to every label, including the response distribution', () => {
+        const { wrapper } = mountModuleComponent(MSimilarityOverview, {
+            overview: {
+                ...fixture.overview,
+                hits: 35,
+                withRecommendation: 30,
+                therapyStarted: 25,
+                evaluable: 20,
+                responders: 9,
+                bestResponse: {
+                    CR: 2,
+                    PR: 3,
+                    MR: 4,
+                    SD: 5,
+                    PD: 6,
+                },
+            },
+            counts: fixture.counts,
+        });
+
+        expect(labelValues(wrapper.get('[data-testid="mtb-similarity-overview"]'))).toEqual({
+            Treffer: '35',
+            'Mit Empfehlung': '30',
+            'Therapie begonnen': '25',
+            Auswertbar: '20',
+            Ansprechen: '9',
+            CR: '2',
+            PR: '3',
+            MR: '4',
+            SD: '5',
+            PD: '6',
+        });
+        expect(wrapper.get('h2').text()).toBe('Bestes Ansprechen');
+        expect(wrapper.get('[role="group"]').attributes('aria-label')).toBe('Bestes Ansprechen');
+    });
+
+    it('renders all adapter counts and response counts', () => {
+        const { wrapper } = mountModuleComponent(MSimilarityOverview, { overview: fixture.overview, counts: fixture.counts });
+        const { overview } = fixture;
+
+        if (overview.hits === 0) {
+            expect(wrapper.text()).toBe('Keine Treffer');
+
+            return;
+        }
+
+        expect(wrapper.findAll('dd').map((field) => field.text())).toEqual([
+            overview.hits,
+            overview.withRecommendation,
+            overview.therapyStarted,
+            overview.evaluable,
+            overview.responders,
+            ...Object.values(overview.bestResponse),
+        ].map(String));
+    });
+
+    it('renders an empty state for zero hits', () => {
+        const { wrapper } = mountModuleComponent(MSimilarityOverview, { overview: { ...fixture.overview, hits: 0 }, counts: fixture.counts });
+
+        expect(wrapper.text()).toBe('Keine Treffer');
+        expect(wrapper.find('dl').exists()).toBe(false);
+    });
+
+    it('hides a null overview and leaves unavailable counts as dashes', () => {
+        const counts = {
+            ...fixture.counts,
+            eligible: null,
+            byLabel: null,
+        };
+        const { wrapper } = mountModuleComponent(MSimilarityOverview, { overview: null, counts });
+        const status = mountModuleComponent(DSimilarityStatusBar, {
+            counts,
+            descriptor: config.metrics.find((metric) => metric.id === fixture.metric),
+            warnings: [],
+        });
+
+        expect(wrapper.text()).toBe('Übersicht nicht verfügbar');
+        expect(wrapper.find('dl').exists()).toBe(false);
+        expect(status.wrapper.text()).toContain('Vergleichbar: –');
+
+        for (const label of config.metrics.find((metric) => metric.id === fixture.metric)!.labels) {
+            expect(status.wrapper.text()).toContain(`${label.text}: –`);
+        }
+    });
+});

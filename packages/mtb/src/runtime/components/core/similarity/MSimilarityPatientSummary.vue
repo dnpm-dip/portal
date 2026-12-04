@@ -1,0 +1,50 @@
+<script setup lang="ts">
+import { mtbSimilaritySummarySchema } from '@dnpm-dip/http-kit';
+import { computed } from 'vue';
+
+const props = defineProps<{ summary: unknown }>();
+const patient = computed(() => {
+    const parsed = mtbSimilaritySummarySchema.safeParse(props.summary);
+
+    return parsed.success ? parsed.data : null;
+});
+const fields = computed<Array<[string, string | number | null | undefined]>>(() => {
+    const p = patient.value;
+
+    if (!p) {
+        return [];
+    }
+
+    return [
+        ['Alter bei Diagnose', p.ageYears === null ? null : `${p.ageYears} Jahre`],
+        ['Geschlecht', p.sex.display],
+        ['Vitalstatus', p.vitalStatus.display],
+        ['Standort', p.managingSite],
+        ['Hauptdiagnose', p.mainDiagnosis ? `${p.mainDiagnosis.code} · ${p.mainDiagnosis.display}` : null],
+        ['Letzte Empfehlung', p.lastRecommendation ? `${p.lastRecommendation.issuedOn} · ${p.lastRecommendation.medications.map((m) => m.display).join(', ')}` : null],
+        ['Evidenzgrad', p.lastRecommendation?.levelOfEvidence],
+        ['Bestes Ansprechen', p.bestResponse ? `${p.bestResponse.response.display} · ${p.bestResponse.date}` : null],
+    ];
+});
+</script>
+<template>
+    <dl
+        v-if="patient"
+        class="grid gap-2 sm:grid-cols-2"
+        role="group"
+        aria-label="Patientenzusammenfassung"
+    >
+        <div
+            v-for="[label, value] in fields"
+            :key="label"
+        >
+            <dt class="text-sm text-fg-muted">
+                {{ label }}
+            </dt>
+            <dd>{{ value ?? '–' }}</dd>
+        </div>
+    </dl>
+    <p v-else>
+        Zusammenfassung nicht verfügbar
+    </p>
+</template>
