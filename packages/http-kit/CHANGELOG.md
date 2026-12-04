@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.1.1](https://github.com/dnpm-dip/portal/compare/v2.1.0...v2.1.1) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @dnpm-dip/kit bumped from ^2.1.0 to ^2.1.1
+
 ## [2.1.0](https://github.com/dnpm-dip/portal/compare/v2.0.0...v2.1.0) (2026-12-02)
 
 
