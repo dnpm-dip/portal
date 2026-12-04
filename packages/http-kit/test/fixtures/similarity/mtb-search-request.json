@@ -1,0 +1,32 @@
+{
+  "contract": "v0",
+  "useCase": "MTB",
+  "indexPatientId": "mtb-Q1",
+  "indexEvent": "CURRENT",
+  "preset": "GENE_PATHWAY",
+  "weights": {
+    "entity": 2,
+    "molecular": 3,
+    "biomarker": 2,
+    "therapy": 0,
+    "clinical": 1
+  },
+  "entityGranularity": "BLOCK",
+  "molecularMaxRung": 4,
+  "therapyGranularity": "ATC4",
+  "tumourAgnostic": false,
+  "clinicalSwitches": {
+    "age": true,
+    "sex": true,
+    "ecog": false
+  },
+  "featureStates": {},
+  "allModalitiesMustMatch": false,
+  "minLabel": "NONE",
+  "limit": 50,
+  "biomarkerSwitches": {
+    "tmb": true,
+    "msi": true,
+    "hrd": true
+  }
+}

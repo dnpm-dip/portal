@@ -1,0 +1,29 @@
+{
+  "contract": "v0",
+  "useCase": "RD",
+  "indexPatientId": "rd-Q1",
+  "indexEvent": "CURRENT",
+  "preset": "DIAGNOSE_ME",
+  "weights": {
+    "diagnosis": 0,
+    "phenotype": 3,
+    "genotype": 2,
+    "clinical": 1
+  },
+  "phenotypeMode": "SYMMETRIC",
+  "genotypeMaxRung": 2,
+  "pools": {
+    "solved": true,
+    "unsolved": false
+  },
+  "matchmaking": false,
+  "clinicalSwitches": {
+    "age": true,
+    "sex": true
+  },
+  "featureStates": {},
+  "allModalitiesMustMatch": false,
+  "minLabel": "NONE",
+  "limit": 50,
+  "excludedTerms": []
+}

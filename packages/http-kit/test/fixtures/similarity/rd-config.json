@@ -1,0 +1,132 @@
+{
+  "contract": "v0",
+  "useCase": "RD",
+  "resources": {
+    "roleTable": "0.1.0-initial",
+    "icd10Blocks": "v0",
+    "hpo": "v0",
+    "hgnc": "2026-01"
+  },
+  "steps": [
+    0,
+    1,
+    3,
+    5
+  ],
+  "modalities": [
+    "diagnosis",
+    "phenotype",
+    "genotype",
+    "clinical"
+  ],
+  "presets": [
+    {
+      "name": "DIAGNOSE_ME",
+      "display": "Diagnose Me",
+      "weights": {
+        "diagnosis": 0,
+        "phenotype": 3,
+        "genotype": 2,
+        "clinical": 1
+      },
+      "sortMode": "LABEL",
+      "phenotypeMode": "SYMMETRIC",
+      "genotypeMaxRung": 2,
+      "pools": {
+        "solved": true,
+        "unsolved": false
+      },
+      "matchmaking": false,
+      "clinicalSwitches": {
+        "age": true,
+        "sex": true
+      },
+      "featureStates": {},
+      "allModalitiesMustMatch": false,
+      "minLabel": "LOW",
+      "limit": 50,
+      "excludedTerms": []
+    },
+    {
+      "name": "MATCHMAKING",
+      "display": "Matchmaking",
+      "weights": {
+        "diagnosis": 0,
+        "phenotype": 2,
+        "genotype": 3,
+        "clinical": 1
+      },
+      "sortMode": "LABEL",
+      "phenotypeMode": "ONE_SIDED",
+      "genotypeMaxRung": 2,
+      "pools": {
+        "solved": false,
+        "unsolved": true
+      },
+      "matchmaking": true,
+      "clinicalSwitches": {
+        "age": true,
+        "sex": true
+      },
+      "featureStates": {},
+      "allModalitiesMustMatch": false,
+      "minLabel": "LOW",
+      "limit": 50,
+      "excludedTerms": []
+    },
+    {
+      "name": "SAME_DIAGNOSIS",
+      "display": "Same Diagnosis",
+      "weights": {
+        "diagnosis": 3,
+        "phenotype": 2,
+        "genotype": 1,
+        "clinical": 1
+      },
+      "sortMode": "LABEL",
+      "phenotypeMode": "SYMMETRIC",
+      "genotypeMaxRung": 2,
+      "pools": {
+        "solved": true,
+        "unsolved": false
+      },
+      "matchmaking": false,
+      "clinicalSwitches": {
+        "age": true,
+        "sex": true
+      },
+      "featureStates": {},
+      "allModalitiesMustMatch": false,
+      "minLabel": "LOW",
+      "limit": 50,
+      "excludedTerms": []
+    },
+    {
+      "name": "BALANCED",
+      "display": "Balanced",
+      "weights": {
+        "diagnosis": 1,
+        "phenotype": 2,
+        "genotype": 2,
+        "clinical": 1
+      },
+      "sortMode": "LABEL",
+      "phenotypeMode": "SYMMETRIC",
+      "genotypeMaxRung": 2,
+      "pools": {
+        "solved": true,
+        "unsolved": true
+      },
+      "matchmaking": false,
+      "clinicalSwitches": {
+        "age": true,
+        "sex": true
+      },
+      "featureStates": {},
+      "allModalitiesMustMatch": false,
+      "minLabel": "LOW",
+      "limit": 50,
+      "excludedTerms": []
+    }
+  ]
+}

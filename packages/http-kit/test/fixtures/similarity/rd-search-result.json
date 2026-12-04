@@ -1,0 +1,2148 @@
+{
+  "contract": "v0",
+  "resources": {
+    "roleTable": "0.1.0-initial",
+    "icd10Blocks": "v0",
+    "hpo": "v0",
+    "hgnc": "2026-01"
+  },
+  "request": {
+    "contract": "v0",
+    "useCase": "RD",
+    "indexPatientId": "rd-Q1",
+    "indexEvent": "CURRENT",
+    "preset": "DIAGNOSE_ME",
+    "weights": {
+      "diagnosis": 0,
+      "phenotype": 3,
+      "genotype": 2,
+      "clinical": 1
+    },
+    "phenotypeMode": "SYMMETRIC",
+    "genotypeMaxRung": 2,
+    "pools": {
+      "solved": true,
+      "unsolved": false
+    },
+    "matchmaking": false,
+    "clinicalSwitches": {
+      "age": true,
+      "sex": true
+    },
+    "featureStates": {},
+    "allModalitiesMustMatch": false,
+    "minLabel": "NONE",
+    "limit": 50,
+    "excludedTerms": []
+  },
+  "queryFeatures": [
+    {
+      "id": "ph:HP:0001250",
+      "modality": "phenotype",
+      "display": "Seizure",
+      "state": "ON"
+    },
+    {
+      "id": "ph:HP:0001263",
+      "modality": "phenotype",
+      "display": "Global developmental delay",
+      "state": "ON"
+    },
+    {
+      "id": "ph:HP:0001257",
+      "modality": "phenotype",
+      "display": "Spasticity",
+      "state": "ON"
+    },
+    {
+      "id": "ge:SCN1A|c.4933C>T",
+      "modality": "genotype",
+      "display": "SCN1A c.4933C>T",
+      "state": "ON"
+    },
+    {
+      "id": "clin:age",
+      "modality": "clinical",
+      "display": "Beginn 1–5 Jahre",
+      "state": "ON"
+    },
+    {
+      "id": "clin:sex",
+      "modality": "clinical",
+      "display": "weiblich",
+      "state": "ON"
+    }
+  ],
+  "queryAssessable": {
+    "diagnosis": false,
+    "phenotype": true,
+    "genotype": true,
+    "clinical": true
+  },
+  "warnings": [],
+  "overview": {
+    "hits": 3,
+    "byVerificationStatus": {
+      "confirmed": 3
+    },
+    "topDiagnoses": [
+      {
+        "code": "ORPHA:33069",
+        "display": "Dravet-Syndrom",
+        "system": "Orphanet",
+        "count": 3
+      }
+    ],
+    "topGenes": [
+      {
+        "code": "SCN1A",
+        "display": "SCN1A",
+        "system": "HGNC",
+        "count": 3
+      }
+    ]
+  },
+  "counts": {
+    "HIGH": 1,
+    "MEDIUM": 2,
+    "LOW": 2,
+    "NONE": 1,
+    "checked": 6
+  },
+  "pool": {
+    "entries": [
+      {
+        "patientId": "rd-P1",
+        "rank": 1,
+        "label": "HIGH",
+        "S": 1.0,
+        "C": 1.0,
+        "summary": {
+          "sex": {
+            "code": "female",
+            "display": "weiblich"
+          },
+          "vitalStatus": {
+            "code": "alive",
+            "display": "lebend"
+          },
+          "managingSite": "Universitätsklinikum Beispielstadt",
+          "ageBand": "1-5",
+          "diagnosis": [
+            {
+              "code": "ORPHA:33069",
+              "display": "Dravet-Syndrom",
+              "system": "Orphanet",
+              "verificationStatus": {
+                "code": "confirmed",
+                "display": "bestätigt"
+              }
+            }
+          ],
+          "genes": [
+            "SCN1A"
+          ]
+        },
+        "modalities": {
+          "diagnosis": {
+            "step": 0,
+            "w": 0,
+            "s": null,
+            "assessable": false,
+            "g": null,
+            "contribution": 0.0,
+            "detail": {
+              "type": "rd-diagnosis",
+              "queryCodes": [],
+              "candidateCodes": [
+                {
+                  "code": "ORPHA:33069",
+                  "display": "Dravet-Syndrom",
+                  "system": "Orphanet"
+                }
+              ],
+              "sharedCodes": [],
+              "verificationStatus": "confirmed"
+            }
+          },
+          "phenotype": {
+            "step": 3,
+            "w": 5,
+            "s": 1,
+            "assessable": true,
+            "g": 1,
+            "contribution": 0.5555555555555556,
+            "detail": {
+              "type": "rd-phenotype",
+              "mode": "SYMMETRIC",
+              "s": 1,
+              "dirQP": 1,
+              "dirPQ": 1,
+              "negLog10p": 3.3012,
+              "level": "HIGH",
+              "nullBucket": "3-4",
+              "perQueryTerm": [
+                {
+                  "queryTerm": {
+                    "code": "HP:0001250",
+                    "display": "Seizure",
+                    "system": "HPO"
+                  },
+                  "candidateTerm": {
+                    "code": "HP:0001250",
+                    "display": "Seizure",
+                    "system": "HPO"
+                  },
+                  "commonAncestor": {
+                    "code": "HP:0001250",
+                    "display": "Seizure",
+                    "system": "HPO"
+                  },
+                  "IC": 3
+                }
+              ],
+              "exclusionConflicts": []
+            }
+          },
+          "genotype": {
+            "step": 2,
+            "w": 3,
+            "s": 1,
+            "assessable": true,
+            "g": 1,
+            "contribution": 0.3333333333333333,
+            "detail": {
+              "type": "rd-genotype",
+              "gene": {
+                "code": "SCN1A",
+                "display": "SCN1A",
+                "system": "HGNC"
+              },
+              "rung": 1,
+              "compatible": true,
+              "biallelicRequired": false,
+              "queryVariants": [
+                {
+                  "alleleKey": "c.4933C>T",
+                  "proteinChange": "R1645*",
+                  "zygosity": "heterozygous",
+                  "acmgClass": "5",
+                  "modeOfInheritance": [
+                    {
+                      "code": "AD",
+                      "display": "Autosomal dominant"
+                    }
+                  ]
+                }
+              ],
+              "candidateVariants": [
+                {
+                  "alleleKey": "c.4933C>T",
+                  "proteinChange": "R1645*",
+                  "zygosity": "heterozygous",
+                  "acmgClass": "5",
+                  "modeOfInheritance": [
+                    {
+                      "code": "AD",
+                      "display": "Autosomal dominant"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "clinical": {
+            "step": 1,
+            "w": 1,
+            "s": 1,
+            "assessable": true,
+            "g": 1,
+            "contribution": 0.1111111111111111,
+            "detail": {
+              "type": "rd-clinical",
+              "age": {
+                "queryValue": "1-5",
+                "candidateValue": "1-5",
+                "s": 1,
+                "used": true
+              },
+              "sex": {
+                "queryValue": {
+                  "code": "female",
+                  "display": "weiblich"
+                },
+                "candidateValue": {
+                  "code": "female",
+                  "display": "weiblich"
+                },
+                "s": 1,
+                "used": true
+              }
+            }
+          }
+        }
+      },
+      {
+        "patientId": "rd-P2",
+        "rank": 2,
+        "label": "MEDIUM",
+        "S": 1.0,
+        "C": 1.0,
+        "summary": {
+          "sex": {
+            "code": "female",
+            "display": "weiblich"
+          },
+          "vitalStatus": {
+            "code": "alive",
+            "display": "lebend"
+          },
+          "managingSite": "Universitätsklinikum Beispielstadt",
+          "ageBand": "1-5",
+          "diagnosis": [
+            {
+              "code": "ORPHA:33069",
+              "display": "Dravet-Syndrom",
+              "system": "Orphanet",
+              "verificationStatus": {
+                "code": "confirmed",
+                "display": "bestätigt"
+              }
+            }
+          ],
+          "genes": [
+            "SCN1A"
+          ]
+        },
+        "modalities": {
+          "diagnosis": {
+            "step": 0,
+            "w": 0,
+            "s": null,
+            "assessable": false,
+            "g": null,
+            "contribution": 0.0,
+            "detail": {
+              "type": "rd-diagnosis",
+              "queryCodes": [],
+              "candidateCodes": [
+                {
+                  "code": "ORPHA:33069",
+                  "display": "Dravet-Syndrom",
+                  "system": "Orphanet"
+                }
+              ],
+              "sharedCodes": [],
+              "verificationStatus": "confirmed"
+            }
+          },
+          "phenotype": {
+            "step": 3,
+            "w": 5,
+            "s": 1,
+            "assessable": true,
+            "g": 1,
+            "contribution": 0.5555555555555556,
+            "detail": {
+              "type": "rd-phenotype",
+              "mode": "SYMMETRIC",
+              "s": 1,
+              "dirQP": 1,
+              "dirPQ": 1,
+              "negLog10p": 3.0002,
+              "level": "MEDIUM",
+              "nullBucket": "3-4",
+              "perQueryTerm": [
+                {
+                  "queryTerm": {
+                    "code": "HP:0001250",
+                    "display": "Seizure",
+                    "system": "HPO"
+                  },
+                  "candidateTerm": {
+                    "code": "HP:0001250",
+                    "display": "Seizure",
+                    "system": "HPO"
+                  },
+                  "commonAncestor": {
+                    "code": "HP:0001250",
+                    "display": "Seizure",
+                    "system": "HPO"
+                  },
+                  "IC": 3
+                }
+              ],
+              "exclusionConflicts": []
+            }
+          },
+          "genotype": {
+            "step": 2,
+            "w": 3,
+            "s": 1,
+            "assessable": true,
+            "g": 1,
+            "contribution": 0.3333333333333333,
+            "detail": {
+              "type": "rd-genotype",
+              "gene": {
+                "code": "SCN1A",
+                "display": "SCN1A",
+                "system": "HGNC"
+              },
+              "rung": 1,
+              "compatible": true,
+              "biallelicRequired": false,
+              "queryVariants": [
+                {
+                  "alleleKey": "c.4933C>T",
+                  "proteinChange": "R1645*",
+                  "zygosity": "heterozygous",
+                  "acmgClass": "5",
+                  "modeOfInheritance": [
+                    {
+                      "code": "AD",
+                      "display": "Autosomal dominant"
+                    }
+                  ]
+                }
+              ],
+              "candidateVariants": [
+                {
+                  "alleleKey": "c.4933C>T",
+                  "proteinChange": "R1645*",
+                  "zygosity": "heterozygous",
+                  "acmgClass": "5",
+                  "modeOfInheritance": [
+                    {
+                      "code": "AD",
+                      "display": "Autosomal dominant"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "clinical": {
+            "step": 1,
+            "w": 1,
+            "s": 1,
+            "assessable": true,
+            "g": 1,
+            "contribution": 0.1111111111111111,
+            "detail": {
+              "type": "rd-clinical",
+              "age": {
+                "queryValue": "1-5",
+                "candidateValue": "1-5",
+                "s": 1,
+                "used": true
+              },
+              "sex": {
+                "queryValue": {
+                  "code": "female",
+                  "display": "weiblich"
+                },
+                "candidateValue": {
+                  "code": "female",
+                  "display": "weiblich"
+                },
+                "s": 1,
+                "used": true
+              }
+            }
+          }
+        }
+      },
+      {
+        "patientId": "rd-P5",
+        "rank": 3,
+        "label": "MEDIUM",
+        "S": 0.7611111111111111,
+        "C": 1.0,
+        "summary": {
+          "sex": {
+            "code": "female",
+            "display": "weiblich"
+          },
+          "vitalStatus": {
+            "code": "alive",
+            "display": "lebend"
+          },
+          "managingSite": "Universitätsklinikum Beispielstadt",
+          "ageBand": "6-12",
+          "diagnosis": [
+            {
+              "code": "ORPHA:33069",
+              "display": "Dravet-Syndrom",
+              "system": "Orphanet",
+              "verificationStatus": {
+                "code": "confirmed",
+                "display": "bestätigt"
+              }
+            }
+          ],
+          "genes": [
+            "SCN1A"
+          ]
+        },
+        "modalities": {
+          "diagnosis": {
+            "step": 0,
+            "w": 0,
+            "s": null,
+            "assessable": false,
+            "g": null,
+            "contribution": 0.0,
+            "detail": {
+              "type": "rd-diagnosis",
+              "queryCodes": [],
+              "candidateCodes": [
+                {
+                  "code": "ORPHA:33069",
+                  "display": "Dravet-Syndrom",
+                  "system": "Orphanet"
+                }
+              ],
+              "sharedCodes": [],
+              "verificationStatus": "confirmed"
+            }
+          },
+          "phenotype": {
+            "step": 3,
+            "w": 5,
+            "s": 0.8,
+            "assessable": true,
+            "g": 0.8,
+            "contribution": 0.4444444444444444,
+            "detail": {
+              "type": "rd-phenotype",
+              "mode": "SYMMETRIC",
+              "s": 0.8,
+              "dirQP": 0.8,
+              "dirPQ": 0.8,
+              "negLog10p": 3.0002,
+              "level": "MEDIUM",
+              "nullBucket": "3-4",
+              "perQueryTerm": [
+                {
+                  "queryTerm": {
+                    "code": "HP:0001250",
+                    "display": "Seizure",
+                    "system": "HPO"
+                  },
+                  "candidateTerm": {
+                    "code": "HP:0001263",
+                    "display": "Global developmental delay",
+                    "system": "HPO"
+                  },
+                  "commonAncestor": {
+                    "code": "HP:0000118",
+                    "display": "Phenotypic abnormality",
+                    "system": "HPO"
+                  },
+                  "IC": 0
+                }
+              ],
+              "exclusionConflicts": []
+            }
+          },
+          "genotype": {
+            "step": 2,
+            "w": 3,
+            "s": 0.7,
+            "assessable": true,
+            "g": 0.7,
+            "contribution": 0.23333333333333328,
+            "detail": {
+              "type": "rd-genotype",
+              "gene": {
+                "code": "SCN1A",
+                "display": "SCN1A",
+                "system": "HGNC"
+              },
+              "rung": 2,
+              "compatible": true,
+              "biallelicRequired": false,
+              "queryVariants": [
+                {
+                  "alleleKey": "c.4933C>T",
+                  "proteinChange": "R1645*",
+                  "zygosity": "heterozygous",
+                  "acmgClass": "5",
+                  "modeOfInheritance": [
+                    {
+                      "code": "AD",
+                      "display": "Autosomal dominant"
+                    }
+                  ]
+                }
+              ],
+              "candidateVariants": [
+                {
+                  "alleleKey": "c.5000G>A",
+                  "proteinChange": "R1667H",
+                  "zygosity": "heterozygous",
+                  "acmgClass": "5",
+                  "modeOfInheritance": [
+                    {
+                      "code": "AD",
+                      "display": "Autosomal dominant"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "clinical": {
+            "step": 1,
+            "w": 1,
+            "s": 0.75,
+            "assessable": true,
+            "g": 0.75,
+            "contribution": 0.08333333333333333,
+            "detail": {
+              "type": "rd-clinical",
+              "age": {
+                "queryValue": "1-5",
+                "candidateValue": "6-12",
+                "s": 0.5,
+                "used": true
+              },
+              "sex": {
+                "queryValue": {
+                  "code": "female",
+                  "display": "weiblich"
+                },
+                "candidateValue": {
+                  "code": "female",
+                  "display": "weiblich"
+                },
+                "s": 1.0,
+                "used": true
+              }
+            }
+          }
+        }
+      },
+      {
+        "patientId": "rd-P3",
+        "rank": 4,
+        "label": "LOW",
+        "S": 0.5491772222222221,
+        "C": 1.0,
+        "summary": {
+          "sex": {
+            "code": "male",
+            "display": "männlich"
+          },
+          "vitalStatus": {
+            "code": "alive",
+            "display": "lebend"
+          },
+          "managingSite": "Universitätsklinikum Beispielstadt",
+          "ageBand": "6-12",
+          "diagnosis": [
+            {
+              "code": "ORPHA:33069",
+              "display": "Dravet-Syndrom",
+              "system": "Orphanet",
+              "verificationStatus": {
+                "code": "confirmed",
+                "display": "bestätigt"
+              }
+            }
+          ],
+          "genes": [
+            "SCN1A"
+          ]
+        },
+        "modalities": {
+          "diagnosis": {
+            "step": 0,
+            "w": 0,
+            "s": null,
+            "assessable": false,
+            "g": null,
+            "contribution": 0.0,
+            "detail": {
+              "type": "rd-diagnosis",
+              "queryCodes": [],
+              "candidateCodes": [
+                {
+                  "code": "ORPHA:33069",
+                  "display": "Dravet-Syndrom",
+                  "system": "Orphanet"
+                }
+              ],
+              "sharedCodes": [],
+              "verificationStatus": "confirmed"
+            }
+          },
+          "phenotype": {
+            "step": 3,
+            "w": 5,
+            "s": 0.518519,
+            "assessable": true,
+            "g": 0.518519,
+            "contribution": 0.2880661111111111,
+            "detail": {
+              "type": "rd-phenotype",
+              "mode": "SYMMETRIC",
+              "s": 0.518519,
+              "dirQP": 0.518519,
+              "dirPQ": 0.518519,
+              "negLog10p": 0,
+              "level": "NONE",
+              "nullBucket": "3-4",
+              "perQueryTerm": [
+                {
+                  "queryTerm": {
+                    "code": "HP:0001250",
+                    "display": "Seizure",
+                    "system": "HPO"
+                  },
+                  "candidateTerm": {
+                    "code": "HP:0001263",
+                    "display": "Global developmental delay",
+                    "system": "HPO"
+                  },
+                  "commonAncestor": {
+                    "code": "HP:0000118",
+                    "display": "Phenotypic abnormality",
+                    "system": "HPO"
+                  },
+                  "IC": 0
+                }
+              ],
+              "exclusionConflicts": []
+            }
+          },
+          "genotype": {
+            "step": 2,
+            "w": 3,
+            "s": 0.7,
+            "assessable": true,
+            "g": 0.7,
+            "contribution": 0.23333333333333328,
+            "detail": {
+              "type": "rd-genotype",
+              "gene": {
+                "code": "SCN1A",
+                "display": "SCN1A",
+                "system": "HGNC"
+              },
+              "rung": 2,
+              "compatible": true,
+              "biallelicRequired": false,
+              "queryVariants": [
+                {
+                  "alleleKey": "c.4933C>T",
+                  "proteinChange": "R1645*",
+                  "zygosity": "heterozygous",
+                  "acmgClass": "5",
+                  "modeOfInheritance": [
+                    {
+                      "code": "AD",
+                      "display": "Autosomal dominant"
+                    }
+                  ]
+                }
+              ],
+              "candidateVariants": [
+                {
+                  "alleleKey": "c.5000G>A",
+                  "proteinChange": "R1667H",
+                  "zygosity": "heterozygous",
+                  "acmgClass": "5",
+                  "modeOfInheritance": [
+                    {
+                      "code": "AD",
+                      "display": "Autosomal dominant"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "clinical": {
+            "step": 1,
+            "w": 1,
+            "s": 0.25,
+            "assessable": true,
+            "g": 0.25,
+            "contribution": 0.027777777777777776,
+            "detail": {
+              "type": "rd-clinical",
+              "age": {
+                "queryValue": "1-5",
+                "candidateValue": "6-12",
+                "s": 0.5,
+                "used": true
+              },
+              "sex": {
+                "queryValue": {
+                  "code": "female",
+                  "display": "weiblich"
+                },
+                "candidateValue": {
+                  "code": "male",
+                  "display": "männlich"
+                },
+                "s": 0.0,
+                "used": true
+              }
+            }
+          }
+        }
+      },
+      {
+        "patientId": "rd-P6",
+        "rank": 5,
+        "label": "LOW",
+        "S": 0.4555555555555555,
+        "C": 1.0,
+        "summary": {
+          "sex": {
+            "code": "male",
+            "display": "männlich"
+          },
+          "vitalStatus": {
+            "code": "alive",
+            "display": "lebend"
+          },
+          "managingSite": "Universitätsklinikum Beispielstadt",
+          "ageBand": "1-5",
+          "diagnosis": [
+            {
+              "code": "ORPHA:33069",
+              "display": "Dravet-Syndrom",
+              "system": "Orphanet",
+              "verificationStatus": {
+                "code": "confirmed",
+                "display": "bestätigt"
+              }
+            }
+          ],
+          "genes": [
+            "SCN1A"
+          ]
+        },
+        "modalities": {
+          "diagnosis": {
+            "step": 0,
+            "w": 0,
+            "s": null,
+            "assessable": false,
+            "g": null,
+            "contribution": 0.0,
+            "detail": {
+              "type": "rd-diagnosis",
+              "queryCodes": [],
+              "candidateCodes": [
+                {
+                  "code": "ORPHA:33069",
+                  "display": "Dravet-Syndrom",
+                  "system": "Orphanet"
+                }
+              ],
+              "sharedCodes": [],
+              "verificationStatus": "confirmed"
+            }
+          },
+          "phenotype": {
+            "step": 3,
+            "w": 5,
+            "s": 0.3,
+            "assessable": true,
+            "g": 0.3,
+            "contribution": 0.16666666666666666,
+            "detail": {
+              "type": "rd-phenotype",
+              "mode": "SYMMETRIC",
+              "s": 0.3,
+              "dirQP": 0.3,
+              "dirPQ": 0.3,
+              "negLog10p": 1.6,
+              "level": "LOW",
+              "nullBucket": "3-4",
+              "perQueryTerm": [
+                {
+                  "queryTerm": {
+                    "code": "HP:0001250",
+                    "display": "Seizure",
+                    "system": "HPO"
+                  },
+                  "candidateTerm": {
+                    "code": "HP:0001263",
+                    "display": "Global developmental delay",
+                    "system": "HPO"
+                  },
+                  "commonAncestor": {
+                    "code": "HP:0000118",
+                    "display": "Phenotypic abnormality",
+                    "system": "HPO"
+                  },
+                  "IC": 0
+                }
+              ],
+              "exclusionConflicts": []
+            }
+          },
+          "genotype": {
+            "step": 2,
+            "w": 3,
+            "s": 0.7,
+            "assessable": true,
+            "g": 0.7,
+            "contribution": 0.23333333333333328,
+            "detail": {
+              "type": "rd-genotype",
+              "gene": {
+                "code": "SCN1A",
+                "display": "SCN1A",
+                "system": "HGNC"
+              },
+              "rung": 2,
+              "compatible": true,
+              "biallelicRequired": false,
+              "queryVariants": [
+                {
+                  "alleleKey": "c.4933C>T",
+                  "proteinChange": "R1645*",
+                  "zygosity": "heterozygous",
+                  "acmgClass": "5",
+                  "modeOfInheritance": [
+                    {
+                      "code": "AD",
+                      "display": "Autosomal dominant"
+                    }
+                  ]
+                }
+              ],
+              "candidateVariants": [
+                {
+                  "alleleKey": "c.5000G>A",
+                  "proteinChange": "R1667H",
+                  "zygosity": "heterozygous",
+                  "acmgClass": "5",
+                  "modeOfInheritance": [
+                    {
+                      "code": "AD",
+                      "display": "Autosomal dominant"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "clinical": {
+            "step": 1,
+            "w": 1,
+            "s": 0.5,
+            "assessable": true,
+            "g": 0.5,
+            "contribution": 0.05555555555555555,
+            "detail": {
+              "type": "rd-clinical",
+              "age": {
+                "queryValue": "1-5",
+                "candidateValue": "1-5",
+                "s": 1,
+                "used": true
+              },
+              "sex": {
+                "queryValue": {
+                  "code": "female",
+                  "display": "weiblich"
+                },
+                "candidateValue": {
+                  "code": "male",
+                  "display": "männlich"
+                },
+                "s": 0.0,
+                "used": true
+              }
+            }
+          }
+        }
+      },
+      {
+        "patientId": "rd-P4",
+        "rank": 6,
+        "label": "NONE",
+        "S": 0.05555555555555555,
+        "C": 0.6666666666666666,
+        "summary": {
+          "sex": {
+            "code": "male",
+            "display": "männlich"
+          },
+          "vitalStatus": {
+            "code": "alive",
+            "display": "lebend"
+          },
+          "managingSite": "Universitätsklinikum Beispielstadt",
+          "ageBand": "1-5",
+          "diagnosis": [
+            {
+              "code": "ORPHA:33069",
+              "display": "Dravet-Syndrom",
+              "system": "Orphanet",
+              "verificationStatus": {
+                "code": "confirmed",
+                "display": "bestätigt"
+              }
+            }
+          ],
+          "genes": []
+        },
+        "modalities": {
+          "diagnosis": {
+            "step": 0,
+            "w": 0,
+            "s": null,
+            "assessable": false,
+            "g": null,
+            "contribution": 0.0,
+            "detail": {
+              "type": "rd-diagnosis",
+              "queryCodes": [],
+              "candidateCodes": [
+                {
+                  "code": "ORPHA:33069",
+                  "display": "Dravet-Syndrom",
+                  "system": "Orphanet"
+                }
+              ],
+              "sharedCodes": [],
+              "verificationStatus": "confirmed"
+            }
+          },
+          "phenotype": {
+            "step": 3,
+            "w": 5,
+            "s": 0,
+            "assessable": true,
+            "g": 0,
+            "contribution": 0.0,
+            "detail": {
+              "type": "rd-phenotype",
+              "mode": "SYMMETRIC",
+              "s": 0,
+              "dirQP": 0,
+              "dirPQ": 0,
+              "negLog10p": 0,
+              "level": "NONE",
+              "nullBucket": "3-4",
+              "perQueryTerm": [
+                {
+                  "queryTerm": {
+                    "code": "HP:0001250",
+                    "display": "Seizure",
+                    "system": "HPO"
+                  },
+                  "candidateTerm": {
+                    "code": "HP:0001263",
+                    "display": "Global developmental delay",
+                    "system": "HPO"
+                  },
+                  "commonAncestor": {
+                    "code": "HP:0000118",
+                    "display": "Phenotypic abnormality",
+                    "system": "HPO"
+                  },
+                  "IC": 0
+                }
+              ],
+              "exclusionConflicts": []
+            }
+          },
+          "genotype": {
+            "step": 2,
+            "w": 3,
+            "s": null,
+            "assessable": false,
+            "g": null,
+            "contribution": 0.0,
+            "detail": {
+              "type": "rd-genotype",
+              "gene": null,
+              "rung": null,
+              "compatible": false,
+              "biallelicRequired": false,
+              "queryVariants": [
+                {
+                  "alleleKey": "c.4933C>T",
+                  "proteinChange": "R1645*",
+                  "zygosity": "heterozygous",
+                  "acmgClass": "5",
+                  "modeOfInheritance": [
+                    {
+                      "code": "AD",
+                      "display": "Autosomal dominant"
+                    }
+                  ]
+                }
+              ],
+              "candidateVariants": []
+            }
+          },
+          "clinical": {
+            "step": 1,
+            "w": 1,
+            "s": 0.5,
+            "assessable": true,
+            "g": 0.5,
+            "contribution": 0.05555555555555555,
+            "detail": {
+              "type": "rd-clinical",
+              "age": {
+                "queryValue": "1-5",
+                "candidateValue": "1-5",
+                "s": 1,
+                "used": true
+              },
+              "sex": {
+                "queryValue": {
+                  "code": "female",
+                  "display": "weiblich"
+                },
+                "candidateValue": {
+                  "code": "male",
+                  "display": "männlich"
+                },
+                "s": 0.0,
+                "used": true
+              }
+            }
+          }
+        }
+      }
+    ],
+    "tau": {
+      "phenotype": 0,
+      "genotype": 0,
+      "clinical": 0
+    },
+    "tieOverflow": {
+      "phenotype": 0,
+      "genotype": 0,
+      "clinical": 0
+    },
+    "outsideCounts": {
+      "HIGH": 0,
+      "MEDIUM": 0,
+      "LOW": 0,
+      "NONE": 0
+    }
+  },
+  "results": [
+    {
+      "patientId": "rd-P1",
+      "rank": 1,
+      "label": "HIGH",
+      "S": 1.0,
+      "C": 1.0,
+      "summary": {
+        "sex": {
+          "code": "female",
+          "display": "weiblich"
+        },
+        "vitalStatus": {
+          "code": "alive",
+          "display": "lebend"
+        },
+        "managingSite": "Universitätsklinikum Beispielstadt",
+        "ageBand": "1-5",
+        "diagnosis": [
+          {
+            "code": "ORPHA:33069",
+            "display": "Dravet-Syndrom",
+            "system": "Orphanet",
+            "verificationStatus": {
+              "code": "confirmed",
+              "display": "bestätigt"
+            }
+          }
+        ],
+        "genes": [
+          "SCN1A"
+        ]
+      },
+      "modalities": {
+        "diagnosis": {
+          "step": 0,
+          "w": 0,
+          "s": null,
+          "assessable": false,
+          "g": null,
+          "contribution": 0.0,
+          "detail": {
+            "type": "rd-diagnosis",
+            "queryCodes": [],
+            "candidateCodes": [
+              {
+                "code": "ORPHA:33069",
+                "display": "Dravet-Syndrom",
+                "system": "Orphanet"
+              }
+            ],
+            "sharedCodes": [],
+            "verificationStatus": "confirmed"
+          }
+        },
+        "phenotype": {
+          "step": 3,
+          "w": 5,
+          "s": 1,
+          "assessable": true,
+          "g": 1,
+          "contribution": 0.5555555555555556,
+          "detail": {
+            "type": "rd-phenotype",
+            "mode": "SYMMETRIC",
+            "s": 1,
+            "dirQP": 1,
+            "dirPQ": 1,
+            "negLog10p": 3.3012,
+            "level": "HIGH",
+            "nullBucket": "3-4",
+            "perQueryTerm": [
+              {
+                "queryTerm": {
+                  "code": "HP:0001250",
+                  "display": "Seizure",
+                  "system": "HPO"
+                },
+                "candidateTerm": {
+                  "code": "HP:0001250",
+                  "display": "Seizure",
+                  "system": "HPO"
+                },
+                "commonAncestor": {
+                  "code": "HP:0001250",
+                  "display": "Seizure",
+                  "system": "HPO"
+                },
+                "IC": 3
+              }
+            ],
+            "exclusionConflicts": []
+          }
+        },
+        "genotype": {
+          "step": 2,
+          "w": 3,
+          "s": 1,
+          "assessable": true,
+          "g": 1,
+          "contribution": 0.3333333333333333,
+          "detail": {
+            "type": "rd-genotype",
+            "gene": {
+              "code": "SCN1A",
+              "display": "SCN1A",
+              "system": "HGNC"
+            },
+            "rung": 1,
+            "compatible": true,
+            "biallelicRequired": false,
+            "queryVariants": [
+              {
+                "alleleKey": "c.4933C>T",
+                "proteinChange": "R1645*",
+                "zygosity": "heterozygous",
+                "acmgClass": "5",
+                "modeOfInheritance": [
+                  {
+                    "code": "AD",
+                    "display": "Autosomal dominant"
+                  }
+                ]
+              }
+            ],
+            "candidateVariants": [
+              {
+                "alleleKey": "c.4933C>T",
+                "proteinChange": "R1645*",
+                "zygosity": "heterozygous",
+                "acmgClass": "5",
+                "modeOfInheritance": [
+                  {
+                    "code": "AD",
+                    "display": "Autosomal dominant"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "clinical": {
+          "step": 1,
+          "w": 1,
+          "s": 1,
+          "assessable": true,
+          "g": 1,
+          "contribution": 0.1111111111111111,
+          "detail": {
+            "type": "rd-clinical",
+            "age": {
+              "queryValue": "1-5",
+              "candidateValue": "1-5",
+              "s": 1,
+              "used": true
+            },
+            "sex": {
+              "queryValue": {
+                "code": "female",
+                "display": "weiblich"
+              },
+              "candidateValue": {
+                "code": "female",
+                "display": "weiblich"
+              },
+              "s": 1,
+              "used": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "patientId": "rd-P2",
+      "rank": 2,
+      "label": "MEDIUM",
+      "S": 1.0,
+      "C": 1.0,
+      "summary": {
+        "sex": {
+          "code": "female",
+          "display": "weiblich"
+        },
+        "vitalStatus": {
+          "code": "alive",
+          "display": "lebend"
+        },
+        "managingSite": "Universitätsklinikum Beispielstadt",
+        "ageBand": "1-5",
+        "diagnosis": [
+          {
+            "code": "ORPHA:33069",
+            "display": "Dravet-Syndrom",
+            "system": "Orphanet",
+            "verificationStatus": {
+              "code": "confirmed",
+              "display": "bestätigt"
+            }
+          }
+        ],
+        "genes": [
+          "SCN1A"
+        ]
+      },
+      "modalities": {
+        "diagnosis": {
+          "step": 0,
+          "w": 0,
+          "s": null,
+          "assessable": false,
+          "g": null,
+          "contribution": 0.0,
+          "detail": {
+            "type": "rd-diagnosis",
+            "queryCodes": [],
+            "candidateCodes": [
+              {
+                "code": "ORPHA:33069",
+                "display": "Dravet-Syndrom",
+                "system": "Orphanet"
+              }
+            ],
+            "sharedCodes": [],
+            "verificationStatus": "confirmed"
+          }
+        },
+        "phenotype": {
+          "step": 3,
+          "w": 5,
+          "s": 1,
+          "assessable": true,
+          "g": 1,
+          "contribution": 0.5555555555555556,
+          "detail": {
+            "type": "rd-phenotype",
+            "mode": "SYMMETRIC",
+            "s": 1,
+            "dirQP": 1,
+            "dirPQ": 1,
+            "negLog10p": 3.0002,
+            "level": "MEDIUM",
+            "nullBucket": "3-4",
+            "perQueryTerm": [
+              {
+                "queryTerm": {
+                  "code": "HP:0001250",
+                  "display": "Seizure",
+                  "system": "HPO"
+                },
+                "candidateTerm": {
+                  "code": "HP:0001250",
+                  "display": "Seizure",
+                  "system": "HPO"
+                },
+                "commonAncestor": {
+                  "code": "HP:0001250",
+                  "display": "Seizure",
+                  "system": "HPO"
+                },
+                "IC": 3
+              }
+            ],
+            "exclusionConflicts": []
+          }
+        },
+        "genotype": {
+          "step": 2,
+          "w": 3,
+          "s": 1,
+          "assessable": true,
+          "g": 1,
+          "contribution": 0.3333333333333333,
+          "detail": {
+            "type": "rd-genotype",
+            "gene": {
+              "code": "SCN1A",
+              "display": "SCN1A",
+              "system": "HGNC"
+            },
+            "rung": 1,
+            "compatible": true,
+            "biallelicRequired": false,
+            "queryVariants": [
+              {
+                "alleleKey": "c.4933C>T",
+                "proteinChange": "R1645*",
+                "zygosity": "heterozygous",
+                "acmgClass": "5",
+                "modeOfInheritance": [
+                  {
+                    "code": "AD",
+                    "display": "Autosomal dominant"
+                  }
+                ]
+              }
+            ],
+            "candidateVariants": [
+              {
+                "alleleKey": "c.4933C>T",
+                "proteinChange": "R1645*",
+                "zygosity": "heterozygous",
+                "acmgClass": "5",
+                "modeOfInheritance": [
+                  {
+                    "code": "AD",
+                    "display": "Autosomal dominant"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "clinical": {
+          "step": 1,
+          "w": 1,
+          "s": 1,
+          "assessable": true,
+          "g": 1,
+          "contribution": 0.1111111111111111,
+          "detail": {
+            "type": "rd-clinical",
+            "age": {
+              "queryValue": "1-5",
+              "candidateValue": "1-5",
+              "s": 1,
+              "used": true
+            },
+            "sex": {
+              "queryValue": {
+                "code": "female",
+                "display": "weiblich"
+              },
+              "candidateValue": {
+                "code": "female",
+                "display": "weiblich"
+              },
+              "s": 1,
+              "used": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "patientId": "rd-P5",
+      "rank": 3,
+      "label": "MEDIUM",
+      "S": 0.7611111111111111,
+      "C": 1.0,
+      "summary": {
+        "sex": {
+          "code": "female",
+          "display": "weiblich"
+        },
+        "vitalStatus": {
+          "code": "alive",
+          "display": "lebend"
+        },
+        "managingSite": "Universitätsklinikum Beispielstadt",
+        "ageBand": "6-12",
+        "diagnosis": [
+          {
+            "code": "ORPHA:33069",
+            "display": "Dravet-Syndrom",
+            "system": "Orphanet",
+            "verificationStatus": {
+              "code": "confirmed",
+              "display": "bestätigt"
+            }
+          }
+        ],
+        "genes": [
+          "SCN1A"
+        ]
+      },
+      "modalities": {
+        "diagnosis": {
+          "step": 0,
+          "w": 0,
+          "s": null,
+          "assessable": false,
+          "g": null,
+          "contribution": 0.0,
+          "detail": {
+            "type": "rd-diagnosis",
+            "queryCodes": [],
+            "candidateCodes": [
+              {
+                "code": "ORPHA:33069",
+                "display": "Dravet-Syndrom",
+                "system": "Orphanet"
+              }
+            ],
+            "sharedCodes": [],
+            "verificationStatus": "confirmed"
+          }
+        },
+        "phenotype": {
+          "step": 3,
+          "w": 5,
+          "s": 0.8,
+          "assessable": true,
+          "g": 0.8,
+          "contribution": 0.4444444444444444,
+          "detail": {
+            "type": "rd-phenotype",
+            "mode": "SYMMETRIC",
+            "s": 0.8,
+            "dirQP": 0.8,
+            "dirPQ": 0.8,
+            "negLog10p": 3.0002,
+            "level": "MEDIUM",
+            "nullBucket": "3-4",
+            "perQueryTerm": [
+              {
+                "queryTerm": {
+                  "code": "HP:0001250",
+                  "display": "Seizure",
+                  "system": "HPO"
+                },
+                "candidateTerm": {
+                  "code": "HP:0001263",
+                  "display": "Global developmental delay",
+                  "system": "HPO"
+                },
+                "commonAncestor": {
+                  "code": "HP:0000118",
+                  "display": "Phenotypic abnormality",
+                  "system": "HPO"
+                },
+                "IC": 0
+              }
+            ],
+            "exclusionConflicts": []
+          }
+        },
+        "genotype": {
+          "step": 2,
+          "w": 3,
+          "s": 0.7,
+          "assessable": true,
+          "g": 0.7,
+          "contribution": 0.23333333333333328,
+          "detail": {
+            "type": "rd-genotype",
+            "gene": {
+              "code": "SCN1A",
+              "display": "SCN1A",
+              "system": "HGNC"
+            },
+            "rung": 2,
+            "compatible": true,
+            "biallelicRequired": false,
+            "queryVariants": [
+              {
+                "alleleKey": "c.4933C>T",
+                "proteinChange": "R1645*",
+                "zygosity": "heterozygous",
+                "acmgClass": "5",
+                "modeOfInheritance": [
+                  {
+                    "code": "AD",
+                    "display": "Autosomal dominant"
+                  }
+                ]
+              }
+            ],
+            "candidateVariants": [
+              {
+                "alleleKey": "c.5000G>A",
+                "proteinChange": "R1667H",
+                "zygosity": "heterozygous",
+                "acmgClass": "5",
+                "modeOfInheritance": [
+                  {
+                    "code": "AD",
+                    "display": "Autosomal dominant"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "clinical": {
+          "step": 1,
+          "w": 1,
+          "s": 0.75,
+          "assessable": true,
+          "g": 0.75,
+          "contribution": 0.08333333333333333,
+          "detail": {
+            "type": "rd-clinical",
+            "age": {
+              "queryValue": "1-5",
+              "candidateValue": "6-12",
+              "s": 0.5,
+              "used": true
+            },
+            "sex": {
+              "queryValue": {
+                "code": "female",
+                "display": "weiblich"
+              },
+              "candidateValue": {
+                "code": "female",
+                "display": "weiblich"
+              },
+              "s": 1.0,
+              "used": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "patientId": "rd-P3",
+      "rank": 4,
+      "label": "LOW",
+      "S": 0.5491772222222221,
+      "C": 1.0,
+      "summary": {
+        "sex": {
+          "code": "male",
+          "display": "männlich"
+        },
+        "vitalStatus": {
+          "code": "alive",
+          "display": "lebend"
+        },
+        "managingSite": "Universitätsklinikum Beispielstadt",
+        "ageBand": "6-12",
+        "diagnosis": [
+          {
+            "code": "ORPHA:33069",
+            "display": "Dravet-Syndrom",
+            "system": "Orphanet",
+            "verificationStatus": {
+              "code": "confirmed",
+              "display": "bestätigt"
+            }
+          }
+        ],
+        "genes": [
+          "SCN1A"
+        ]
+      },
+      "modalities": {
+        "diagnosis": {
+          "step": 0,
+          "w": 0,
+          "s": null,
+          "assessable": false,
+          "g": null,
+          "contribution": 0.0,
+          "detail": {
+            "type": "rd-diagnosis",
+            "queryCodes": [],
+            "candidateCodes": [
+              {
+                "code": "ORPHA:33069",
+                "display": "Dravet-Syndrom",
+                "system": "Orphanet"
+              }
+            ],
+            "sharedCodes": [],
+            "verificationStatus": "confirmed"
+          }
+        },
+        "phenotype": {
+          "step": 3,
+          "w": 5,
+          "s": 0.518519,
+          "assessable": true,
+          "g": 0.518519,
+          "contribution": 0.2880661111111111,
+          "detail": {
+            "type": "rd-phenotype",
+            "mode": "SYMMETRIC",
+            "s": 0.518519,
+            "dirQP": 0.518519,
+            "dirPQ": 0.518519,
+            "negLog10p": 0,
+            "level": "NONE",
+            "nullBucket": "3-4",
+            "perQueryTerm": [
+              {
+                "queryTerm": {
+                  "code": "HP:0001250",
+                  "display": "Seizure",
+                  "system": "HPO"
+                },
+                "candidateTerm": {
+                  "code": "HP:0001263",
+                  "display": "Global developmental delay",
+                  "system": "HPO"
+                },
+                "commonAncestor": {
+                  "code": "HP:0000118",
+                  "display": "Phenotypic abnormality",
+                  "system": "HPO"
+                },
+                "IC": 0
+              }
+            ],
+            "exclusionConflicts": []
+          }
+        },
+        "genotype": {
+          "step": 2,
+          "w": 3,
+          "s": 0.7,
+          "assessable": true,
+          "g": 0.7,
+          "contribution": 0.23333333333333328,
+          "detail": {
+            "type": "rd-genotype",
+            "gene": {
+              "code": "SCN1A",
+              "display": "SCN1A",
+              "system": "HGNC"
+            },
+            "rung": 2,
+            "compatible": true,
+            "biallelicRequired": false,
+            "queryVariants": [
+              {
+                "alleleKey": "c.4933C>T",
+                "proteinChange": "R1645*",
+                "zygosity": "heterozygous",
+                "acmgClass": "5",
+                "modeOfInheritance": [
+                  {
+                    "code": "AD",
+                    "display": "Autosomal dominant"
+                  }
+                ]
+              }
+            ],
+            "candidateVariants": [
+              {
+                "alleleKey": "c.5000G>A",
+                "proteinChange": "R1667H",
+                "zygosity": "heterozygous",
+                "acmgClass": "5",
+                "modeOfInheritance": [
+                  {
+                    "code": "AD",
+                    "display": "Autosomal dominant"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "clinical": {
+          "step": 1,
+          "w": 1,
+          "s": 0.25,
+          "assessable": true,
+          "g": 0.25,
+          "contribution": 0.027777777777777776,
+          "detail": {
+            "type": "rd-clinical",
+            "age": {
+              "queryValue": "1-5",
+              "candidateValue": "6-12",
+              "s": 0.5,
+              "used": true
+            },
+            "sex": {
+              "queryValue": {
+                "code": "female",
+                "display": "weiblich"
+              },
+              "candidateValue": {
+                "code": "male",
+                "display": "männlich"
+              },
+              "s": 0.0,
+              "used": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "patientId": "rd-P6",
+      "rank": 5,
+      "label": "LOW",
+      "S": 0.4555555555555555,
+      "C": 1.0,
+      "summary": {
+        "sex": {
+          "code": "male",
+          "display": "männlich"
+        },
+        "vitalStatus": {
+          "code": "alive",
+          "display": "lebend"
+        },
+        "managingSite": "Universitätsklinikum Beispielstadt",
+        "ageBand": "1-5",
+        "diagnosis": [
+          {
+            "code": "ORPHA:33069",
+            "display": "Dravet-Syndrom",
+            "system": "Orphanet",
+            "verificationStatus": {
+              "code": "confirmed",
+              "display": "bestätigt"
+            }
+          }
+        ],
+        "genes": [
+          "SCN1A"
+        ]
+      },
+      "modalities": {
+        "diagnosis": {
+          "step": 0,
+          "w": 0,
+          "s": null,
+          "assessable": false,
+          "g": null,
+          "contribution": 0.0,
+          "detail": {
+            "type": "rd-diagnosis",
+            "queryCodes": [],
+            "candidateCodes": [
+              {
+                "code": "ORPHA:33069",
+                "display": "Dravet-Syndrom",
+                "system": "Orphanet"
+              }
+            ],
+            "sharedCodes": [],
+            "verificationStatus": "confirmed"
+          }
+        },
+        "phenotype": {
+          "step": 3,
+          "w": 5,
+          "s": 0.3,
+          "assessable": true,
+          "g": 0.3,
+          "contribution": 0.16666666666666666,
+          "detail": {
+            "type": "rd-phenotype",
+            "mode": "SYMMETRIC",
+            "s": 0.3,
+            "dirQP": 0.3,
+            "dirPQ": 0.3,
+            "negLog10p": 1.6,
+            "level": "LOW",
+            "nullBucket": "3-4",
+            "perQueryTerm": [
+              {
+                "queryTerm": {
+                  "code": "HP:0001250",
+                  "display": "Seizure",
+                  "system": "HPO"
+                },
+                "candidateTerm": {
+                  "code": "HP:0001263",
+                  "display": "Global developmental delay",
+                  "system": "HPO"
+                },
+                "commonAncestor": {
+                  "code": "HP:0000118",
+                  "display": "Phenotypic abnormality",
+                  "system": "HPO"
+                },
+                "IC": 0
+              }
+            ],
+            "exclusionConflicts": []
+          }
+        },
+        "genotype": {
+          "step": 2,
+          "w": 3,
+          "s": 0.7,
+          "assessable": true,
+          "g": 0.7,
+          "contribution": 0.23333333333333328,
+          "detail": {
+            "type": "rd-genotype",
+            "gene": {
+              "code": "SCN1A",
+              "display": "SCN1A",
+              "system": "HGNC"
+            },
+            "rung": 2,
+            "compatible": true,
+            "biallelicRequired": false,
+            "queryVariants": [
+              {
+                "alleleKey": "c.4933C>T",
+                "proteinChange": "R1645*",
+                "zygosity": "heterozygous",
+                "acmgClass": "5",
+                "modeOfInheritance": [
+                  {
+                    "code": "AD",
+                    "display": "Autosomal dominant"
+                  }
+                ]
+              }
+            ],
+            "candidateVariants": [
+              {
+                "alleleKey": "c.5000G>A",
+                "proteinChange": "R1667H",
+                "zygosity": "heterozygous",
+                "acmgClass": "5",
+                "modeOfInheritance": [
+                  {
+                    "code": "AD",
+                    "display": "Autosomal dominant"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "clinical": {
+          "step": 1,
+          "w": 1,
+          "s": 0.5,
+          "assessable": true,
+          "g": 0.5,
+          "contribution": 0.05555555555555555,
+          "detail": {
+            "type": "rd-clinical",
+            "age": {
+              "queryValue": "1-5",
+              "candidateValue": "1-5",
+              "s": 1,
+              "used": true
+            },
+            "sex": {
+              "queryValue": {
+                "code": "female",
+                "display": "weiblich"
+              },
+              "candidateValue": {
+                "code": "male",
+                "display": "männlich"
+              },
+              "s": 0.0,
+              "used": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "patientId": "rd-P4",
+      "rank": 6,
+      "label": "NONE",
+      "S": 0.05555555555555555,
+      "C": 0.6666666666666666,
+      "summary": {
+        "sex": {
+          "code": "male",
+          "display": "männlich"
+        },
+        "vitalStatus": {
+          "code": "alive",
+          "display": "lebend"
+        },
+        "managingSite": "Universitätsklinikum Beispielstadt",
+        "ageBand": "1-5",
+        "diagnosis": [
+          {
+            "code": "ORPHA:33069",
+            "display": "Dravet-Syndrom",
+            "system": "Orphanet",
+            "verificationStatus": {
+              "code": "confirmed",
+              "display": "bestätigt"
+            }
+          }
+        ],
+        "genes": []
+      },
+      "modalities": {
+        "diagnosis": {
+          "step": 0,
+          "w": 0,
+          "s": null,
+          "assessable": false,
+          "g": null,
+          "contribution": 0.0,
+          "detail": {
+            "type": "rd-diagnosis",
+            "queryCodes": [],
+            "candidateCodes": [
+              {
+                "code": "ORPHA:33069",
+                "display": "Dravet-Syndrom",
+                "system": "Orphanet"
+              }
+            ],
+            "sharedCodes": [],
+            "verificationStatus": "confirmed"
+          }
+        },
+        "phenotype": {
+          "step": 3,
+          "w": 5,
+          "s": 0,
+          "assessable": true,
+          "g": 0,
+          "contribution": 0.0,
+          "detail": {
+            "type": "rd-phenotype",
+            "mode": "SYMMETRIC",
+            "s": 0,
+            "dirQP": 0,
+            "dirPQ": 0,
+            "negLog10p": 0,
+            "level": "NONE",
+            "nullBucket": "3-4",
+            "perQueryTerm": [
+              {
+                "queryTerm": {
+                  "code": "HP:0001250",
+                  "display": "Seizure",
+                  "system": "HPO"
+                },
+                "candidateTerm": {
+                  "code": "HP:0001263",
+                  "display": "Global developmental delay",
+                  "system": "HPO"
+                },
+                "commonAncestor": {
+                  "code": "HP:0000118",
+                  "display": "Phenotypic abnormality",
+                  "system": "HPO"
+                },
+                "IC": 0
+              }
+            ],
+            "exclusionConflicts": []
+          }
+        },
+        "genotype": {
+          "step": 2,
+          "w": 3,
+          "s": null,
+          "assessable": false,
+          "g": null,
+          "contribution": 0.0,
+          "detail": {
+            "type": "rd-genotype",
+            "gene": null,
+            "rung": null,
+            "compatible": false,
+            "biallelicRequired": false,
+            "queryVariants": [
+              {
+                "alleleKey": "c.4933C>T",
+                "proteinChange": "R1645*",
+                "zygosity": "heterozygous",
+                "acmgClass": "5",
+                "modeOfInheritance": [
+                  {
+                    "code": "AD",
+                    "display": "Autosomal dominant"
+                  }
+                ]
+              }
+            ],
+            "candidateVariants": []
+          }
+        },
+        "clinical": {
+          "step": 1,
+          "w": 1,
+          "s": 0.5,
+          "assessable": true,
+          "g": 0.5,
+          "contribution": 0.05555555555555555,
+          "detail": {
+            "type": "rd-clinical",
+            "age": {
+              "queryValue": "1-5",
+              "candidateValue": "1-5",
+              "s": 1,
+              "used": true
+            },
+            "sex": {
+              "queryValue": {
+                "code": "female",
+                "display": "weiblich"
+              },
+              "candidateValue": {
+                "code": "male",
+                "display": "männlich"
+              },
+              "s": 0.0,
+              "used": true
+            }
+          }
+        }
+      }
+    }
+  ]
+}

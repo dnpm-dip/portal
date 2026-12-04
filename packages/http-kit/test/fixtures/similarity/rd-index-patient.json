@@ -1,0 +1,125 @@
+{
+  "contract": "v0",
+  "resources": {
+    "roleTable": "0.1.0-initial",
+    "icd10Blocks": "v0",
+    "hpo": "v0",
+    "hgnc": "2026-01"
+  },
+  "request": {
+    "contract": "v0",
+    "useCase": "RD",
+    "indexPatientId": "rd-Q1",
+    "indexEvent": "CURRENT",
+    "preset": "DIAGNOSE_ME",
+    "weights": {
+      "diagnosis": 0,
+      "phenotype": 3,
+      "genotype": 2,
+      "clinical": 1
+    },
+    "phenotypeMode": "SYMMETRIC",
+    "genotypeMaxRung": 2,
+    "pools": {
+      "solved": true,
+      "unsolved": false
+    },
+    "matchmaking": false,
+    "clinicalSwitches": {
+      "age": true,
+      "sex": true
+    },
+    "featureStates": {},
+    "allModalitiesMustMatch": false,
+    "minLabel": "NONE",
+    "limit": 50,
+    "excludedTerms": []
+  },
+  "queryFeatures": [
+    {
+      "id": "ph:HP:0001250",
+      "modality": "phenotype",
+      "display": "Seizure",
+      "state": "ON"
+    },
+    {
+      "id": "ph:HP:0001263",
+      "modality": "phenotype",
+      "display": "Global developmental delay",
+      "state": "ON"
+    },
+    {
+      "id": "ph:HP:0001257",
+      "modality": "phenotype",
+      "display": "Spasticity",
+      "state": "ON"
+    },
+    {
+      "id": "ge:SCN1A|c.4933C>T",
+      "modality": "genotype",
+      "display": "SCN1A c.4933C>T",
+      "state": "ON"
+    },
+    {
+      "id": "clin:age",
+      "modality": "clinical",
+      "display": "Beginn 1–5 Jahre",
+      "state": "ON"
+    },
+    {
+      "id": "clin:sex",
+      "modality": "clinical",
+      "display": "weiblich",
+      "state": "ON"
+    }
+  ],
+  "queryAssessable": {
+    "diagnosis": false,
+    "phenotype": true,
+    "genotype": true,
+    "clinical": true
+  },
+  "warnings": [],
+  "overview": {
+    "hits": 3,
+    "byVerificationStatus": {
+      "confirmed": 3
+    },
+    "topDiagnoses": [
+      {
+        "code": "ORPHA:33069",
+        "display": "Dravet-Syndrom",
+        "system": "Orphanet",
+        "count": 3
+      }
+    ],
+    "topGenes": [
+      {
+        "code": "SCN1A",
+        "display": "SCN1A",
+        "system": "HGNC",
+        "count": 3
+      }
+    ]
+  },
+  "patient": {
+    "patientId": "rd-Q1",
+    "summary": {
+      "sex": {
+        "code": "female",
+        "display": "weiblich"
+      },
+      "vitalStatus": {
+        "code": "alive",
+        "display": "lebend"
+      },
+      "managingSite": "Universitätsklinikum Beispielstadt",
+      "ageBand": "1-5",
+      "diagnosis": [],
+      "genes": [
+        "SCN1A"
+      ]
+    }
+  },
+  "defaultPreset": "DIAGNOSE_ME"
+}

@@ -1,0 +1,133 @@
+{
+  "contract": "v0",
+  "resources": {
+    "roleTable": "0.1.0-initial",
+    "icd10Blocks": "v0",
+    "hpo": "v0",
+    "hgnc": "2026-01"
+  },
+  "request": {
+    "contract": "v0",
+    "useCase": "MTB",
+    "indexPatientId": "mtb-Q1",
+    "indexEvent": "CURRENT",
+    "preset": "GENE_PATHWAY",
+    "weights": {
+      "entity": 2,
+      "molecular": 3,
+      "biomarker": 2,
+      "therapy": 0,
+      "clinical": 1
+    },
+    "entityGranularity": "BLOCK",
+    "molecularMaxRung": 4,
+    "therapyGranularity": "ATC4",
+    "tumourAgnostic": false,
+    "clinicalSwitches": {
+      "age": true,
+      "sex": true,
+      "ecog": false
+    },
+    "featureStates": {},
+    "allModalitiesMustMatch": false,
+    "minLabel": "NONE",
+    "limit": 50,
+    "biomarkerSwitches": {
+      "tmb": true,
+      "msi": true,
+      "hrd": true
+    }
+  },
+  "queryFeatures": [
+    {
+      "id": "ent",
+      "modality": "entity",
+      "display": "C34.1 Oberlappen",
+      "state": "ON"
+    },
+    {
+      "id": "mol:KRAS|SNV|G12C",
+      "modality": "molecular",
+      "display": "KRAS G12C",
+      "state": "ON",
+      "kind": "SNV",
+      "allele": "G12C",
+      "alleleGroup": "KRAS_G12C"
+    },
+    {
+      "id": "mol:TP53|SNV|R213*",
+      "modality": "molecular",
+      "display": "TP53 R213*",
+      "state": "ON",
+      "kind": "SNV",
+      "allele": "R213*",
+      "alleleGroup": "TP53_LOF"
+    },
+    {
+      "id": "bio:tmb",
+      "modality": "biomarker",
+      "display": "TMB hoch",
+      "state": "ON"
+    },
+    {
+      "id": "clin:age",
+      "modality": "clinical",
+      "display": "62 Jahre",
+      "state": "ON"
+    },
+    {
+      "id": "clin:sex",
+      "modality": "clinical",
+      "display": "weiblich",
+      "state": "ON"
+    },
+    {
+      "id": "bio:msi",
+      "modality": "biomarker",
+      "display": "MSI stabil",
+      "state": "ON"
+    }
+  ],
+  "queryAssessable": {
+    "entity": true,
+    "molecular": true,
+    "biomarker": true,
+    "therapy": false,
+    "clinical": true
+  },
+  "warnings": [],
+  "overview": {
+    "hits": 3,
+    "withRecommendation": 2,
+    "therapyStarted": 2,
+    "evaluable": 2,
+    "responders": 2,
+    "bestResponse": {
+      "PR": 2
+    }
+  },
+  "matching": "greedy",
+  "patient": {
+    "patientId": "mtb-Q1",
+    "summary": {
+      "sex": {
+        "code": "female",
+        "display": "weiblich"
+      },
+      "vitalStatus": {
+        "code": "alive",
+        "display": "lebend"
+      },
+      "managingSite": "Universitätsklinikum Beispielstadt",
+      "ageYears": 62,
+      "diagnosis": {
+        "code": "C34.1",
+        "display": "Bösartige Neubildung des Oberlappens",
+        "system": "ICD-10-GM"
+      },
+      "lastRecommendation": null,
+      "bestResponse": null
+    }
+  },
+  "defaultPreset": "GENE_PATHWAY"
+}
