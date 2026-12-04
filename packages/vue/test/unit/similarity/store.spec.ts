@@ -205,7 +205,7 @@ it('G1.12 metric switch drops overrides, remembers per use case, sends exact pre
     await store.setMetric(toy.view.metric);
     expect(api.getIndexPatient).toHaveBeenLastCalledWith(fixture.view.patientId, toy.view.metric);
 
-    const expected = `{"contract":"v0.2","useCase":"MTB","indexPatientId":"${fixture.view.patientId}","metric":"${toy.view.metric}","preset":"${toy.view.defaultPreset}","parameters":{},"minLabel":"${toy.view.request.minLabel}","limit":${cfg.limits.defaultLimit}}`;
+    const expected = `{"contract":"v0.3","useCase":"MTB","indexPatientId":"${fixture.view.patientId}","metric":"${toy.view.metric}","preset":"${toy.view.defaultPreset}","parameters":{},"minLabel":"${toy.view.request.minLabel}","limit":${cfg.limits.defaultLimit}}`;
 
     expect(JSON.stringify(api.search.mock.calls.at(-1)![0])).toBe(expected);
     await store.load(api, 'MTB', fixture.view.patientId);

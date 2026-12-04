@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import type { ISimilarityAPI, Row, UseCase } from '@dnpm-dip/http-kit';
+import type { ISimilarityAPI, UseCase } from '@dnpm-dip/http-kit';
 import {
     computed,
+    nextTick,
     onMounted,
     onUnmounted,
     ref,
@@ -28,7 +29,7 @@ const props = defineProps<{
     patientId: string
 }>();
 const store = useSimilarityWorkspaceStore();
-const comparison = ref<Row | null>(null);
+const results = ref<InstanceType<typeof DSimilarityResultList>>();
 const wide = ref(false);
 let media: MediaQueryList | undefined;
 function resize() {
@@ -39,17 +40,24 @@ onMounted(() => {
     resize();
     media.addEventListener('change', resize);
 });
-onUnmounted(() => media?.removeEventListener('change', resize));
+onUnmounted(() => {
+    media?.removeEventListener('change', resize);
+    store.closeComparison();
+});
 
 onMounted(() => {
     void store.load(props.api, props.useCase, props.patientId);
 });
 watch(() => [props.api, props.useCase, props.patientId] as const, () => {
-    comparison.value = null; void store.load(props.api, props.useCase, props.patientId);
+    store.closeComparison(); void store.load(props.api, props.useCase, props.patientId);
 });
-watch(() => store.profile?.metric, () => {
-    comparison.value = null;
-});
+
+async function requery() {
+    store.closeComparison();
+    await store.apply();
+    await nextTick();
+    results.value?.$el.focus();
+}
 
 const baseline = computed(() => {
     if (!store.descriptor || !store.view || !store.profile || !store.config) {
@@ -216,9 +224,10 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                     />
                     <DSimilarityResultList
                         v-if="store.result"
+                        ref="results"
                         :descriptor="store.descriptor"
                         :rows="store.result.results"
-                        @compare="comparison = $event"
+                        @compare="store.openComparison"
                     >
                         <template #summary="scope">
                             <slot
@@ -232,11 +241,13 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                 </div>
             </div>
             <DSimilarityCompare
-                v-if="comparison"
-                :row="comparison"
+                v-if="store.comparison"
+                :comparison="store.comparison"
                 :patient="store.view.patient"
                 :descriptor="store.descriptor"
-                @close="comparison = null"
+                @close="store.closeComparison"
+                @retry="store.retryComparison"
+                @requery="requery"
             >
                 <template #patient="scope">
                     <slot

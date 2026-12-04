@@ -1,5 +1,5 @@
 {
-  "contract": "v0.2",
+  "contract": "v0.3",
   "useCase": "MTB",
   "indexPatientId": "MTB-Q1",
   "metric": "toy-gene-jaccard",
@@ -75,85 +75,26 @@
       "label": "SOME",
       "S": 0.25,
       "C": null,
-      "explanation": null,
+      "rowItems": null,
       "modalities": [
         {
           "modality": "genes",
-          "order": 0,
           "s": 0.25,
           "g": 0.25,
           "assessable": true,
           "step": null,
           "w": null,
           "contribution": null,
-          "explanation": {
+          "rowItems": {
             "matches": [
               {
-                "query": {
-                  "id": "gene:KRAS",
-                  "display": "KRAS",
-                  "code": "KRAS",
-                  "detail": null
-                },
-                "candidate": {
-                  "id": "gene:KRAS",
-                  "display": "KRAS",
-                  "code": "KRAS",
-                  "detail": null
-                },
-                "relation": {
-                  "code": "SAME_GENE",
-                  "text": "gleiches Gen",
-                  "tone": "EXACT",
-                  "level": null
-                },
-                "score": null,
-                "inRow": true,
-                "group": null
-              },
-              {
-                "query": {
-                  "id": "gene:TP53",
-                  "display": "TP53",
-                  "code": "TP53",
-                  "detail": null
-                },
-                "candidate": null,
-                "relation": null,
-                "score": null,
-                "inRow": false,
-                "group": null
-              },
-              {
-                "query": null,
-                "candidate": {
-                  "id": "gene:ATM",
-                  "display": "ATM",
-                  "code": "ATM",
-                  "detail": null
-                },
-                "relation": null,
-                "score": null,
-                "inRow": false,
-                "group": null
-              },
-              {
-                "query": null,
-                "candidate": {
-                  "id": "gene:STK11",
-                  "display": "STK11",
-                  "code": "STK11",
-                  "detail": null
-                },
-                "relation": null,
-                "score": null,
-                "inRow": false,
-                "group": null
+                "display": "KRAS",
+                "relation": "gleiches Gen",
+                "tone": "EXACT"
               }
             ],
             "facts": [],
-            "notes": [],
-            "extra": null
+            "notes": []
           }
         }
       ],
@@ -201,57 +142,20 @@
       "label": "NONE",
       "S": 0.0,
       "C": null,
-      "explanation": null,
+      "rowItems": null,
       "modalities": [
         {
           "modality": "genes",
-          "order": 0,
           "s": 0.0,
           "g": 0.0,
           "assessable": true,
           "step": null,
           "w": null,
           "contribution": null,
-          "explanation": {
-            "matches": [
-              {
-                "query": {
-                  "id": "gene:KRAS",
-                  "display": "KRAS",
-                  "code": "KRAS",
-                  "detail": null
-                },
-                "candidate": null,
-                "relation": null,
-                "score": null,
-                "inRow": false,
-                "group": null
-              },
-              {
-                "query": {
-                  "id": "gene:TP53",
-                  "display": "TP53",
-                  "code": "TP53",
-                  "detail": null
-                },
-                "candidate": null,
-                "relation": null,
-                "score": null,
-                "inRow": false,
-                "group": null
-              }
-            ],
+          "rowItems": {
+            "matches": [],
             "facts": [],
-            "notes": [
-              {
-                "code": "NO_CANDIDATE_DATA",
-                "text": "Keine Gene beim Kandidaten.",
-                "tone": "INFO",
-                "inRow": false,
-                "group": null
-              }
-            ],
-            "extra": null
+            "notes": []
           }
         }
       ],

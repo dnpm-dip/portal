@@ -1,6 +1,6 @@
 {
   "config": {
-    "contract": "v0.2",
+    "contract": "v0.3",
     "useCase": "MTB",
     "defaultMetric": "test-unseen-total",
     "metrics": [
@@ -229,7 +229,7 @@
     }
   },
   "view": {
-    "contract": "v0.2",
+    "contract": "v0.3",
     "useCase": "MTB",
     "patientId": "UNSEEN-Q",
     "metric": "test-unseen-total",
@@ -306,7 +306,7 @@
     }
   },
   "result": {
-    "contract": "v0.2",
+    "contract": "v0.3",
     "useCase": "MTB",
     "indexPatientId": "UNSEEN-Q",
     "metric": "test-unseen-total",
@@ -384,79 +384,53 @@
         "label": "CLOSE",
         "S": 0.8,
         "C": null,
-        "explanation": {
+        "rowItems": {
           "matches": [],
           "facts": [],
           "notes": [
             {
-              "code": "CUSTOM_NOTE",
               "text": "Zusätzliche Information.",
-              "tone": "INFO",
-              "inRow": true,
-              "group": null
+              "tone": "INFO"
             }
-          ],
-          "extra": {
-            "arbitrary": {
-              "kept": true
-            }
-          }
+          ]
         },
         "modalities": [
           {
             "modality": "alpha",
-            "order": 0,
             "s": 0.8,
             "g": 0.8,
             "assessable": true,
             "step": null,
             "w": null,
             "contribution": null,
-            "explanation": {
+            "rowItems": {
               "matches": [],
               "facts": [],
               "notes": [
                 {
-                  "code": "CUSTOM_NOTE",
                   "text": "Zusätzliche Information.",
-                  "tone": "INFO",
-                  "inRow": true,
-                  "group": null
+                  "tone": "INFO"
                 }
-              ],
-              "extra": {
-                "arbitrary": {
-                  "kept": true
-                }
-              }
+              ]
             }
           },
           {
             "modality": "beta",
-            "order": 1,
             "s": null,
             "g": null,
             "assessable": false,
             "step": null,
             "w": null,
             "contribution": null,
-            "explanation": {
+            "rowItems": {
               "matches": [],
               "facts": [],
               "notes": [
                 {
-                  "code": "CUSTOM_NOTE",
                   "text": "Zusätzliche Information.",
-                  "tone": "INFO",
-                  "inRow": true,
-                  "group": null
+                  "tone": "INFO"
                 }
-              ],
-              "extra": {
-                "arbitrary": {
-                  "kept": true
-                }
-              }
+              ]
             }
           }
         ],

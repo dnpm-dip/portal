@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import type { MetricDescriptor, Row } from '@dnpm-dip/http-kit';
+import type { MetricDescriptor } from '@dnpm-dip/http-kit';
 import {
     computed,
+    nextTick,
     onMounted,
     onUnmounted,
     ref,
+    watch,
 } from 'vue';
 import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
+import type { Comparison } from '../../stores/similarity-workspace/types';
 import DSimilarityExplanation from './DSimilarityExplanation.vue';
 import { similarityIcon } from './icons';
 import type { SimilarityPatientScope, SimilarityRowScope } from './types';
@@ -19,22 +22,52 @@ defineSlots<{
 
 const props = defineProps<{
     descriptor: MetricDescriptor,
-    row: Row,
+    comparison: Comparison,
     patient: unknown
 }>();
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{
+    close: [],
+    retry: [],
+    requery: []
+}>();
 const dialog = ref<HTMLElement>();
 let previous: HTMLElement | null = null;
-const sections = computed(() => props.row.modalities.map((m) => ({ ...m, index: props.descriptor.modalities.findIndex((d) => d.id === m.modality) }))
+const sections = computed(() => (props.comparison.explained?.modalities ?? []).map((m) => ({
+    ...m,
+    index: props.descriptor.modalities.findIndex((d) => d.id === m.modality),
+}))
     .sort((a, b) => a.order - b.order || a.index - b.index));
 
 onMounted(() => {
     previous = document.activeElement as HTMLElement; dialog.value?.focus();
 });
 onUnmounted(() => {
-    previous?.focus();
+    if (previous?.isConnected) {
+        previous.focus();
+    } else {
+        document.querySelector<HTMLElement>('section[aria-label="Ähnliche Patienten"]')?.focus();
+    }
 });
 
+const announcement = ref('');
+
+watch(() => [props.comparison.status, props.comparison.message], async () => {
+    await nextTick();
+
+    const texts = {
+        loading: 'Vergleich wird geladen …',
+        ready: 'Vergleich geladen',
+        error: props.comparison.message,
+        stale: props.comparison.message,
+    };
+
+    announcement.value = texts[props.comparison.status];
+}, { immediate: true });
+
+function retry() {
+    dialog.value?.focus();
+    emit('retry');
+}
 function keyboard(event: KeyboardEvent) {
     if (event.key === 'Escape') {
         event.preventDefault(); emit('close');
@@ -105,38 +138,70 @@ function keyboard(event: KeyboardEvent) {
                     </h3>
                     <slot
                         name="summary"
-                        :row="row"
+                        :row="comparison.row"
                         variant="full"
                     >
                         –
                     </slot>
                 </section>
             </div>
-            <section v-if="row.explanation">
-                <h3 class="section-label">
-                    Gesamt
-                </h3><DSimilarityExplanation
-                    :explanation="row.explanation"
-                    :descriptor="descriptor"
-                    :row="row"
-                    :modality="null"
-                />
-            </section>
-            <section
-                v-for="section in sections"
-                :key="section.modality"
+            <p
+                role="status"
+                class="sr-only"
             >
-                <h3 class="section-label">
-                    <VCIcon :name="similarityIcon(descriptor.modalities[section.index]?.icon ?? '')" />
-                    {{ descriptor.modalities[section.index]?.label }}
-                </h3>
-                <DSimilarityExplanation
-                    :explanation="section.explanation"
-                    :descriptor="descriptor"
-                    :row="row"
-                    :modality="section.modality"
-                />
-            </section>
+                {{ announcement }}
+            </p>
+            <div
+                class="space-y-4"
+                :aria-busy="comparison.status === 'loading'"
+            >
+                <template v-if="comparison.status === 'ready' && comparison.explained">
+                    <section v-if="comparison.explained.explanation">
+                        <h3 class="section-label">
+                            Gesamt
+                        </h3><DSimilarityExplanation
+                            :explanation="comparison.explained.explanation"
+                            :descriptor="descriptor"
+                            :row="comparison.explained"
+                            :modality="null"
+                        />
+                    </section>
+                    <section
+                        v-for="section in sections"
+                        :key="section.modality"
+                    >
+                        <h3 class="section-label">
+                            <VCIcon :name="similarityIcon(descriptor.modalities[section.index]?.icon ?? '')" />
+                            {{ descriptor.modalities[section.index]?.label }}
+                        </h3>
+                        <DSimilarityExplanation
+                            :explanation="section.explanation"
+                            :descriptor="descriptor"
+                            :row="comparison.explained"
+                            :modality="section.modality"
+                        />
+                    </section>
+                </template>
+                <template v-else-if="comparison.status === 'error' || comparison.status === 'stale'">
+                    <p>{{ comparison.message }}</p>
+                    <VCButton
+                        v-if="comparison.status === 'error'"
+                        color="neutral"
+                        variant="soft"
+                        @click="retry"
+                    >
+                        Erneut versuchen
+                    </VCButton>
+                    <VCButton
+                        v-else
+                        color="neutral"
+                        variant="soft"
+                        @click="emit('requery')"
+                    >
+                        Neu suchen
+                    </VCButton>
+                </template>
+            </div>
         </section>
     </div>
 </template>

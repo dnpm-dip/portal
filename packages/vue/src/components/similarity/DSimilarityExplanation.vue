@@ -9,10 +9,9 @@ const props = defineProps<{
     descriptor: MetricDescriptor,
     row: Row,
     modality?: string | null,
-    rowMode?: boolean
 }>();
 const registry = injectSimilarityRegistry();
-const renderer = computed(() => !props.rowMode && registry.renderers.find(props.descriptor.id, props.descriptor.version, props.modality ?? null));
+const renderer = computed(() => registry.renderers.find(props.descriptor.id, props.descriptor.version, props.modality ?? null));
 </script>
 <template>
     <component
@@ -26,13 +25,11 @@ const renderer = computed(() => !props.rowMode && registry.renderers.find(props.
         <template #fallback>
             <DSimilarityGenericExplanation
                 :explanation="explanation"
-                :row-mode="rowMode"
             />
         </template>
     </component>
     <DSimilarityGenericExplanation
         v-else
         :explanation="explanation"
-        :row-mode="rowMode"
     />
 </template>

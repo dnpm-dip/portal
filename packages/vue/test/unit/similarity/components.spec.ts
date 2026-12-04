@@ -34,7 +34,7 @@ import {
     vertexOf,
 } from '../../../src/components/similarity';
 import { useSimilarityWorkspaceStore } from '../../../src/stores/similarity-workspace';
-import { apiFor, cases } from './helpers';
+import { apiFor, cases, comparisonFor } from './helpers';
 
 const emptyExplanation = {
     matches: [],
@@ -254,10 +254,8 @@ describe.each(cases)('components $name', (fixture) => {
                 expect((block.get('[data-score-bar]').element as HTMLElement).style.background).toBe(similarityColor(index));
             }
 
-            for (const note of score.explanation.notes) {
-                if (note.inRow) {
-                    expect(wrapper.text()).toContain(note.text);
-                }
+            for (const note of score.rowItems.notes) {
+                expect(wrapper.text()).toContain(note.text);
             }
         }
 
@@ -279,7 +277,7 @@ describe.each(cases)('components $name', (fixture) => {
         wrapper.unmount();
     });
     it('G1.7 compare orders sections, closes on Escape and returns focus', async () => {
-        const row = structuredClone(result.results[0]);
+        const row = structuredClone(fixture.explained.row);
 
         row.explanation = {
             ...emptyExplanation,
@@ -301,7 +299,7 @@ describe.each(cases)('components $name', (fixture) => {
 
         const { wrapper } = mountComponent(DSimilarityCompare, {
             descriptor,
-            row,
+            comparison: comparisonFor(fixture, row),
             patient: view.patient,
         });
 
@@ -311,7 +309,7 @@ describe.each(cases)('components $name', (fixture) => {
         row.modalities.forEach((m) => {
             m.order = 1;
         });
-        await wrapper.setProps({ row: structuredClone(row) });
+        await wrapper.setProps({ comparison: comparisonFor(fixture, structuredClone(row)) });
         expect(wrapper.findAll('h3').slice(3).map((w) => w.text())).toEqual(descriptor.modalities.map((m) => m.label));
         await wrapper.get('[role=dialog]').trigger('keydown', { key: 'Escape' });
         expect(wrapper.emitted('close')).toHaveLength(1);
@@ -434,30 +432,12 @@ it('G1.6 PERCENTILE and NONE scales and inRow ordering', async () => {
     const fixture = cases[0]; const row = structuredClone(fixture.result.results[0]);
 
     row.modalities[0].s = 73; row.modalities[0].assessable = true;
-    row.modalities[0].explanation = {
-        ...emptyExplanation,
+    row.modalities[0].rowItems = {
+        matches: [],
+        facts: [],
         notes: [
-            {
-                code: 'z',
-                text: 'Zuerst',
-                tone: 'INFO',
-                inRow: true,
-                group: null,
-            },
-            {
-                code: 'a',
-                text: 'Danach',
-                tone: 'INFO',
-                inRow: true,
-                group: null,
-            },
-            {
-                code: 'b',
-                text: 'Verborgen',
-                tone: 'INFO',
-                inRow: false,
-                group: null,
-            },
+            { text: 'Zuerst', tone: 'INFO' },
+            { text: 'Danach', tone: 'INFO' },
         ],
     };
 
@@ -608,7 +588,7 @@ it('G1.16 custom renderer checks extra with zod and falls back; specificity and 
     let registry!: ReturnType<typeof injectSimilarityRegistry>;
     const { wrapper } = mountComponent(DSimilarityExplanation, {
         descriptor: fixture.descriptor,
-        row: fixture.result.results[0],
+        row: fixture.explained.row,
         explanation,
         modality,
     }, {}, {

@@ -10,6 +10,7 @@ import SimilarityPage from '../../../src/runtime/pages/similarity/[patientId].vu
 import PatientPage from '../../../src/runtime/pages/query/[id]/patients/[patientId].vue';
 import config from '../../fixtures/similarity/rd-config.json';
 import patient from '../../fixtures/similarity/rd-index-patient.json';
+import explanation from '../../fixtures/similarity/rd-explanation-result.json';
 import result from '../../fixtures/similarity/rd-search-result.json';
 import { mountModuleComponent } from '../../utils';
 import { pageMeta } from '../../utils/nuxt';
@@ -239,6 +240,7 @@ describe('RD similarity page', () => {
             }),
             'GET /rd/similarity/patients/:id': () => ({ ...patient, defaultPreset: preset.id }),
             'POST /rd/similarity/searches': () => result,
+            'POST /rd/similarity/explanations': () => explanation,
         });
 
         await flushPromises();
@@ -252,6 +254,7 @@ describe('RD similarity page', () => {
             'GET /rd/similarity/config': () => config,
             'GET /rd/similarity/patients/:id': () => patient,
             'POST /rd/similarity/searches': () => result,
+            'POST /rd/similarity/explanations': () => explanation,
         });
 
         await flushPromises();
@@ -264,6 +267,10 @@ describe('RD similarity page', () => {
         expect(client.requests.filter((request) => request.method === 'POST')).toHaveLength(1);
         expect(client.requests.filter((request) => request.url.endsWith('/similarity/config'))).toHaveLength(1);
         expect(client.requests.find((request) => request.method === 'POST')?.body).toMatchObject({ preset: patient.defaultPreset });
+        await wrapper.findAll('button').filter((button) => button.text() === 'Vergleichen')[result.results.findIndex((row) => row.patientId === explanation.row.patientId)].trigger('click');
+        await flushPromises();
+        expect(client.requests.at(-1)?.url).toContain('/rd/similarity/explanations');
+        expect(wrapper.get('[role="dialog"]').text()).toContain('Vergleich geladen');
         wrapper.unmount();
     });
 

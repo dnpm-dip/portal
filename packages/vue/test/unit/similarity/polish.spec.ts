@@ -7,8 +7,9 @@ import {
     DSimilarityGenericExplanation,
     DSimilarityParameterPanel,
     DSimilarityResultRow,
+    DSimilarityRowItems,
 } from '../../../src/components/similarity';
-import { cases } from './helpers';
+import { cases, comparisonFor } from './helpers';
 
 const sample = cases[0];
 
@@ -47,7 +48,7 @@ it('places the inactive note after the tower value and before its disclosure', (
 
 it('shares a single explanation flow across the whole result row', () => {
     const { wrapper } = mountComponent(DSimilarityResultRow, { descriptor: sample.descriptor, row: sample.result.results[0] });
-    const flows = wrapper.findAllComponents(DSimilarityGenericExplanation);
+    const flows = wrapper.findAllComponents(DSimilarityRowItems);
 
     expect(flows).toHaveLength(1);
     expect(flows[0].element.parentElement?.tagName).toBe('ARTICLE');
@@ -78,7 +79,7 @@ it('fits chips by available width, counts overflow, and remeasures on resize', a
             group: null,
         })),
     };
-    const { wrapper } = mountComponent(DSimilarityGenericExplanation, { explanation, rowMode: true });
+    const { wrapper } = mountComponent(DSimilarityRowItems, { items: [explanation] });
     let width = 400;
 
     Object.defineProperty(wrapper.element, 'clientWidth', { get: () => width });
@@ -89,6 +90,7 @@ it('fits chips by available width, counts overflow, and remeasures on resize', a
     resize(); await flushPromises();
     expect(wrapper.text()).toContain('+2');
     expect(wrapper.findAll('[data-chip].overflow-chip')).toHaveLength(2);
+    expect(wrapper.findAll('.sr-only').map((chip) => chip.text())).toEqual(['Vollständiger Hinweis 3', 'Vollständiger Hinweis 4']);
     expect(wrapper.findAll('[title]')[0].attributes('title')).toBe('Vollständiger Hinweis 0');
     width = 440; resize(); await flushPromises();
     expect(wrapper.findAll('[data-chip].overflow-chip')).toHaveLength(1);
@@ -165,7 +167,7 @@ it('keeps matched pairs first and one-sided items closed in response order', () 
 it('keeps the new disclosure summaries in the dialog keyboard focus loop', async () => {
     const { wrapper } = mountComponent(DSimilarityCompare, {
         descriptor: sample.descriptor,
-        row: sample.result.results[0],
+        comparison: comparisonFor(sample),
         patient: sample.view.patient,
     });
 
@@ -182,4 +184,51 @@ it('keeps the new disclosure summaries in the dialog keyboard focus loop', async
     await wrapper.get('[role=dialog]').trigger('keydown', { key: 'Tab' });
     expect(document.activeElement).toBe(close);
     wrapper.unmount(); root.remove();
+});
+
+it('G1.6 row items keep candidate and modality order, chip texts, tones and null placeholders without headings', () => {
+    const { wrapper } = mountComponent(DSimilarityRowItems, {
+        items: [
+            {
+                matches: [{
+                    display: 'Indexmerkmal',
+                    relation: 'Verwandt',
+                    tone: 'PARTIAL',
+                }, {
+                    display: null,
+                    relation: null,
+                    tone: 'NONE',
+                }],
+                facts: [{
+                    label: 'Messwert',
+                    query: null,
+                    candidate: 'zwei',
+                }],
+                notes: [{ text: 'Gesamthinweis', tone: 'CONFLICT' }],
+            },
+            {
+                matches: [{
+                    display: 'Modalitätsmerkmal',
+                    relation: 'Identisch',
+                    tone: 'EXACT',
+                }],
+                facts: [],
+                notes: [{ text: 'Weitere Notiz', tone: 'WARN' }],
+            },
+        ],
+    });
+    const chips = wrapper.findAll('[data-chip]');
+
+    expect(chips.map((chip) => chip.text())).toEqual([
+        '≈ Indexmerkmal · Verwandt',
+        '–',
+        'Messwert: – / zwei',
+        '⚠ Widerspruch: Gesamthinweis',
+        '= Modalitätsmerkmal · Identisch',
+        '⚠ Hinweis: Weitere Notiz',
+    ]);
+    expect(chips.map((chip) => chip.attributes('data-tone'))).toEqual(['PARTIAL', 'NONE', 'NONE', 'CONFLICT', 'EXACT', 'WARN']);
+    expect(chips.map((chip) => chip.attributes('title'))).toEqual(chips.map((chip) => chip.text()));
+    expect(wrapper.find('h4').exists()).toBe(false);
+    wrapper.unmount();
 });

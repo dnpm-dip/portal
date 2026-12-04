@@ -15,6 +15,7 @@ import { mountModuleComponent } from '../../utils';
 import { definePageMeta } from '../../utils/nuxt';
 import config from '../../fixtures/similarity/mtb-config.json';
 import view from '../../fixtures/similarity/mtb-index-patient.json';
+import explanation from '../../fixtures/similarity/mtb-explanation-result.json';
 import result from '../../fixtures/similarity/mtb-search-result.json';
 
 enableAutoUnmount(afterEach);
@@ -25,6 +26,7 @@ describe('MTB similarity page', () => {
             'GET /mtb/similarity/config': () => config,
             'GET /mtb/similarity/patients/MTB-Q1': () => view,
             'POST /mtb/similarity/searches': () => result,
+            'POST /mtb/similarity/explanations': () => explanation,
         });
 
         await flushPromises();
@@ -43,6 +45,8 @@ describe('MTB similarity page', () => {
             '/mtb/similarity/searches',
         ]);
         await wrapper.findAll('button').find((button) => button.text() === 'Vergleichen')!.trigger('click');
+        await flushPromises();
+        expect(client.requests.at(-1)?.url).toContain('/mtb/similarity/explanations');
         expect(wrapper.find('[role="dialog"]').text()).toContain('Indexpatient');
         expect(wrapper.find('[role="dialog"]').findAllComponents(MSimilarityPatientSummary)).toHaveLength(2);
     });

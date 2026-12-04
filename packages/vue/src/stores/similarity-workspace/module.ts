@@ -1,4 +1,5 @@
 import type {
+    CompactRow,
     EffectiveProfile,
     FeatureState,
     ISimilarityAPI,
@@ -9,18 +10,28 @@ import type {
     UseCase,
 } from '@dnpm-dip/http-kit';
 import {
+    parseExplanationRequest,
+    parseExplanationResult,
     parseIndexPatientView,
     parseSearchRequest,
     parseSearchResult,
     parseSimilarityConfig,
 } from '@dnpm-dip/http-kit';
 import {
+    buildExplanationRequest,
     buildSearchRequest,
     effectiveProfile,
     rerank,
+    similarityContract,
     similarityJsonEqual,
 } from '@dnpm-dip/kit';
-import { computed, ref, shallowRef } from 'vue';
+import {
+    computed,
+    ref,
+    shallowRef,
+    toRaw,
+} from 'vue';
+import type { Comparison } from './types';
 import type { SimilarityRegistry } from '../../components/similarity/types';
 
 function statusCode(error: unknown): number | undefined {
@@ -59,6 +70,9 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
     const view = shallowRef<IndexPatientView | null>(null);
     const profile = ref<EffectiveProfile | null>(null);
     const applied = shallowRef<EffectiveProfile | null>(null);
+    const ranked = shallowRef<EffectiveProfile | null>(null);
+    const comparison = shallowRef<Comparison | null>(null);
+    let comparisonToken = 0;
     const result = shallowRef<SearchResult | null>(null);
     const status = ref<'idle' | 'loading' | 'current' | 'draft' | 'preview' | 'requerying' | 'error'>('idle');
     const requeryReason = ref('');
@@ -94,13 +108,13 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         const epoch = session;
         const probe = (async () => {
             try {
-                const body = await (typeof token === 'number' ? retry(() => client.getConfig(), token) : client.getConfig());
+                const body = await (typeof token === 'number' ? retry(() => client.getConfig(), () => token === generation) : client.getConfig());
                 let parsed: SimilarityConfig;
 
                 try {
                     parsed = parseSimilarityConfig(body);
 
-                    if (parsed.contract !== 'v0.2') {
+                    if (parsed.contract !== similarityContract) {
                         throw new Error('Incompatible contract');
                     }
                 } catch {
@@ -168,12 +182,12 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
 
         return availability.value[uc] === 'yes' && (!site || site === sites.value[uc]);
     }
-    async function retry<T>(operation: () => Promise<T>, token: number): Promise<T> {
+    async function retry<T>(operation: () => Promise<T>, isCurrent: () => boolean): Promise<T> {
         for (let attempt = 0; ; attempt++) {
             try {
                 return await operation();
             } catch (error) {
-                if (statusCode(error) !== 503 || attempt >= 5 || token !== generation) {
+                if (statusCode(error) !== 503 || attempt >= 5 || !isCurrent()) {
                     throw error;
                 }
 
@@ -181,7 +195,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
                     setTimeout(resolve, 1000);
                 });
 
-                if (token !== generation) {
+                if (!isCurrent()) {
                     throw error;
                 }
             }
@@ -225,7 +239,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         status.value = result.value ? 'requerying' : 'loading';
 
         try {
-            const response = await retry(() => client.search(parseSearchRequest(request)), token);
+            const response = await retry(() => client.search(parseSearchRequest(request)), () => token === generation);
 
             if (token !== generation) {
                 return;
@@ -233,12 +247,13 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
 
             const parsed = parseSearchResult(response);
 
-            if (parsed.contract !== 'v0.2') {
+            if (parsed.contract !== similarityContract) {
                 throw new Error('Inkompatibler Vertrag');
             }
 
             result.value = parsed;
             applied.value = parsed.request;
+            ranked.value = parsed.request;
             profile.value = structuredClone(parsed.request);
             status.value = 'current'; requeryReason.value = 'neu berechnet';
         } catch (error) {
@@ -248,15 +263,17 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         }
     }
     async function loadMetric(id: string, token: number, retainedLimit?: number) {
+        closeComparison();
+
         if (!api || !config.value) {
             return;
         }
 
-        status.value = 'loading'; result.value = null; applied.value = null;
+        status.value = 'loading'; result.value = null; applied.value = null; ranked.value = null;
 
         try {
             const client = api;
-            const response = await retry(() => client.getIndexPatient(patientId, id), token);
+            const response = await retry(() => client.getIndexPatient(patientId, id), () => token === generation);
 
             if (token !== generation) {
                 return;
@@ -264,7 +281,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
 
             const parsed = parseIndexPatientView(response);
 
-            if (parsed.contract !== 'v0.2') {
+            if (parsed.contract !== similarityContract) {
                 throw new Error('Inkompatibler Vertrag');
             }
 
@@ -291,8 +308,12 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         }
     }
     async function load(client: ISimilarityAPI, inputUseCase: UseCase | Lowercase<UseCase>, id: string) {
+        closeComparison();
+
         const uc = inputUseCase.toUpperCase() as UseCase;
         const token = ++generation;
+
+        ranked.value = null; applied.value = null;
 
         api = client; useCase = uc; patientId = id;
         status.value = 'loading'; view.value = null; profile.value = null; result.value = null; message.value = '';
@@ -374,6 +395,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
 
                 if (!needsRequery && result.value.pool) {
                     result.value = { ...result.value, results: rerank(result.value.pool, profile.value, descriptor.value, aggregator) };
+                    ranked.value = structuredClone(toRaw(profile.value));
                     status.value = 'current'; message.value = ''; requeryReason.value = 'lokal neu sortiert';
 
                     return;
@@ -433,7 +455,99 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
 
         profile.value.limit = n; await search();
     }
+    function closeComparison() {
+        comparison.value = null;
+        comparisonToken++;
+    }
+    async function fetchComparison(captured: Comparison) {
+        const token = ++comparisonToken;
+        const client = api!;
+
+        comparison.value = {
+            ...captured,
+            status: 'loading',
+            explained: null,
+            message: '',
+        };
+
+        const stale = 'Die Daten haben sich seit der Suche geändert. Bitte neu suchen.';
+
+        try {
+            const response = await retry(() => client.explain(parseExplanationRequest(captured.request)), () => token === comparisonToken);
+
+            if (token !== comparisonToken) {
+                return;
+            }
+
+            const parsed = parseExplanationResult(response);
+
+            if (parsed.contract !== similarityContract) {
+                throw new Error('Inkompatibler Vertrag');
+            }
+
+            const same = parsed.row.patientId === captured.row.patientId && parsed.row.rank === captured.row.rank &&
+                parsed.row.label === captured.row.label && similarityJsonEqual(parsed.request, captured.ranked);
+
+            comparison.value = {
+                ...captured,
+                status: same ? 'ready' : 'stale',
+                explained: same ? parsed.row : null,
+                message: same ? '' : stale,
+            };
+        } catch (error) {
+            if (token === comparisonToken) {
+                comparison.value = {
+                    ...captured,
+                    status: statusCode(error) === 404 ? 'stale' : 'error',
+                    explained: null,
+                    message: statusCode(error) === 404 ? stale : errorText(error, 'Laden des Vergleichs'),
+                };
+            }
+        }
+    }
+    async function openComparison(row: CompactRow) {
+        try {
+            if (!api || !descriptor.value || !applied.value || !ranked.value || !config.value || !result.value) {
+                return;
+            }
+
+            const request = parseExplanationRequest(buildExplanationRequest({
+                useCase,
+                indexPatientId: patientId,
+                descriptor: descriptor.value,
+                profile: applied.value,
+                ranked: ranked.value,
+                filters: config.value.filters,
+                queryFeatures: result.value.queryFeatures,
+                patientId: row.patientId,
+            }));
+
+            await fetchComparison({
+                row: structuredClone(toRaw(row)),
+                request,
+                ranked: structuredClone(ranked.value),
+                status: 'loading',
+                explained: null,
+                message: '',
+            });
+        } catch (error) {
+            if (comparison.value) {
+                comparison.value = {
+                    ...comparison.value,
+                    status: 'error',
+                    message: errorText(error, 'Laden des Vergleichs'),
+                };
+            }
+        }
+    }
+    async function retryComparison() {
+        if (comparison.value) {
+            await fetchComparison(comparison.value);
+        }
+    }
     function reset() {
+        closeComparison();
+        ranked.value = null;
         generation++; session++; api = undefined;
         config.value = null; view.value = null; profile.value = null; applied.value = null; result.value = null;
         status.value = 'idle'; message.value = ''; requeryReason.value = '';
@@ -458,6 +572,11 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         minLabel,
         limit,
         applied,
+        ranked,
+        comparison,
+        openComparison,
+        retryComparison,
+        closeComparison,
         result,
         status,
         message,

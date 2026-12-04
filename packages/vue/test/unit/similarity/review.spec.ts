@@ -1,4 +1,5 @@
 /* eslint-disable vue/one-component-per-file */
+import { toCompactRow } from '@dnpm-dip/http-kit';
 import {
     describe,
     expect,
@@ -19,6 +20,7 @@ import {
     DSimilarityPresetPicker,
     DSimilarityRadar,
     DSimilarityResultRow,
+    DSimilarityRowItems,
     DSimilarityWorkspace,
     createSimilarityRegistry,
     injectSimilarityRegistry,
@@ -27,7 +29,7 @@ import {
 import { createPinia } from 'pinia';
 import { createSimilarityWorkspaceStore, installSimilarityWorkspaceStore, useSimilarityWorkspaceStore  } from '../../../src/stores/similarity-workspace';
 import { mountComponent } from '../../../src/testing';
-import { apiFor, cases } from './helpers';
+import { apiFor, cases, comparisonFor } from './helpers';
 
 const fixture = cases[0];
 
@@ -285,7 +287,7 @@ it('review 7 G1.13: panel renders violated constraint text', () => {
     wrapper.unmount();
 });
 it('review 7 G1.16: a custom renderer leaves the other modality generic in the same dialog', () => {
-    const row = structuredClone(fixture.result.results[0]);
+    const row = structuredClone(fixture.explained.row);
     const custom = defineComponent({ setup: () => () => h('p', 'Spezialansicht') });
 
     row.modalities[0].explanation.notes = [{
@@ -305,7 +307,7 @@ it('review 7 G1.16: a custom renderer leaves the other modality generic in the s
 
     const { wrapper } = mountComponent(DSimilarityCompare, {
         descriptor: fixture.descriptor,
-        row,
+        comparison: comparisonFor(fixture, row),
         patient: fixture.view.patient,
     }, {}, {
         onApp: (app) => {
@@ -394,15 +396,18 @@ it('review 14/7: generic dialog shows codes, scores, relation levels, unused fac
     expect(wrapper.text()).toContain('Stufe 2');
     expect(wrapper.text()).toContain('Wert: 0.500');
     expect(wrapper.text()).toContain('(nicht gewertet)');
-    await wrapper.setProps({ rowMode: true });
-    expect(wrapper.text()).toContain('Indexmerkmal · Verwandt');
-    expect(wrapper.text()).toContain('Messwert: eins / zwei');
-    expect(wrapper.text()).not.toContain('Verborgener');
-    expect(wrapper.text()).not.toContain('Wert:');
-    expect(wrapper.text()).not.toContain('Stufe');
-    expect(wrapper.text()).not.toContain('(Q)');
-    expect(wrapper.text()).not.toContain('(nicht gewertet)');
     wrapper.unmount();
+
+    const chips = mountComponent(DSimilarityRowItems, { items: [toCompactRow({ ...fixture.explained.row, explanation }).rowItems!] }).wrapper;
+
+    expect(chips.text()).toContain('Indexmerkmal · Verwandt');
+    expect(chips.text()).toContain('Messwert: eins / zwei');
+    expect(chips.text()).not.toContain('Verborgener');
+    expect(chips.text()).not.toContain('Wert:');
+    expect(chips.text()).not.toContain('Stufe');
+    expect(chips.text()).not.toContain('(Q)');
+    expect(chips.text()).not.toContain('(nicht gewertet)');
+    chips.unmount();
 });
 it('review 15: unknown equalizer option has safe ARIA values and contribution has an image role', () => {
     const spec = fixture.descriptor.parameters.find((p) => p.kind === 'WEIGHT_STEP')!;
@@ -549,7 +554,7 @@ describe.each(cases)('review 7 G1.17 $name', (sample) => {
         await store.load(api, sample.config.useCase, sample.view.patientId);
 
         const preset = sample.descriptor.presets[0];
-        const expected = `{"contract":"v0.2","useCase":"${sample.config.useCase}","indexPatientId":"${sample.view.patientId}","metric":"${sample.descriptor.id}","preset":"${preset.id}","parameters":{},"minLabel":"${store.minLabel.value}","limit":${store.limit.value}}`;
+        const expected = `{"contract":"v0.3","useCase":"${sample.config.useCase}","indexPatientId":"${sample.view.patientId}","metric":"${sample.descriptor.id}","preset":"${preset.id}","parameters":{},"minLabel":"${store.minLabel.value}","limit":${store.limit.value}}`;
 
         await store.setPreset(preset.id);
         expect(JSON.stringify(api.search.mock.calls.at(-1)![0])).toBe(expected);
@@ -575,7 +580,7 @@ describe.each(cases)('review 7 G1.17 $name', (sample) => {
 
         const parameters = { [spec.id]: value };
         const states = JSON.stringify(store.profile.value!.featureStates);
-        const full = `{"contract":"v0.2","useCase":"${sample.config.useCase}","indexPatientId":"${sample.view.patientId}","metric":"${sample.descriptor.id}","preset":"${preset.id}","parameters":${JSON.stringify(parameters)},"featureStates":${states},"minLabel":"${store.minLabel.value}","limit":${store.limit.value}}`;
+        const full = `{"contract":"v0.3","useCase":"${sample.config.useCase}","indexPatientId":"${sample.view.patientId}","metric":"${sample.descriptor.id}","preset":"${preset.id}","parameters":${JSON.stringify(parameters)},"featureStates":${states},"minLabel":"${store.minLabel.value}","limit":${store.limit.value}}`;
 
         await store.setParameter(spec.id, value);
         expect(JSON.stringify(api.search.mock.calls.at(-1)![0])).toBe(full);

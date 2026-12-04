@@ -1,6 +1,6 @@
 {
   "config": {
-    "contract": "v0.2",
+    "contract": "v0.3",
     "useCase": "MTB",
     "defaultMetric": "test-unseen-empty",
     "metrics": [
@@ -65,7 +65,7 @@
     }
   },
   "view": {
-    "contract": "v0.2",
+    "contract": "v0.3",
     "useCase": "MTB",
     "patientId": "UNSEEN-Q",
     "metric": "test-unseen-empty",
@@ -114,7 +114,7 @@
     }
   },
   "result": {
-    "contract": "v0.2",
+    "contract": "v0.3",
     "useCase": "MTB",
     "indexPatientId": "UNSEEN-Q",
     "metric": "test-unseen-empty",
@@ -145,23 +145,21 @@
         "label": "CLOSE",
         "S": 0.8,
         "C": null,
-        "explanation": {
+        "rowItems": {
           "matches": [],
-          "facts": [],
-          "notes": [
+          "facts": [
             {
-              "code": "CUSTOM_NOTE",
-              "text": "Zusätzliche Information.",
-              "tone": "INFO",
-              "inRow": true,
-              "group": null
+              "label": "Zusätzlicher Befund",
+              "query": null,
+              "candidate": "Vorhanden"
             }
           ],
-          "extra": {
-            "arbitrary": {
-              "kept": true
+          "notes": [
+            {
+              "text": "Zusätzliche Information.",
+              "tone": "INFO"
             }
-          }
+          ]
         },
         "modalities": [],
         "summary": {

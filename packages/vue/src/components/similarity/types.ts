@@ -1,5 +1,5 @@
 import type { AggregatorRegistry } from '@dnpm-dip/kit';
-import type { Counts, Row } from '@dnpm-dip/http-kit';
+import type { CompactRow, Counts } from '@dnpm-dip/http-kit';
 import type { Component } from 'vue';
 
 export type SimilarityRendererKey = {
@@ -18,7 +18,7 @@ export type SimilarityRegistry = {
 
 export type SimilarityVariant = 'compact' | 'full';
 export type SimilarityPatientScope = { summary: unknown, variant: SimilarityVariant };
-export type SimilarityRowScope = { row: Row, variant: SimilarityVariant };
+export type SimilarityRowScope = { row: CompactRow, variant: SimilarityVariant };
 export type SimilarityOverviewScope = {
     overview: unknown,
     counts: Counts,

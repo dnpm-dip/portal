@@ -14,6 +14,7 @@ export { default as DSimilarityParameterPanel } from './DSimilarityParameterPane
 export { default as DSimilarityPresetPicker } from './DSimilarityPresetPicker.vue';
 export { default as DSimilarityRadar } from './DSimilarityRadar.vue';
 export { default as DSimilarityResultList } from './DSimilarityResultList.vue';
+export { default as DSimilarityRowItems } from './DSimilarityRowItems.vue';
 export { default as DSimilarityResultRow } from './DSimilarityResultRow.vue';
 export { default as DSimilarityShareBar } from './DSimilarityShareBar.vue';
 export { default as DSimilarityStatusBar } from './DSimilarityStatusBar.vue';

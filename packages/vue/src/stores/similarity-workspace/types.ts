@@ -1,4 +1,11 @@
 import type {
+    CompactRow,
+    EffectiveProfile,
+    ExplanationRequest,
+    Row,
+} from '@dnpm-dip/http-kit';
+
+import type {
     Store as BaseStore,
     StoreDefinition as BaseStoreDefinition,
     _ExtractActionsFromSetupStore,
@@ -7,6 +14,16 @@ import type {
 } from 'pinia';
 
 import type { createSimilarityWorkspaceStore } from './module';
+
+export type ComparisonStatus = 'loading' | 'ready' | 'stale' | 'error';
+export type Comparison = {
+    row: CompactRow,
+    request: ExplanationRequest,
+    ranked: EffectiveProfile,
+    status: ComparisonStatus,
+    explained: Row | null,
+    message: string
+};
 
 type StoreData = ReturnType<typeof createSimilarityWorkspaceStore>;
 export type SimilarityWorkspaceStore = BaseStore<

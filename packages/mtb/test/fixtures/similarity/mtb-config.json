@@ -1,5 +1,5 @@
 {
-  "contract": "v0.2",
+  "contract": "v0.3",
   "useCase": "MTB",
   "defaultMetric": "dip-mtb-v0",
   "metrics": [

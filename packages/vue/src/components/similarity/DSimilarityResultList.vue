@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import type { MetricDescriptor, Row } from '@dnpm-dip/http-kit';
+import type { CompactRow, MetricDescriptor } from '@dnpm-dip/http-kit';
 import DSimilarityResultRow from './DSimilarityResultRow.vue';
 import type { SimilarityRowScope } from './types';
 
 defineSlots<{ summary?: (scope: SimilarityRowScope) => unknown }>();
 
-defineProps<{ descriptor: MetricDescriptor, rows: Row[] }>();
+defineProps<{ descriptor: MetricDescriptor, rows: CompactRow[] }>();
 
-const emit = defineEmits<{ compare: [row: Row] }>();
+const emit = defineEmits<{ compare: [row: CompactRow] }>();
 </script>
 <template>
     <section
+        tabindex="-1"
         aria-label="Ähnliche Patienten"
         class="space-y-2"
     >

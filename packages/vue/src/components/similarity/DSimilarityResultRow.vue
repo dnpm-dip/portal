@@ -1,28 +1,25 @@
 <script setup lang="ts">
-import type { MetricDescriptor, Row } from '@dnpm-dip/http-kit';
+import type { CompactRow, MetricDescriptor } from '@dnpm-dip/http-kit';
 import { computed } from 'vue';
 import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
-import DSimilarityExplanation from './DSimilarityExplanation.vue';
+import DSimilarityRowItems from './DSimilarityRowItems.vue';
 import DSimilarityLabel from './DSimilarityLabel.vue';
 import { similarityColor, similarityIcon } from './icons';
 import type { SimilarityRowScope } from './types';
 
 defineSlots<{ summary?: (scope: SimilarityRowScope) => unknown }>();
 
-const props = defineProps<{ descriptor: MetricDescriptor, row: Row }>();
-const emit = defineEmits<{ compare: [row: Row] }>();
-const rowExplanation = computed(() => {
-    const explanations = [props.row.explanation, ...props.descriptor.modalities.map((m) =>
-        props.row.modalities.find((score) => score.modality === m.id)?.explanation)].filter((e) => !!e);
+const props = defineProps<{ descriptor: MetricDescriptor, row: CompactRow }>();
+const emit = defineEmits<{ compare: [row: CompactRow] }>();
+const rowItems = computed(() => [
+    ...(props.row.rowItems ? [props.row.rowItems] : []),
+    ...props.descriptor.modalities.flatMap((m) => {
+        const score = props.row.modalities.find((entry) => entry.modality === m.id);
 
-    return {
-        matches: explanations.flatMap((e) => e.matches),
-        facts: explanations.flatMap((e) => e.facts),
-        notes: explanations.flatMap((e) => e.notes),
-        extra: null,
-    };
-});
+        return score ? [score.rowItems] : [];
+    }),
+]);
 const label = computed(() => props.descriptor.labels.find((l) => l.id === props.row.label));
 const modalities = computed(() => props.descriptor.modalities.map((m, i) => ({
     ...m,
@@ -116,12 +113,7 @@ function scoreText(score: number) {
         >
             {{ descriptor.modalityScale.text }}
         </p>
-        <DSimilarityExplanation
-            :explanation="rowExplanation"
-            :descriptor="descriptor"
-            :row="row"
-            row-mode
-        />
+        <DSimilarityRowItems :items="rowItems" />
     </article>
 </template>
 <style scoped>
