@@ -60,6 +60,13 @@
      *      used as text/accent colors on chrome surfaces.
      */
     :root {
+        --dnpm-sim-modality-1: #2563a6;
+        --dnpm-sim-modality-2: #9b3981;
+        --dnpm-sim-modality-3: #247954;
+        --dnpm-sim-modality-4: #ad581e;
+        --dnpm-sim-modality-5: #6548ae;
+        --dnpm-sim-modality-6: #387581;
+
         /* Chrome — surface bands + alias-light text/border. The dark
            bands (elevated/nested, shared by both modes) are slates mixed
            from the brand anchor, so the chrome family derives from the
@@ -154,6 +161,13 @@
      *      content surface pairs with the chrome as a gentle tonal step.
      */
     .dark {
+        --dnpm-sim-modality-1: #76b6fa;
+        --dnpm-sim-modality-2: #ed91ce;
+        --dnpm-sim-modality-3: #72c7a2;
+        --dnpm-sim-modality-4: #f6ad71;
+        --dnpm-sim-modality-5: #b7a0f4;
+        --dnpm-sim-modality-6: #7ec8d4;
+
         /* Lighten the primary anchor for dark so the graphite ladder reads on
            the dark surface (chrome bands stay dark — #1E232A-dominated). */
         --dnpm-brand-slate:          #C7CCD4;

@@ -1,96 +1,126 @@
-# W0b-fix2 report
+# W7: generic similarity workspace
 
-## Changes
+## Delivered
 
-All seven findings assigned to the portal data layer in F-portal-data.md are addressed, including F-gate section 1b, section 2 and the portal items assigned to W0b-fix2 in section 3.
+Implemented the generic similarity workspace in `packages/vue`, with six light/dark modality colour tokens in `packages/theme/src/index.css`. The workspace consumes descriptors, index views and search results without naming metric, preset, parameter, modality or label ids. The approved closed icon-key map is the sole identifier mapping. German interface chrome uses portal cards, utility classes, explicit vuecs buttons/icons and native accessible form elements; server labels, descriptions, legends, warnings and explanation texts are retained.
 
-| Finding | Change and regression coverage |
-| --- | --- |
-| portal#1 | Required parameter visibility; hidden overrides ignored for metric parameters and filters, using preset value or default. Request construction omits hidden values even from a manually changed profile. Tests assert preset/default resolution and the exact serialized request. The effectiveProfile doc comment cites decision 31. |
-| portal#2 | Fixture type selected by content: bundle, config, index view, result, request, then filename-bearing error. MTB/RD prefixes select use-case schemas; unprefixed individual files use strict generic schemas; bundles select use-case schemas by config.useCase. Equality and member-order checks retained. A fixture-free in-memory generic result under x.json covers arbitrary summary/overview; renamed cases cover every dispatch branch. |
-| portal#3 | Missing overrides.limit throws the exact required RangeError; callers must supply the configured default or applied limit. Tests cover a non-50 limit and the missing-limit error. |
-| portal#4 | needsRequery returns true for RangeError during outside-candidate/rerank/bound computation. Tests cover all-zero, out-of-range, negative and fractional steps with relevant outside candidates. Aggregate and bound still reject invalid vectors. |
-| portal#5 | Custom aggregators update non-null steps from WEIGHT_STEP parameters. Scores merge by modality id against descriptor order. Test reverses row modalities and checks distinct weights/contributions and preserved null step. |
-| portal#6 | Weighted aggregation reads evidence g. Test deliberately makes g differ from display score s and checks scores/contributions. Existing helpers already provide both fields. |
-| portal#7 | Exported weightedSumAggregator frozen. Aggregate/bound calculations use local functions without reading methods back from the exported object. Tests reject mutation and verify requery behavior remains independent of registry-entry method mutation. |
+The app installer provides a fresh similarity registry before installing the setup store. Registry maps, availability caches, pending probes and selected metrics are scoped to the app/store, with no mutable module state. The testing mount harness already calls this installer and therefore receives an independent registry on every mount.
 
-## Interface changes
+The store accepts API objects as arguments, coalesces availability and local-site probes, validates configs and rejects incompatible contract strings. Permanent config failures (403, 404, invalid body or contract) are cached; transient failures are not. Entry visibility additionally checks the patient's managing site against the local site, with no permission check. Reset clears caches, remembered metrics and state, and invalidates pending responses.
 
-- KitParameter now requires visibility: string. Use the transport visibility values USER, ADVANCED or HIDDEN; the kit subset remains an open string type. ParameterSpec remains structurally assignable, confirmed by the http-kit type test.
-- effectiveProfile keeps its five-argument signature and KitProfileOverrides type. Omitting limit is now a runtime error. Hidden parameter overrides are ignored and never serialized by buildSearchRequest.
-- No exported names added or removed. weightedSumAggregator is frozen at runtime; registries continue to own their built-in entries.
+Changes to metric, preset, feature states, minimum label, limit, filters or non-weight parameters request fresh results. Only a WEIGHT_STEP change can use the registered aggregator's `needsRequery`; local results come from kit `rerank`. An old pool cannot be used while another part of the profile differs from its applied response. Invalid weight-vector RangeError is treated as requiring a request. Both index-view and search calls retry HTTP 503 at most five times, one second apart. Request generations ensure the latest action wins, including metric changes, local changes and reset. Responses are parsed, checked for contract `v0.2`, and their effective request replaces the profile. Metric changes retain the limit, use the new view's default preset and minimum label, and drop old overrides. Preset changes drop old parameters and feature states. Requests use kit `buildSearchRequest` and transport parsing; hidden parameters cannot be set or serialized. Descriptor and adapter constraints block requests and show their server texts; MUST limits count the entire profile map.
 
-## effectiveProfile integration contract
+## Public registry API
+
+Exported from `@dnpm-dip/vue`:
 
 ```ts
-effectiveProfile(
-    descriptor: KitDescriptor,
-    presetId: string,
-    overrides: KitProfileOverrides,
-    presetFeatureStates: Record<string, Record<string, string>>,
-    filters: readonly KitParameter[],
-): KitProfile
+createSimilarityRegistry(): SimilarityRegistry
+installSimilarityRegistry(app: App): SimilarityRegistry
+injectSimilarityRegistry(app?: App): SimilarityRegistry
 
-type KitProfileOverrides = Partial<Omit<KitProfile, 'metric' | 'preset'>>;
-// Exact expanded argument shape:
+type SimilarityRendererKey = {
+    metricId: string;
+    version: string; // exact version or '*'
+    modality: string; // exact modality or '*'
+};
+
+// SimilarityRegistry members:
+aggregators.register(aggregator: Aggregator): void
+aggregators.get(kind: string): Aggregator
+controls.register(kind: string, component: Component): void
+controls.get(kind: string): Component
+renderers.register(key: SimilarityRendererKey, component: Component): void
+renderers.find(metricId: string, version: string, modality: string | null): Component | undefined
+
+defineSimilarityRenderer(schema: z.ZodType, component: Component): Component
+similarityIcon(key: string): string
+similarityColor(index: number): string
+vertexOf(step, maxStep, axisIndex, axisCount, radius): { x: number; y: number }
+stepFromPoint(x, y, maxStep, axisIndex, axisCount, radius): number
+```
+
+All duplicate registrations throw. Aggregators come from kit `createAggregatorRegistry`, with WEIGHTED_SUM built in and server-only behavior for unknown kinds. Built-in controls: WEIGHT_STEP, ENUM, BOOLEAN, INTEGER and NUMBER. Unknown kinds and STRING_LIST use the read-only fallback. Registered controls receive `{spec, value, disabled}` and emit `update:value`.
+
+Renderer precedence is exact metric/version/modality, wildcard version for that modality, exact version/wildcard modality, then both wildcards. Candidate-level lookup considers wildcard modality only. Renderers receive `{explanation, descriptor, row, modality}`; modality is null for the candidate level. Add-ons can use `defineSimilarityRenderer(extraSchema, component)` to validate `explanation.extra` with their own zod schema and automatically show the generic explanation on failure. A directly registered renderer can perform its own check and render `DSimilarityGenericExplanation` or the supplied `fallback` slot.
+
+Add-on Nuxt plugin form:
+
+```ts
 {
-    parameters?: Record<string, unknown>;
-    featureStates?: Record<string, string>;
-    minLabel?: string;
-    limit?: number;
+    name: 'dnpm:similarity-<metricId>',
+    dependsOn: ['dnpm:kit'],
+    setup(nuxtApp) {
+        const registry = injectSimilarityRegistry(nuxtApp.vueApp);
+        // Register controls, aggregators and schema-checked renderers here.
+    },
 }
 ```
 
-Although optional in the published Partial type, limit must be defined at runtime. Otherwise the function throws RangeError('effectiveProfile: overrides.limit is required (config.limits.defaultLimit or the applied limit)'). Pass config.limits.defaultLimit on initial load, then the applied limit. Parameter values must be nested under parameters, not spread at the top level. Neither metric nor preset belongs inside overrides.
+No existing public exports were removed. New exports include all components below, `SimilarityRegistry`, `SimilarityRendererKey`, the helpers above and the store installation/injection/types listed below.
 
-For example:
+## Components
+
+All component names below are exported. Props use http-kit transport types where applicable. Events are listed with their payloads. An omitted event/slot entry means none.
+
+| Component | Props | Events | Slots |
+| --- | --- | --- | --- |
+| DSimilarityWorkspace | api: ISimilarityAPI, useCase: UseCase, patientId: string | — | patient `{summary}`, overview `{overview, counts}`, summary `{row}` forwarded to rows and comparison |
+| DSimilarityMetricPicker | metrics: MetricDescriptor[], value: string | update:value `(id)` | — |
+| DSimilarityPresetPicker | descriptor, value: string, customised?: boolean | update:value `(id)` | — |
+| DSimilarityParameterPanel | descriptor, parameters, filters?, filterConstraints?, queryAssessable?, constraintTexts? | update:parameter `(id, value)` | — |
+| DSimilarityEqualizerColumn | spec: ParameterSpec, value: unknown, disabled?: boolean | update:value `(value)` | default below the tower |
+| DSimilarityControlEnum | spec, value, disabled? | update:value `(value)` | — |
+| DSimilarityControlBoolean | spec, value, disabled? | update:value `(boolean)` | — |
+| DSimilarityControlNumber | spec, value, disabled? | update:value `(number)` | — |
+| DSimilarityControlReadOnly | spec, value, disabled? | — | — |
+| DSimilarityIndexStrip | descriptor, features: QueryFeature[], states | update:state `(featureId, FeatureState)` | — |
+| DSimilarityRadar | descriptor, parameters, preset?: parameter map | update:parameter `(id, value)` | — |
+| DSimilarityShareBar | descriptor, parameters | — | — |
+| DSimilarityStatusBar | counts?, descriptor?, warnings, reason?, status?, message? | — | — |
+| DSimilarityLabel | label?: Label | — | — |
+| DSimilarityResultList | descriptor, rows: Row[] | compare `(row)` | summary `{row}` |
+| DSimilarityResultRow | descriptor, row | compare `(row)` | summary `{row}` |
+| DSimilarityExplanation | explanation, descriptor, row, modality?: string/null, rowMode?: boolean | — | supplies fallback to registered renderer |
+| DSimilarityGenericExplanation | explanation, rowMode?: boolean | — | — |
+| DSimilarityCompare | descriptor, row | close `()` | summary `{row}` |
+| DSimilarityEntryButton | api, useCase, patientId, managingSite?: string / `{code}` / null | — | — |
+
+The panel places weight towers and modality sub-controls from the descriptor, remaining controls and filters under “Weitere Einstellungen”, and advanced controls in a collapsed “Experten” group. Hidden controls are absent. `enabledWhen` disables a control without dropping its value. Towers support segments, arrow keys and Home/End; enum controls support arrows; numeric controls expose min/max/step. Radar geometry is generalised to the descriptor's modality count, with pointer capture, keyboard controls, dashed preset outline only when customised, and a text alternative. Radar and shares render only for WEIGHTED_SUM with at least three modalities. Shares use the descriptor's step weights.
+
+Rows use descriptor labels, symbols, tone and scale. Non-assessable scores are hatched with text; missing scores show “nicht bewertet”; NONE scale has neither score number nor score bar. Contributions are separate from modality scores. Explanation chips filter `inRow`; comparison sections start with candidate-level “Gesamt”, then sort modalities by order with descriptor order as tie-breaker. Generic matches, facts and notes preserve their array order and contiguous group headings, including one-sided matches. Conflict markers include text. Comparison uses row data only, traps focus, closes on Escape and returns focus to the opener.
+
+## Store API
+
+Files follow `stores/query-session` under `src/stores/similarity-workspace/{module,install,singleton,types,index}.ts`.
 
 ```ts
-const profile = effectiveProfile(
-    descriptor,
-    view.defaultPreset,
-    {
-        parameters: draft.parameters,
-        featureStates: draft.featureStates,
-        minLabel: draft.minLabel,
-        limit: config.limits.defaultLimit,
-    },
-    view.presetFeatureStates,
-    config.filters,
-);
+createSimilarityWorkspaceStore({registry: SimilarityRegistry})
+installSimilarityWorkspaceStore(app: App)
+useSimilarityWorkspaceStore(pinia?: Pinia, app?: App): SimilarityWorkspaceStore
+injectSimilarityWorkspaceStore(app?: App): SimilarityWorkspaceStoreDefinition
+provideSimilarityWorkspaceStore(definition, app?: App)
+hasSimilarityWorkspaceStore(app?: App): boolean
 ```
 
-Visible parameter/filter precedence is overrides.parameters[id], preset.values[id], then default; undefined values are skipped. Hidden values use only preset.values[id] then default. STRING_LIST values are deduplicated and sorted by code point. featureStates uses the supplied map (including an empty map), otherwise the preset's patient-dependent map, otherwise {}; only MUST/IGNORE survive in canonical order. minLabel defaults to descriptor.defaultMinLabel. Adopt result.request after every response. On a preset change, omit old parameter and feature-state overrides and use buildSearchRequest with afterPresetChange: true.
+Injection key: `Symbol.for('SimilarityWorkspaceStore')`; setup store id: `similarityWorkspace`. State/getters: config, descriptor, view, profile (metric, preset, parameters, featureStates, minLabel, limit), minLabel, limit, applied, result, status, message, requeryReason, availability. Store types use Pinia `_Extract*FromSetupStore`.
+
+Actions: `ensureConfig(api, useCase)`, `ensureLocalSite(siteApi, useCase)`, `isEntryVisible(useCase, managingSite?)`, `load(api, useCase, patientId)`, `setMetric(id)`, `setPreset(id)`, `setParameter(id, value)`, `setFeatureState(id, state)`, `setMinLabel(id)`, `setLimit(n)`, `apply()`, `reset()`. UseCase is the transport value MTB or RD; routes and site API paths use its lower-case form. The last search API stays in a closure.
 
 ## Verification
 
-- npm ci: passed before implementation.
-- npx nx run-many -t build --projects=@dnpm-dip/kit,@dnpm-dip/http-kit: passed for both projects.
-- npm run test --workspace=packages/kit: passed, 6 files / 51 tests.
-- npm run test --workspace=packages/http-kit: passed, 20 files / 172 tests, no type errors.
-- npx eslint packages/kit packages/http-kit: passed.
-- git diff --check: passed before commit.
+- `npm ci`: passed before implementation.
+- `npx nx run-many -t build --projects=@dnpm-dip/kit,@dnpm-dip/http-kit,@dnpm-dip/vue`: passed, including Vue declaration compilation.
+- `npm run test --workspace=packages/vue`: passed, 21 files / 193 tests.
+- `npx eslint packages/vue`: passed with no findings.
+- `git diff --check`: passed.
 
-All 11 bundled fixtures retain strict round-trip equality and member order. The external fixture hook remains available through SIMILARITY_FIXTURES_EXTRA. The ten generated Scala fixture files are not included in this worktree, so this run does not claim an external Scala-fixture I0 result. The new in-memory test covers the previously failing generic summary/overview shapes without depending on external fixture generation.
+Added 74 tests in two suites covering G1.1–G1.8 and G1.11–G1.17. Capability-dependent cases run over MTB, RD, toy, unseen-total and unseen-empty. The nine contract examples and both unseen fixture bundles are copied byte-for-byte to `packages/vue/test/fixtures/similarity`. Tests cover complete workspace slots, metric rerendering, control fallback/registration, label scales and symbols, geometry, shares, feature cycling/MUST limit, preset resets, local/server requery rules, custom aggregators installed through the app registry, renderer schema fallback and specificity, independent mounts, exact JSON request strings matching the two contract request examples, cache/retry behavior, incompatible results, adopted profiles, overlapping responses, pending views and reset. G1.9/G1.10 remain W8/W11-owned as specified.
 
-## Deviations and open points
+## Review notes and scope
 
-No design deviations. All seven portal findings have regression coverage. The required root WP-REPORT.md replacement is treated as the sole exception to the brief's instruction to touch only the two packages and package-lock.json. No lockfile or dependency changes were needed. No files outside the worktree were changed; binding documents and reviews were read from the supplied docs root. No push or GitHub access was performed.
+F-gate section 4 W7 requirements are implemented: visibility is respected; hidden values are never set or sent; effectiveProfile receives nested overrides with the configured or retained limit; invalid weight RangeError requests fresh data; custom aggregators are registered without mutating the built-in aggregator. Regression tests exercise these paths, including the corrected data-layer rerank behavior.
 
-Open integration verification: run I0 with SIMILARITY_FIXTURES_EXTRA pointing to the ten Scala-generated fixtures after the Scala contract#2 fixture update is available. No remaining portal implementation findings.
+No dependency, lockfile, release version or generated distribution changes are committed. The required root WP-REPORT.md replacement is the sole exception to the brief's package-path restriction. No files outside this worktree were edited. No push or GitHub access was performed.
 
-## Exported names
-
-Complete named-export inventory from the package-root TypeScript barrels (types and runtime values), including pre-existing exports. Each package also exports its package.json subpath. The testing entry is listed separately. Generated by resolving barrel exports with the TypeScript compiler API.
-
-### @dnpm-dip/kit
-
-`Aggregator`, `AggregatorRegistry`, `HSL`, `KitDescriptor`, `KitModalityScore`, `KitParameter`, `KitPool`, `KitProfile`, `KitProfileOverrides`, `KitRequestInput`, `KitResult`, `KitRow`, `ObjectLiteral`, `RGB`, `URLQueryRecord`, `URlQueryRecordScalarValue`, `buildSearchRequest`, `canonicalSimilarityFeatureStates`, `clone`, `compareSimilarityIds`, `createAggregatorRegistry`, `debounce`, `effectiveProfile`, `generateRandomColorTuple`, `getColorInRange`, `hasOwnProperty`, `hexToRgb`, `hslToRgb`, `isObject`, `labelRank`, `rerank`, `rgbToHex`, `serializeURLQueryRecord`, `similarityJsonEqual`, `similaritySortMode`, `sortKey`, `template`, `weightedSumAggregator`.
-
-### @dnpm-dip/http-kit
-
-`APIClientErrorIssueSeverity`, `AgeBand`, `Aggregation`, `AggregationKind`, `BestResponse`, `CodeCount`, `CodeRecord`, `CodeSystem`, `CodeSystemAPI`, `CodeSystemConcept`, `Coded`, `Coding`, `CodingGroup`, `ConceptCount`, `ConceptCountValue`, `ConceptsCount`, `ConnectionPeer`, `ConnectionPeerStatus`, `Constraint`, `ConstraintKind`, `Counts`, `DiagnosisCode`, `DiagnosisSystem`, `Distribution`, `DistributionConceptsCount`, `DistributionNested`, `DistributionNestedElements`, `DistributionQuantities`, `EffectiveProfile`, `EnabledWhen`, `Explanation`, `ExternalId`, `ExternalReference`, `Fact`, `FeatureRef`, `FeatureState`, `FeatureStateSpec`, `GeneAlterationReference`, `GeneCount`, `HGVS_CODE_REGEX`, `HTTPClient`, `HTTPClientErrorIssue`, `HTTPClientErrorPayload`, `HTTPClientOptions`, `History`, `ICodeSystemAPI`, `IHTTPClient`, `IPreparedQueryAPI`, `IQueryAPI`, `ISimilarityAPI`, `ISiteAPI`, `IValidationAPI`, `IValueSetAPI`, `IndexPatientView`, `InternalReference`, `KeyValueChildrenRecord`, `KeyValueRecord`, `KeyValueRecords`, `Label`, `LabelTone`, `LastRecommendation`, `Limits`, `LogicalOperator`, `Match`, `MetricDescriptor`, `MinMaxRange`, `Modality`, `ModalityScale`, `ModalityScore`, `MtbSimilarityOverview`, `MtbSimilaritySummary`, `Note`, `NoteTone`, `Overview`, `ParameterKind`, `ParameterOption`, `ParameterSpec`, `Patient`, `PatientFilter`, `PatientFilterAgeRange`, `PatientFilterGender`, `PatientFilterSite`, `PatientFilterVitalStatus`, `PatientInsurance`, `PatientMatchBase`, `Period`, `Pool`, `PoolList`, `PreparedQuery`, `PreparedQueryAPI`, `PreparedQueryCreate`, `PreparedQueryUpdate`, `Preset`, `Quantities`, `Quantity`, `QueryAPI`, `QueryBase`, `QueryCriteriaOperator`, `QueryFeature`, `QueryRequestMode`, `QuerySummaryBase`, `QuerySummaryDemographics`, `RdSimilarityOverview`, `RdSimilaritySummary`, `Reference`, `Relation`, `RelationTone`, `ResourceCollectionEventsType`, `ResourceCollectionLoadMeta`, `ResourceCollectionResponse`, `ResourceCollectionSortDirection`, `ResourceRecordEventsType`, `ResourceRecordResponse`, `Resources`, `ResponseCounts`, `Row`, `ScaleKind`, `SearchRequest`, `SearchResult`, `SimilarityAPI`, `SimilarityConfig`, `SiteAPI`, `SiteResponse`, `SortMode`, `StatusCounts`, `Summary`, `UseCase`, `ValidationAPI`, `ValidationReport`, `ValidationReportInfo`, `ValidationReportIssue`, `ValueSet`, `ValueSetAPI`, `ValueSetCoding`, `Visibility`, `Warning`, `WeightedSumPool`, `ageBandSchema`, `aggregationKindSchema`, `aggregationSchema`, `bestResponseSchema`, `buildCodingsRecord`, `canonicalFeatureStateSchema`, `codeCountSchema`, `codedSchema`, `constraintKindSchema`, `constraintSchema`, `countsSchema`, `createSimilaritySchemas`, `defineResourceCollectionEvents`, `defineResourceRecordEvents`, `diagnosisCodeSchema`, `diagnosisSystemSchema`, `effectiveProfileSchema`, `enabledWhenSchema`, `explanationSchema`, `extraSchema`, `extractAPIClientErrorIssues`, `extractCodeFromCodingsRecord`, `factSchema`, `featureRefSchema`, `featureStateSchema`, `featureStateSpecSchema`, `featureStatesSchema`, `geneCountSchema`, `indexPatientViewSchema`, `isAPIClientErrorPayload`, `isCoding`, `isCodingGroup`, `isConceptCount`, `isDistributionQuantities`, `isMinMaxRange`, `labelSchema`, `labelToneSchema`, `lastRecommendationSchema`, `limitsSchema`, `matchSchema`, `metricDescriptorSchema`, `modalityScaleSchema`, `modalitySchema`, `modalityScoreSchema`, `mtbSimilarityOverviewSchema`, `mtbSimilaritySummarySchema`, `noteSchema`, `noteToneSchema`, `parameterKindSchema`, `parameterOptionSchema`, `parameterSpecSchema`, `parameterValuesSchema`, `parseIndexPatientView`, `parseSearchRequest`, `parseSearchResult`, `parseSimilarityConfig`, `poolListSchema`, `poolSchema`, `presetSchema`, `queryFeatureSchema`, `rdSimilarityOverviewSchema`, `rdSimilaritySummarySchema`, `relationSchema`, `relationToneSchema`, `resourcesSchema`, `responseCountsSchema`, `rowSchema`, `scaleKindSchema`, `searchRequestSchema`, `searchResultSchema`, `serializeCoding`, `similarityConfigSchema`, `similarityOverviewSchema`, `similaritySchemas`, `similaritySummarySchema`, `sortModeSchema`, `statusCountsSchema`, `strictSimilaritySchemas`, `stringifyResourceCollectionMeta`, `toCoding`, `toCodingGroup`, `transformConceptToFormSelectOption`, `transformFormSelectOptionsToCodings`, `useCaseSchema`, `visibilitySchema`, `warningSchema`, `weightedSumPoolSchema`.
-
-### @dnpm-dip/http-kit/testing
-
-`FakeClient`, `FakeClientOptions`, `FakeHandler`, `FakeHandlerMap`, `FakeRequest`, `RouteMatch`, `createFakeClient`, `fakeResponse`, `matchRoute`.
+No design deviations. The renderer validation helper is additive; direct renderers retain the specified component registration API. W8/W11 supply the use-case summary/overview components, pages and entry-button placement; W8 adds logout reset. Browser integration and G2 testing belong to later work packages. No W7 implementation open points.

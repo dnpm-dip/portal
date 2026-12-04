@@ -1,0 +1,112 @@
+<script setup lang="ts">
+import type { MetricDescriptor, Row } from '@dnpm-dip/http-kit';
+import {
+    computed,
+    onMounted,
+    onUnmounted,
+    ref,
+} from 'vue';
+import { VCButton } from '@vuecs/button';
+import { VCIcon } from '@vuecs/icon';
+import DSimilarityExplanation from './DSimilarityExplanation.vue';
+import { similarityIcon } from './icons';
+
+const props = defineProps<{ descriptor: MetricDescriptor, row: Row }>();
+const emit = defineEmits<{ close: [] }>();
+const dialog = ref<HTMLElement>();
+let previous: HTMLElement | null = null;
+const sections = computed(() => props.row.modalities.map((m) => ({ ...m, index: props.descriptor.modalities.findIndex((d) => d.id === m.modality) }))
+    .sort((a, b) => a.order - b.order || a.index - b.index));
+
+onMounted(() => {
+    previous = document.activeElement as HTMLElement; dialog.value?.focus();
+});
+onUnmounted(() => {
+    previous?.focus();
+});
+
+function keyboard(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+        event.preventDefault(); emit('close');
+    }
+
+    if (event.key !== 'Tab') {
+        return;
+    }
+
+    const nodes = dialog.value?.querySelectorAll<HTMLElement>('button, a[href], input, select, [tabindex="0"]');
+
+    if (!nodes?.length) {
+        event.preventDefault();
+
+        return;
+    }
+
+    const first = nodes[0]; const last = nodes[nodes.length - 1];
+
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog.value)) {
+        event.preventDefault(); last?.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog.value)) {
+        event.preventDefault(); first?.focus();
+    }
+}
+</script>
+<template>
+    <div
+        class="fixed inset-0 z-50 flex items-center justify-center bg-bg/80 p-4"
+        @click.self="emit('close')"
+    >
+        <section
+            ref="dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Patientenvergleich"
+            tabindex="-1"
+            class="entity-card max-h-[90vh] w-full max-w-5xl space-y-4 overflow-auto bg-bg p-6"
+            @keydown="keyboard"
+        >
+            <div class="flex items-center justify-between">
+                <h2 class="text-xl font-bold">
+                    Patientenvergleich
+                </h2><VCButton
+                    color="neutral"
+                    variant="soft"
+                    @click="emit('close')"
+                >
+                    Schließen
+                </VCButton>
+            </div>
+            <slot
+                name="summary"
+                :row="row"
+            >
+                –
+            </slot>
+            <section v-if="row.explanation">
+                <h3 class="section-label">
+                    Gesamt
+                </h3><DSimilarityExplanation
+                    :explanation="row.explanation"
+                    :descriptor="descriptor"
+                    :row="row"
+                    :modality="null"
+                />
+            </section>
+            <section
+                v-for="section in sections"
+                :key="section.modality"
+            >
+                <h3 class="section-label">
+                    <VCIcon :name="similarityIcon(descriptor.modalities[section.index]?.icon ?? '')" />
+                    {{ descriptor.modalities[section.index]?.label }}
+                </h3>
+                <DSimilarityExplanation
+                    :explanation="section.explanation"
+                    :descriptor="descriptor"
+                    :row="row"
+                    :modality="section.modality"
+                />
+            </section>
+        </section>
+    </div>
+</template>
