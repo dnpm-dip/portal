@@ -79,7 +79,8 @@ function scoreText(score: number) {
                 <div
                     v-if="modality.score?.contribution !== null && modality.score?.contribution !== undefined"
                     class="h-1 rounded bg-bg-muted"
-                    aria-label="Beitrag zum Gesamtwert"
+                    role="img"
+                    :aria-label="`Beitrag zum Gesamtwert: ${modality.score.contribution.toFixed(3)}`"
                 >
                     <div
                         class="h-1 rounded"

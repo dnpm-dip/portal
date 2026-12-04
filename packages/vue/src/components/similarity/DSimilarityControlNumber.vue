@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ParameterSpec } from '@dnpm-dip/http-kit';
 
-defineProps<{
+const props = defineProps<{
     spec: ParameterSpec,
     value: unknown,
     disabled?: boolean
@@ -11,11 +11,16 @@ const emit = defineEmits<{ 'update:value': [value: number] }>();
 function change(event: Event, spec: ParameterSpec) {
     const input = event.target as HTMLInputElement;
 
-    if (!input.validity.valid || input.value === '') {
+    if (props.disabled || input.value === '' || (!input.validity.valid && !input.validity.rangeUnderflow && !input.validity.rangeOverflow)) {
+        input.value = String(props.value);
+
         return;
     }
 
-    emit('update:value', Math.max(spec.min ?? -Infinity, Math.min(spec.max ?? Infinity, Number(input.value))));
+    const value = Math.max(spec.min ?? -Infinity, Math.min(spec.max ?? Infinity, Number(input.value)));
+
+    input.value = String(value);
+    emit('update:value', value);
 }
 </script>
 <template>

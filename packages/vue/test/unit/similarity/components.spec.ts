@@ -72,13 +72,26 @@ describe.each(cases)('components $name', (fixture) => {
             const count = wrapper.emitted('update:parameter')?.length ?? 0;
 
             await wrapper.setProps({ parameters: { ...view.request.parameters, [spec.id]: spec.options![0].value } });
+            expect(slider.attributes('aria-valuenow')).toBe('0');
+            expect(slider.attributes('aria-valuetext')).toBe(spec.options![0].label);
             await slider.trigger('keydown', { key: 'ArrowUp' });
             expect(wrapper.emitted('update:parameter')).toHaveLength(count + 1);
             expect(wrapper.emitted('update:parameter')!.at(-1)).toEqual([spec.id, spec.options![1].value]);
             await wrapper.setProps({ parameters: { ...view.request.parameters, [spec.id]: spec.options![1].value } });
+            expect(slider.attributes('aria-valuenow')).toBe('1');
+            expect(slider.attributes('aria-valuetext')).toBe(spec.options![1].label);
             await slider.trigger('keydown', { key: 'ArrowDown' });
             expect(wrapper.emitted('update:parameter')!.at(-1)).toEqual([spec.id, spec.options![0].value]);
+            await wrapper.setProps({ parameters: { ...view.request.parameters, [spec.id]: spec.options![0].value } });
+
+            expect(slider.attributes('aria-valuenow')).toBe('0');
+            expect(slider.attributes('aria-valuetext')).toBe(spec.options![0].label);
+
+            const beforeClick = wrapper.emitted('update:parameter')!.length;
+
             await column.findAll('button')[0].trigger('click');
+            expect(wrapper.emitted('update:parameter')).toHaveLength(beforeClick + 1);
+            expect(wrapper.emitted('update:parameter')!.at(-1)).toEqual([spec.id, spec.options![1].value]);
         }
 
         wrapper.unmount();
@@ -104,8 +117,16 @@ describe.each(cases)('components $name', (fixture) => {
             await radar.setProps({ parameters: { ...view.request.parameters, [weight.id]: 1 } });
             expect(radar.find('[data-preset]').exists()).toBe(true);
 
-            for (const modality of descriptor.modalities) {
-                expect(radar.get('figcaption').text()).toContain(modality.label);
+            for (const [i, modality] of descriptor.modalities.entries()) {
+                const spec = descriptor.parameters.find((p) => p.modality === modality.id && p.kind === 'WEIGHT_STEP')!;
+                const value = spec.id === weight.id ? 1 : view.request.parameters[spec.id];
+                const index = spec.options!.findIndex((o) => o.value === value);
+                const point = vertexOf(index, spec.options!.length - 1, i, descriptor.modalities.length, 70);
+                const circle = radar.findAll('circle')[i];
+
+                expect(Number(circle.attributes('cx'))).toBeCloseTo(point.x);
+                expect(Number(circle.attributes('cy'))).toBeCloseTo(point.y);
+                expect(radar.get('figcaption').text()).toContain(`${modality.label}: ${spec.options![index].label}`);
             }
 
             vi.spyOn(radar.get('svg').element, 'getBoundingClientRect').mockReturnValue({
@@ -159,7 +180,11 @@ describe.each(cases)('components $name', (fixture) => {
 
             for (const [index, state] of descriptor.featureStates.states.entries()) {
                 await wrapper.setProps({ states: { [feature.id]: state } });
-                expect(button.attributes('aria-label')).toContain(state);
+                expect(button.attributes('aria-label')).toContain(({
+                    ON: 'aktiv',
+                    MUST: 'Pflicht',
+                    IGNORE: 'ignorieren',
+                })[state as 'MUST' | 'IGNORE']);
                 await button.trigger('click');
                 expect(wrapper.emitted('update:state')!.at(-1)).toEqual([feature.id, descriptor.featureStates.states[index + 1] ?? 'ON']);
             }
@@ -180,6 +205,16 @@ describe.each(cases)('components $name', (fixture) => {
         });
 
         expect(wrapper.text()).toContain('angepasst');
+
+        const selected = wrapper.get('[aria-pressed=true]');
+
+        expect(selected.html()).toContain('fa6-solid:check');
+
+        for (const other of wrapper.findAll('[aria-pressed=false]')) {
+            expect(other.classes()).not.toContain('font-semibold');
+            expect(other.html()).not.toContain('fa6-solid:check');
+        }
+
 
         for (const preset of descriptor.presets) {
             expect(wrapper.text()).toContain(preset.label);
@@ -209,7 +244,9 @@ describe.each(cases)('components $name', (fixture) => {
             const index = descriptor.modalities.findIndex((m) => m.id === score.modality);
 
             if (score.assessable && score.s !== null && descriptor.modalityScale.kind !== 'NONE') {
-                expect(wrapper.html()).toContain(similarityColor(index));
+                const block = wrapper.findAll('div.text-sm').find((b) => b.text().includes(descriptor.modalities[index].label))!;
+
+                expect((block.get('[data-score-bar]').element as HTMLElement).style.background).toBe(similarityColor(index));
             }
 
             for (const note of score.explanation.notes) {
@@ -226,6 +263,10 @@ describe.each(cases)('components $name', (fixture) => {
             row.modalities[0].assessable = true; row.modalities[0].s = null;
             await wrapper.setProps({ row: structuredClone(row) });
             expect(wrapper.text()).toContain('nicht bewertet');
+
+            const block = wrapper.findAll('div.text-sm').find((b) => b.text().includes(descriptor.modalities[0].label))!;
+
+            expect(block.find('[data-score-bar]').exists()).toBe(false);
         }
 
         expect(wrapper.text()).toContain('–');
@@ -253,11 +294,20 @@ describe.each(cases)('components $name', (fixture) => {
 
         document.body.append(focus); focus.focus();
 
-        const { wrapper } = mountComponent(DSimilarityCompare, { descriptor, row });
+        const { wrapper } = mountComponent(DSimilarityCompare, {
+            descriptor,
+            row,
+            patient: view.patient,
+        });
 
-        expect(wrapper.findAll('h3')[0].text()).toBe('Gesamt');
+        expect(wrapper.findAll('h3')[2].text()).toBe('Gesamt');
         expect(wrapper.text()).toContain('Widerspruch: Gesamthinweis');
-        expect(wrapper.findAll('h3').slice(1).map((w) => w.text())).toEqual([...descriptor.modalities].reverse().map((m) => m.label));
+        expect(wrapper.findAll('h3').slice(3).map((w) => w.text())).toEqual([...descriptor.modalities].reverse().map((m) => m.label));
+        row.modalities.forEach((m) => {
+            m.order = 1;
+        });
+        await wrapper.setProps({ row: structuredClone(row) });
+        expect(wrapper.findAll('h3').slice(3).map((w) => w.text())).toEqual(descriptor.modalities.map((m) => m.label));
         await wrapper.get('[role=dialog]').trigger('keydown', { key: 'Escape' });
         expect(wrapper.emitted('close')).toHaveLength(1);
         wrapper.unmount(); expect(document.activeElement).toBe(focus); focus.remove();
@@ -278,7 +328,30 @@ describe.each(cases)('components $name', (fixture) => {
             }
         }
 
-        const advanced = specs.filter((p) => p.visibility === 'ADVANCED');
+        for (const spec of specs.filter((p) => p.visibility !== 'HIDDEN')) {
+            const control = [DSimilarityEqualizerColumn, DSimilarityControlEnum, DSimilarityControlBoolean, DSimilarityControlNumber, DSimilarityControlReadOnly].flatMap((component) => wrapper.findAllComponents(component)).find((c) => c.props('spec')?.id === spec.id);
+
+            expect(control, spec.id).toBeDefined();
+
+            const details = control!.element.closest('details');
+            const tower = descriptor.parameters.some((p) => p.kind === 'WEIGHT_STEP' && p.visibility === 'USER' && p.modality === spec.modality);
+
+            const filter = config.filters.some((p) => p.id === spec.id);
+
+            if (spec.kind === 'STRING_LIST' || filter || (spec.visibility === 'USER' && !tower)) {
+                expect(details?.querySelector('summary')?.textContent?.trim()).toBe('Weitere Einstellungen');
+            } else if (spec.visibility === 'ADVANCED') {
+                expect(details?.querySelector('summary')?.textContent?.trim()).toBe('Experten');
+            } else {
+                expect(details).toBeNull();
+
+                const column = control!.element.closest('.flex.flex-col.gap-3');
+
+                expect(column?.querySelector('h3')?.textContent).toContain(descriptor.modalities.find((m) => m.id === spec.modality)!.label);
+            }
+        }
+
+        const advanced = specs.filter((p) => p.visibility === 'ADVANCED' && p.kind !== 'STRING_LIST');
 
         if (advanced.length) {
             expect(wrapper.findAll('details').find((d) => d.get('summary').text() === 'Experten')!.attributes('open')).toBeUndefined();
@@ -319,6 +392,12 @@ describe.each(cases)('components $name', (fixture) => {
 
         if (fixture.name === 'unseen-total') {
             expect(wrapper.html()).toContain('fa6-solid:circle');
+        }
+
+        for (const row of result.results) {
+            const label = descriptor.labels.find((l) => l.id === row.label)!;
+
+            expect(wrapper.text()).toContain(`${label.symbol ? `${label.symbol} ` : ''}${label.text}`);
         }
 
         if (fixture.name.startsWith('unseen')) {
@@ -423,6 +502,17 @@ it('G1.13 enum ladders and chips, boolean and numeric limits', async () => {
         const { wrapper } = mountComponent(DSimilarityControlEnum, { spec, value: spec.default });
 
         expect(wrapper.find('[role=radiogroup]').exists()).toBe(spec.ordered);
+
+        const selected = wrapper.findAll('button').find((b) => b.attributes('aria-checked') === 'true' || b.attributes('aria-pressed') === 'true')!;
+
+        expect(selected.html()).toContain('fa6-solid:check');
+        expect(selected.classes()).toContain('font-semibold');
+
+        for (const other of wrapper.findAll('button').filter((b) => b.element !== selected.element)) {
+            expect(other.html()).not.toContain('fa6-solid:check');
+            expect(other.classes()).not.toContain('font-semibold');
+        }
+
         await wrapper.findAll('button')[0].trigger('click'); expect(wrapper.emitted('update:value')).toEqual([[spec.options![0].value]]);
         wrapper.unmount();
     }
@@ -441,7 +531,7 @@ it('G1.13 enum ladders and chips, boolean and numeric limits', async () => {
         await input.setValue(String(spec.min ?? spec.default));
         expect(wrapper.emitted('update:value')).toBeDefined();
         await input.setValue(String(spec.max! + 1));
-        expect(wrapper.emitted('update:value')).toHaveLength(1);
+        expect(wrapper.emitted('update:value')!.at(-1)).toEqual([spec.max]);
         wrapper.unmount();
     }
 });

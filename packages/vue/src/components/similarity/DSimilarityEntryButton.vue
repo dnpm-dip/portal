@@ -7,7 +7,7 @@ import { injectHTTPClient } from '../../core';
 
 const props = defineProps<{
     api: ISimilarityAPI,
-    useCase: UseCase,
+    useCase: UseCase | Lowercase<UseCase>,
     patientId: string,
     managingSite?: string | { code: string } | null
 }>();

@@ -33,6 +33,27 @@ function statusCode(error: unknown): number | undefined {
     return e?.response?.status ?? e?.statusCode ?? e?.status;
 }
 
+function errorText(error: unknown, operation = 'Suche'): string {
+    const response = (error as { response?: { data?: { issues?: unknown } } })?.response;
+    const issues = response?.data?.issues;
+
+    if (Array.isArray(issues)) {
+        const details = issues.map((issue) => issue?.details).filter((detail): detail is string => typeof detail === 'string');
+
+        if (details.length) {
+            return details.join(' ');
+        }
+    }
+
+    if (Error.isError(error) && ['Inkompatibler Vertrag', 'Unpassende Metrik'].includes(error.message)) {
+        return error.message;
+    }
+
+    const code = statusCode(error);
+
+    return `${operation} fehlgeschlagen${code ? ` (HTTP ${code})` : ''}.`;
+}
+
 export function createSimilarityWorkspaceStore(options: { registry: SimilarityRegistry }) {
     const config = shallowRef<SimilarityConfig | null>(null);
     const view = shallowRef<IndexPatientView | null>(null);
@@ -57,7 +78,11 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
     let generation = 0;
     let session = 0;
 
-    async function ensureConfig(client: ISimilarityAPI, uc: UseCase): Promise<SimilarityConfig | null> {
+    async function probeConfig(
+        client: ISimilarityAPI,
+        uc: UseCase,
+        token?: number,
+    ): Promise<SimilarityConfig | null> {
         if (configs.has(uc)) {
             return configs.get(uc)!;
         }
@@ -69,7 +94,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         const epoch = session;
         const probe = (async () => {
             try {
-                const body = await client.getConfig();
+                const body = await (typeof token === 'number' ? retry(() => client.getConfig(), token) : client.getConfig());
                 let parsed: SimilarityConfig;
 
                 try {
@@ -108,7 +133,12 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
 
         return probe;
     }
-    async function ensureLocalSite(client: ISiteAPI, uc: UseCase) {
+    async function ensureConfig(client: ISimilarityAPI, inputUseCase: UseCase | Lowercase<UseCase>) {
+        return probeConfig(client, inputUseCase.toUpperCase() as UseCase);
+    }
+    async function ensureLocalSite(client: ISiteAPI, inputUseCase: UseCase | Lowercase<UseCase>) {
+        const uc = inputUseCase.toUpperCase() as UseCase;
+
         if (sites.value[uc]) {
             return undefined;
         }
@@ -118,7 +148,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         }
 
         const epoch = session;
-        const probe = client.getItems(uc.toLowerCase()).then((response) => {
+        const probe = Promise.resolve().then(() => client.getItems(uc.toLowerCase())).then((response) => {
             if (epoch === session) {
                 sites.value[uc] = response.local.code;
             }
@@ -132,7 +162,8 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
 
         return probe;
     }
-    function isEntryVisible(uc: UseCase, managingSite?: string | { code: string } | null) {
+    function isEntryVisible(inputUseCase: UseCase | Lowercase<UseCase>, managingSite?: string | { code: string } | null) {
+        const uc = inputUseCase.toUpperCase() as UseCase;
         const site = typeof managingSite === 'string' ? managingSite : managingSite?.code;
 
         return availability.value[uc] === 'yes' && (!site || site === sites.value[uc]);
@@ -212,7 +243,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             status.value = 'current'; requeryReason.value = 'neu berechnet';
         } catch (error) {
             if (token === generation) {
-                status.value = 'error'; message.value = Error.isError(error) ? error.message : 'Suche fehlgeschlagen';
+                status.value = 'error'; message.value = errorText(error);
             }
         }
     }
@@ -242,7 +273,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             const d = config.value.metrics.find((m) => m.id === id)!;
 
             profile.value = {
-                ...parsed.request,
+                ...structuredClone(parsed.request),
                 preset: parsed.defaultPreset,
                 limit: retainedLimit ?? config.value.limits.defaultLimit,
             };
@@ -255,17 +286,18 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             await search(true, token);
         } catch (error) {
             if (token === generation) {
-                status.value = 'error'; message.value = Error.isError(error) ? error.message : 'Laden fehlgeschlagen';
+                status.value = 'error'; message.value = errorText(error, 'Laden');
             }
         }
     }
-    async function load(client: ISimilarityAPI, uc: UseCase, id: string) {
+    async function load(client: ISimilarityAPI, inputUseCase: UseCase | Lowercase<UseCase>, id: string) {
+        const uc = inputUseCase.toUpperCase() as UseCase;
         const token = ++generation;
 
         api = client; useCase = uc; patientId = id;
         status.value = 'loading'; view.value = null; profile.value = null; result.value = null; message.value = '';
 
-        const cfg = await ensureConfig(client, uc);
+        const cfg = await probeConfig(client, uc, token);
 
         if (token !== generation) {
             return;
@@ -274,7 +306,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         config.value = cfg;
 
         if (!cfg) {
-            status.value = 'error'; message.value = 'Funktion nicht verfügbar';
+            status.value = 'error'; message.value = availability.value[uc] === 'no' ? 'Funktion nicht verfügbar' : 'Konfiguration konnte nicht geladen werden.';
 
             return;
         }
@@ -336,21 +368,20 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
 
         if (spec.kind === 'WEIGHT_STEP' && onlyWeightsChanged && applied.value && result.value) {
             const aggregator = options.registry.aggregators.get(descriptor.value.aggregation.kind);
-            let needsRequery = true;
 
             try {
-                needsRequery = aggregator.needsRequery(applied.value, profile.value, result.value, descriptor.value);
+                const needsRequery = aggregator.needsRequery(applied.value, profile.value, result.value, descriptor.value);
+
+                if (!needsRequery && result.value.pool) {
+                    result.value = { ...result.value, results: rerank(result.value.pool, profile.value, descriptor.value, aggregator) };
+                    status.value = 'current'; message.value = ''; requeryReason.value = 'lokal neu sortiert';
+
+                    return;
+                }
             } catch (error) {
                 if (!(error instanceof RangeError)) {
                     throw error;
                 }
-            }
-
-            if (!needsRequery && result.value.pool) {
-                result.value = { ...result.value, results: rerank(result.value.pool, profile.value, descriptor.value, aggregator) };
-                status.value = 'current'; message.value = ''; requeryReason.value = 'lokal neu sortiert';
-
-                return;
             }
         }
 
@@ -387,14 +418,16 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         await search();
     }
     async function setMinLabel(id: string) {
-        if (!profile.value) {
+        const exists = descriptor.value?.labels.some((label) => label.id === id);
+
+        if (!profile.value || !exists) {
             return;
         }
 
         profile.value.minLabel = id; await search();
     }
     async function setLimit(n: number) {
-        if (!profile.value) {
+        if (!profile.value || !config.value || !Number.isSafeInteger(n) || n < 1 || n > config.value.limits.maxLimit) {
             return;
         }
 
@@ -405,6 +438,16 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         config.value = null; view.value = null; profile.value = null; applied.value = null; result.value = null;
         status.value = 'idle'; message.value = ''; requeryReason.value = '';
         configs.clear(); probes.clear(); selected.clear(); siteProbes.clear(); sites.value = {}; availability.value = {};
+    }
+
+    function safe<Args extends unknown[]>(action: (...args: Args) => Promise<void>, operation = 'Suche') {
+        return async (...args: Args) => {
+            try {
+                await action(...args);
+            } catch (error) {
+                status.value = 'error'; message.value = errorText(error, operation);
+            }
+        };
     }
 
     return {
@@ -423,14 +466,14 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         ensureConfig,
         ensureLocalSite,
         isEntryVisible,
-        load,
-        setMetric,
-        setPreset,
-        setParameter,
-        setFeatureState,
-        setMinLabel,
-        setLimit,
-        apply: () => search(),
+        load: safe(load, 'Laden'),
+        setMetric: safe(setMetric, 'Laden'),
+        setPreset: safe(setPreset),
+        setParameter: safe(setParameter),
+        setFeatureState: safe(setFeatureState),
+        setMinLabel: safe(setMinLabel),
+        setLimit: safe(setLimit),
+        apply: safe(() => search()),
         reset,
     };
 }

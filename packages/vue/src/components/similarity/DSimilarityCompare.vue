@@ -11,7 +11,11 @@ import { VCIcon } from '@vuecs/icon';
 import DSimilarityExplanation from './DSimilarityExplanation.vue';
 import { similarityIcon } from './icons';
 
-const props = defineProps<{ descriptor: MetricDescriptor, row: Row }>();
+const props = defineProps<{
+    descriptor: MetricDescriptor,
+    row: Row,
+    patient: unknown
+}>();
 const emit = defineEmits<{ close: [] }>();
 const dialog = ref<HTMLElement>();
 let previous: HTMLElement | null = null;
@@ -76,12 +80,30 @@ function keyboard(event: KeyboardEvent) {
                     Schließen
                 </VCButton>
             </div>
-            <slot
-                name="summary"
-                :row="row"
-            >
-                –
-            </slot>
+            <div class="grid grid-cols-2 gap-4">
+                <section>
+                    <h3 class="section-label">
+                        Indexpatient
+                    </h3>
+                    <slot
+                        name="patient"
+                        :summary="patient"
+                    >
+                        –
+                    </slot>
+                </section>
+                <section>
+                    <h3 class="section-label">
+                        Vergleichsfall
+                    </h3>
+                    <slot
+                        name="summary"
+                        :row="row"
+                    >
+                        –
+                    </slot>
+                </section>
+            </div>
             <section v-if="row.explanation">
                 <h3 class="section-label">
                     Gesamt

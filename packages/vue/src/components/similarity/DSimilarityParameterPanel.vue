@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import { VCIcon } from '@vuecs/icon';
 import { injectSimilarityRegistry } from './registry';
 import { similarityColor, similarityIcon } from './icons';
+import { weightMinimum } from './weight-minimum';
 
 const props = defineProps<{
     descriptor: MetricDescriptor,
@@ -23,11 +24,25 @@ const towers = computed(() => props.descriptor.modalities.map((m, index) => ({
 })).filter((m) => m.weight));
 const rest = computed(() => [
     ...props.descriptor.parameters.filter((p) =>
-        p.visibility === 'USER' && (p.kind === 'STRING_LIST' || towers.value.every((m) =>
-            !(m.id === p.modality)))),
-    ...(props.filters ?? []).filter((p) => p.visibility === 'USER'),
+        p.visibility !== 'HIDDEN' && (p.kind === 'STRING_LIST' || (p.visibility === 'USER' && towers.value.every((m) =>
+            !(m.id === p.modality))))),
+    ...(props.filters ?? []).filter((p) => p.visibility !== 'HIDDEN' && (p.visibility === 'USER' || p.kind === 'STRING_LIST')),
 ]);
-const advanced = computed(() => [...props.descriptor.parameters, ...(props.filters ?? [])].filter((p) => p.visibility === 'ADVANCED'));
+const advanced = computed(() => [...props.descriptor.parameters, ...(props.filters ?? [])].filter((p) => p.visibility === 'ADVANCED' && p.kind !== 'STRING_LIST'));
+function update(spec: ParameterSpec, value: unknown) {
+    const weights = props.descriptor.aggregation.stepWeights;
+
+    if (spec.kind === 'WEIGHT_STEP' && props.descriptor.aggregation.kind === 'WEIGHTED_SUM' && weights) {
+        const total = props.descriptor.parameters.filter((p) => p.kind === 'WEIGHT_STEP')
+            .reduce((sum, p) => sum + (weights[Number(p.id === spec.id ? value : props.parameters[p.id])] ?? 0), 0);
+
+        if (total === 0) {
+            return;
+        }
+    }
+
+    emit('update:parameter', spec.id, value);
+}
 function disabled(spec: ParameterSpec) {
     return !!spec.enabledWhen && similarityJsonEqual(props.parameters[spec.enabledWhen.parameter], spec.enabledWhen.notEquals);
 }
@@ -63,7 +78,8 @@ const violations = computed(() =>
                     :spec="modality.weight"
                     :value="parameters[modality.weight!.id]"
                     :disabled="disabled(modality.weight!)"
-                    @update:value="emit('update:parameter', modality.weight!.id, $event)"
+                    :minimum="weightMinimum(descriptor, parameters, modality.weight!)"
+                    @update:value="update(modality.weight!, $event)"
                 />
                 <template
                     v-for="spec in descriptor.parameters"
@@ -78,7 +94,7 @@ const violations = computed(() =>
                         :spec="spec"
                         :value="parameters[spec.id]"
                         :disabled="disabled(spec)"
-                        @update:value="emit('update:parameter', spec.id, $event)"
+                        @update:value="update(spec, $event)"
                     />
                 </template>
             </div>
@@ -99,7 +115,7 @@ const violations = computed(() =>
                     :spec="spec"
                     :value="parameters[spec.id]"
                     :disabled="disabled(spec)"
-                    @update:value="emit('update:parameter', spec.id, $event)"
+                    @update:value="update(spec, $event)"
                 />
             </div>
         </details>
@@ -118,7 +134,7 @@ const violations = computed(() =>
                     :spec="spec"
                     :value="parameters[spec.id]"
                     :disabled="disabled(spec)"
-                    @update:value="emit('update:parameter', spec.id, $event)"
+                    @update:value="update(spec, $event)"
                 />
             </div>
         </details>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { MetricDescriptor } from '@dnpm-dip/http-kit';
+import { VCIcon } from '@vuecs/icon';
 import { VCButton } from '@vuecs/button';
 
 defineProps<{
@@ -13,17 +14,24 @@ const emit = defineEmits<{ 'update:value': [id: string] }>();
 <template>
     <div
         class="flex flex-wrap items-center gap-2"
-        aria-label="Profile"
+        role="group"
+        aria-label="Vorgaben"
     >
         <VCButton
             v-for="preset in descriptor.presets"
             :key="preset.id"
-            color="neutral"
-            variant="soft"
+            :color="value === preset.id ? 'primary' : 'neutral'"
+            :variant="value === preset.id ? 'solid' : 'soft'"
+            :class="{ 'font-semibold': value === preset.id }"
             size="sm"
             :aria-pressed="value === preset.id"
             @click="emit('update:value', preset.id)"
         >
+            <VCIcon
+                v-if="value === preset.id"
+                name="fa6-solid:check"
+                aria-hidden="true"
+            />
             {{ preset.label }}
         </VCButton>
         <span

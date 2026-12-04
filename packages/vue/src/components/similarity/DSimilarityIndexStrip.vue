@@ -8,6 +8,16 @@ const props = defineProps<{
     states: Record<string, string>
 }>();
 const emit = defineEmits<{ 'update:state': [id: string, state: FeatureState] }>();
+function stateText(id: string) {
+    const state = props.states[id] ?? 'ON';
+    const labels: Record<string, string> = {
+        ON: 'aktiv',
+        MUST: 'Pflicht',
+        IGNORE: 'ignorieren',
+    };
+
+    return labels[state] ?? state;
+}
 const groups = computed(() => {
     const ordered = [...props.descriptor.modalities.map((m) => ({ id: m.id as string | null, label: m.label })), { id: null, label: '' }];
 
@@ -50,10 +60,10 @@ function cycle(feature: QueryFeature) {
                     type="button"
                     class="rounded-full border border-border bg-bg px-2 py-1 text-sm"
                     :disabled="!feature.settable || !descriptor.featureStates.states.length"
-                    :aria-label="`${feature.display}: ${states[feature.id] ?? 'ON'}`"
+                    :aria-label="`${feature.display}: ${stateText(feature.id)}`"
                     @click="cycle(feature)"
                 >
-                    {{ feature.display }} · {{ states[feature.id] ?? 'ON' }}<span v-if="!feature.active"> · inaktiv</span>
+                    {{ feature.display }} · {{ stateText(feature.id) }}<span v-if="!feature.active"> · inaktiv</span>
                 </button>
             </div>
         </div>

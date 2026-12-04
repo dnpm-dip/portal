@@ -5,13 +5,15 @@ import { computed } from 'vue';
 const props = defineProps<{
     spec: ParameterSpec,
     value: unknown,
-    disabled?: boolean
+    disabled?: boolean,
+    minimum?: unknown
 }>();
 const emit = defineEmits<{ 'update:value': [value: unknown] }>();
-const index = computed(() => props.spec.options?.findIndex((o) => o.value === props.value) ?? 0);
+const index = computed(() => Math.max(0, props.spec.options?.findIndex((o) => o.value === props.value) ?? 0));
+const minimumIndex = computed(() => Math.max(0, props.spec.options?.findIndex((o) => o.value === props.minimum) ?? 0));
 function set(i: number) {
     const options = props.spec.options ?? [];
-    const option = options[Math.max(0, Math.min(options.length - 1, i))];
+    const option = options[Math.max(minimumIndex.value, Math.min(options.length - 1, i))];
 
     if (!props.disabled && option && option.value !== props.value) {
         emit('update:value', option.value);
@@ -50,10 +52,10 @@ function key(event: KeyboardEvent) {
             role="slider"
             :tabindex="disabled ? -1 : 0"
             :aria-label="spec.label"
-            :aria-valuemin="0"
+            :aria-valuemin="minimumIndex"
             :aria-valuemax="(spec.options?.length ?? 1) - 1"
             :aria-valuenow="index"
-            :aria-valuetext="spec.options?.[index]?.label"
+            :aria-valuetext="spec.options?.find((o) => o.value === value)?.label ?? ''"
             :aria-disabled="disabled"
             class="flex flex-col-reverse gap-1 rounded border border-border p-2 focus:outline-2"
             @keydown="key"
@@ -63,7 +65,7 @@ function key(event: KeyboardEvent) {
                 :key="segment"
                 type="button"
                 tabindex="-1"
-                :disabled="disabled"
+                :disabled="disabled || segment < minimumIndex"
                 :aria-label="spec.options?.[segment]?.label"
                 class="h-5 rounded border border-border"
                 :style="{ background: segment <= index ? 'var(--similarity-color, var(--vc-color-primary-500))' : undefined }"

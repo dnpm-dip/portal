@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import { similarityJsonEqual } from '@dnpm-dip/kit';
 import { stepFromPoint, vertexOf } from './radar-geometry';
 import { similarityColor } from './icons';
+import { weightMinimum } from './weight-minimum';
 
 const props = defineProps<{
     descriptor: MetricDescriptor,
@@ -17,6 +18,17 @@ const axes = computed(() => props.descriptor.modalities.map((m, i) => ({
     i,
     spec: props.descriptor.parameters.find((p) => p.kind === 'WEIGHT_STEP' && p.modality === m.id)!,
 })));
+const maxStep = computed(() => (axes.value[0]?.spec.options?.length ?? 1) - 1);
+function disabled(index: number) {
+    const condition = axes.value[index]?.spec.enabledWhen;
+
+    return !!condition && similarityJsonEqual(props.parameters[condition.parameter], condition.notEquals);
+}
+function minimum(index: number) {
+    const { spec } = axes.value[index]!;
+
+    return Math.max(0, spec.options?.findIndex((o) => similarityJsonEqual(o.value, weightMinimum(props.descriptor, props.parameters, spec))) ?? 0);
+}
 function step(index: number, values: Record<string, unknown>) {
     return axes.value[index]!.spec.options?.findIndex((o) => similarityJsonEqual(o.value, values[axes.value[index]!.spec.id])) ?? 0;
 }
@@ -47,12 +59,12 @@ function pointer(event: PointerEvent) {
     const index = Math.round((angle * axes.value.length) / (2 * Math.PI)) % axes.value.length;
     const axis = axes.value[index];
 
-    if (!axis) {
+    if (!axis || disabled(index)) {
         return;
     }
 
     const { spec } = axis;
-    const next = stepFromPoint(x, y, (spec.options?.length ?? 1) - 1, index, axes.value.length, 70);
+    const next = Math.max(minimum(index), stepFromPoint(x, y, (spec.options?.length ?? 1) - 1, index, axes.value.length, 70));
 
     if (spec.options?.[next] && spec.options[next].value !== props.parameters[spec.id]) {
         emit('update:parameter', spec.id, spec.options[next].value);
@@ -70,7 +82,7 @@ function key(event: KeyboardEvent, index: number) {
         ArrowLeft: -1,
     }[event.key];
 
-    if (!delta) {
+    if (!delta && event.key !== 'Home' && event.key !== 'End') {
         return;
     }
 
@@ -78,11 +90,19 @@ function key(event: KeyboardEvent, index: number) {
 
     const axis = axes.value[index];
 
-    if (!axis) {
+    if (!axis || disabled(index)) {
         return;
     }
 
-    const option = axis.spec.options?.[Math.max(0, Math.min((axis.spec.options?.length ?? 1) - 1, step(index, props.parameters) + delta))];
+    let next = step(index, props.parameters) + (delta ?? 0);
+
+    if (event.key === 'Home') {
+        next = 0;
+    } else if (event.key === 'End') {
+        next = (axis.spec.options?.length ?? 1) - 1;
+    }
+
+    const option = axis.spec.options?.[Math.max(minimum(index), Math.min((axis.spec.options?.length ?? 1) - 1, next))];
 
     if (option && option.value !== props.parameters[axis.spec.id]) {
         emit('update:parameter', axis.spec.id, option.value);
@@ -104,9 +124,9 @@ function key(event: KeyboardEvent, index: number) {
             @pointermove="$event.buttons && pointer($event)"
         >
             <polygon
-                v-for="ring in [1, 2, 3]"
+                v-for="ring in maxStep"
                 :key="ring"
-                :points="axes.map((_, i) => { const p = vertexOf(ring, 3, i, axes.length, 70); return `${p.x},${p.y}`; }).join(' ')"
+                :points="axes.map((_, i) => { const p = vertexOf(ring, maxStep, i, axes.length, 70); return `${p.x},${p.y}`; }).join(' ')"
                 fill="none"
                 stroke="var(--vc-color-border)"
             />
@@ -133,10 +153,11 @@ function key(event: KeyboardEvent, index: number) {
                     :cy="vertex(index, parameters).y"
                     r="5"
                     :fill="similarityColor(index)"
-                    tabindex="0"
+                    :tabindex="disabled(index) ? -1 : 0"
+                    :aria-disabled="disabled(index)"
                     role="slider"
                     :aria-label="axis.label"
-                    :aria-valuemin="0"
+                    :aria-valuemin="minimum(index)"
                     :aria-valuemax="(axis.spec.options?.length ?? 1) - 1"
                     :aria-valuenow="step(index, parameters)"
                     :aria-valuetext="axis.spec.options?.[step(index, parameters)]?.label"
@@ -153,3 +174,6 @@ function key(event: KeyboardEvent, index: number) {
         </figcaption>
     </figure>
 </template>
+<style scoped>
+circle:focus-visible { stroke: currentColor; stroke-width: 3; }
+</style>

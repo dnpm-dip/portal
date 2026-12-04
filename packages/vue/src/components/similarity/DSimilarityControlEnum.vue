@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ParameterSpec } from '@dnpm-dip/http-kit';
+import { VCIcon } from '@vuecs/icon';
 import { similarityJsonEqual } from '@dnpm-dip/kit';
 
 const props = defineProps<{
@@ -57,13 +58,18 @@ function keyboard(event: KeyboardEvent, index: number) {
                 :key="index"
                 type="button"
                 class="rounded-full border border-border px-2 py-1 text-sm"
-                :class="{ 'bg-primary-500/10': similarityJsonEqual(value, option.value) }"
+                :class="{ 'bg-primary-500/10 font-semibold': similarityJsonEqual(value, option.value) }"
                 :role="spec.ordered ? 'radio' : undefined"
                 :aria-checked="spec.ordered ? similarityJsonEqual(value, option.value) : undefined"
                 :aria-pressed="!spec.ordered ? similarityJsonEqual(value, option.value) : undefined"
                 @keydown="keyboard($event, index)"
                 @click="emit('update:value', option.value)"
             >
+                <VCIcon
+                    v-if="similarityJsonEqual(value, option.value)"
+                    name="fa6-solid:check"
+                    aria-hidden="true"
+                />
                 {{ option.label }}
             </button>
         </div>

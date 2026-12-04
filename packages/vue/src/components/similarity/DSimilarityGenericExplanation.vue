@@ -3,21 +3,27 @@ import type { Explanation } from '@dnpm-dip/http-kit';
 import { computed } from 'vue';
 
 const props = defineProps<{ explanation: Explanation, rowMode?: boolean }>();
+function feature(ref: { display: string, code: string | null } | null) {
+    return ref ? `${ref.display}${ref.code !== null ? ` (${ref.code})` : ''}` : '–';
+}
+function score(value: number | null) {
+    return value !== null ? `Wert: ${value.toFixed(3)}` : '';
+}
 const collections = computed(() => [
     props.explanation.matches.filter((m) => !props.rowMode || m.inRow).map((m) => ({
         group: m.group,
         tone: m.relation?.tone ?? 'NONE',
         text: props.rowMode ?
             `${m.query?.display ?? m.candidate?.display ?? '–'}${m.relation ?
-                ` · ${m.relation.text}` : ''}` : `${m.query?.display ?? '–'} / ${m.candidate?.display ?? '–'}${m.relation ?
+                ` · ${m.relation.text}` : ''}` : `${feature(m.query)} / ${feature(m.candidate)}${m.relation ?
                 ` · ${m.relation.text}` : ''}`,
-        detail: props.rowMode ? '' : [m.query?.detail, m.candidate?.detail].filter(Boolean).join(' / '),
+        detail: props.rowMode ? '' : [m.query?.detail, m.candidate?.detail, score(m.score), m.relation?.level !== null && m.relation?.level !== undefined ? `Stufe ${m.relation.level}` : ''].filter(Boolean).join(' / '),
     })),
     props.explanation.facts.filter((f) => !props.rowMode || f.inRow).map((f) => ({
         group: f.group,
         tone: 'NONE',
         text: `${f.label}: ${f.query?.display ?? '–'} / ${f.candidate?.display ?? '–'}`,
-        detail: '',
+        detail: props.rowMode ? '' : [score(f.score), f.used === false ? '(nicht gewertet)' : ''].filter(Boolean).join(' · '),
     })),
     props.explanation.notes.filter((n) => !props.rowMode || n.inRow).map((n) => ({
         group: n.group,

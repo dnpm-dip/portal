@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import type { ISimilarityAPI, Row, UseCase } from '@dnpm-dip/http-kit';
-import { computed, ref, watch } from 'vue';
+import {
+    computed,
+    onMounted,
+    ref,
+    watch,
+} from 'vue';
 import { effectiveProfile, similarityJsonEqual } from '@dnpm-dip/kit';
 import { useSimilarityWorkspaceStore } from '../../stores/similarity-workspace';
 import DSimilarityMetricPicker from './DSimilarityMetricPicker.vue';
@@ -15,15 +20,18 @@ import DSimilarityCompare from './DSimilarityCompare.vue';
 
 const props = defineProps<{
     api: ISimilarityAPI,
-    useCase: UseCase,
+    useCase: UseCase | Lowercase<UseCase>,
     patientId: string
 }>();
 const store = useSimilarityWorkspaceStore();
 const comparison = ref<Row | null>(null);
 
+onMounted(() => {
+    void store.load(props.api, props.useCase, props.patientId);
+});
 watch(() => [props.api, props.useCase, props.patientId] as const, () => {
     comparison.value = null; void store.load(props.api, props.useCase, props.patientId);
-}, { immediate: true });
+});
 watch(() => store.profile?.metric, () => {
     comparison.value = null;
 });
@@ -49,6 +57,12 @@ const customised = computed(() => {
     return !similarityJsonEqual(baseline.value.parameters, store.profile.parameters) ||
         !similarityJsonEqual(baseline.value.featureStates, store.profile.featureStates);
 });
+async function changeLimit(event: Event) {
+    const input = event.target as HTMLInputElement;
+
+    await store.setLimit(Number(input.value));
+    input.value = String(store.limit);
+}
 const features = computed(() => store.result?.queryFeatures ?? store.view?.queryFeatures ?? []);
 </script>
 <template>
@@ -127,7 +141,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                     min="1"
                     :max="store.config.limits.maxLimit"
                     class="rounded border border-border bg-bg p-1"
-                    @change="store.setLimit(Number(($event.target as HTMLInputElement).value))"
+                    @change="changeLimit"
                 ></label>
             </div>
             <p
@@ -160,9 +174,18 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
             <DSimilarityCompare
                 v-if="comparison"
                 :row="comparison"
+                :patient="store.view.patient"
                 :descriptor="store.descriptor"
                 @close="comparison = null"
             >
+                <template #patient="scope">
+                    <slot
+                        name="patient"
+                        v-bind="scope"
+                    >
+                        –
+                    </slot>
+                </template>
                 <template #summary="scope">
                     <slot
                         name="summary"
