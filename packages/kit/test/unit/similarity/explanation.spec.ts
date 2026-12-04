@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildExplanationRequest, similarityContract } from '../../../src';
+import { buildExplanationRequest, buildSearchRequest, similarityContract } from '../../../src';
 
 function read(name: string) {
     return JSON.parse(readFileSync(new URL(`../../../../http-kit/test/fixtures/similarity/${name}.json`, import.meta.url), 'utf8'));
@@ -12,7 +12,7 @@ describe('explanation request form', () => {
         const expected = read(`${uc}-explanation-request`);
         const config = read(`${uc}-config`);
         const descriptor = config.metrics.find((metric: { id: string }) => metric.id === result.metric)!;
-        const ranked = { ...result.request, parameters: { ...result.request.parameters, ...(uc === 'mtb' ? { 'weight.clinical': 2 } : {}) } };
+        const ranked = { ...result.request, parameters: { ...result.request.parameters, ...expected.rerank } };
         const input = {
             useCase: result.useCase,
             indexPatientId: result.indexPatientId,
@@ -45,5 +45,22 @@ describe('explanation request form', () => {
         });
 
         expect(equal.rerank).toEqual({});
+    });
+    it('uses the applied profile for a toy result without a pool', () => {
+        const result = read('mtb-search-result-toy');
+        const descriptor = read('mtb-config').metrics.find((metric: { id: string }) => metric.id === result.metric)!;
+        const input = {
+            useCase: result.useCase,
+            indexPatientId: result.indexPatientId,
+            descriptor,
+            profile: result.request,
+            ranked: result.request,
+            patientId: result.results[0].patientId,
+            queryFeatures: result.queryFeatures,
+        };
+
+        expect(result.pool).toBeNull();
+        expect(buildExplanationRequest(input).rerank).toEqual({});
+        expect(JSON.stringify(buildExplanationRequest(input))).toBe(`${JSON.stringify(buildSearchRequest(input)).slice(0, -1)},"rerank":{},"patientId":${JSON.stringify(input.patientId)}}`);
     });
 });

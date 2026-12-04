@@ -94,7 +94,10 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
         aria-label="Ähnliche Patienten"
     >
         <header>
-            <h1 class="text-2xl font-bold">
+            <h1
+                class="text-2xl font-bold"
+                tabindex="-1"
+            >
                 Ähnliche Patienten
             </h1>
         </header>

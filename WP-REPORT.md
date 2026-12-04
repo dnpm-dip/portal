@@ -1,92 +1,94 @@
-# D6: portal compact rows and comparisons for contract v0.3
+# D56-fix — contract v0.3 portal review fixes
 
-Base: `635f4f00`, branch `similarity`; the starting worktree was clean.
-The harness environment was sourced before inspection and verification.
-D5's root report is archived byte for byte as `reports/D5.md`.
+Implemented the eleven D56-fix items in Wave5-gate section 2. The starting
+worktree was clean. The previous report is preserved unchanged in `reports/D6.md`.
 
 ## Changes
 
-- The store checks `similarityContract`, tracks the profile of the displayed
-  ranking separately from drafts and applied searches, and retains it after a
-  failed re-query. Comparisons capture their compact row, request and ranked
-  profile. Each open sends an explanation request; retries reuse that captured
-  context. Independent comparison tokens suppress obsolete responses and stop
-  503 retries after closure. Comparison failures never change workspace status
-  or message. Loading, metric changes and reset close comparisons.
-- Result rows, lists and summary slot types use `CompactRow`. The existing
-  measured chip flow moved into `DSimilarityRowItems`, consuming candidate-level
-  items followed by descriptor-ordered modality items. Chip text, tone markers,
-  title, width cap, overflow counter and resize handling are retained. Overflow
-  items also have screen-reader text as required by design 5.4. Explanations and
-  registered renderers consume full explained rows only; `rowMode` is removed.
-- The comparison dialog shows both summaries immediately, keeps a persistent live
-  region outside its busy sections area, and supports loading, ready, stale and
-  error states. Retry focuses the dialog before removing its button. Escape,
-  focus trapping, trigger restoration and result-list fallback are covered.
-  “Neu suchen” closes, submits one search and focuses the result list. Workspace
-  prop changes and unmount close the comparison. The established responsive
-  workspace and patient-summary layouts remain intact.
-- All seventeen Vue JSON fixtures equal the http-kit copies byte for byte.
-  Helpers import the new explanations and provide both fake-client explanation
-  routes. MTB and RD tests use compact fixtures and explanation handlers when
-  opening dialogs. No MTB/RD runtime source change was necessary.
+- Items 1–3: explanation fixture tests derive the ranked profile independently
+  from the search profile and requested weight overrides, compare values and
+  member order, and rerank with that independent profile. Empty overrides are
+  covered for RD and the two unseen metrics. Transport tests compare serialized
+  bodies with the literal request fixture text, including member order.
+- Documented the meaning of `buildExplanationRequest.ranked`; added the toy
+  metric/null-pool test for an empty rerank and exact search-form extension.
+- Items 4–6 and 11: closing falls back through trigger, result list, focusable
+  workspace heading and main. Visible loading/completion text is aria-hidden;
+  the single live region remains outside aria-busy and starts after 100 ms.
+  Dialog tests auto-unmount and clear appended nodes in afterEach, even on failure.
+- Item 7: opening captures the clicked row and invalidates earlier requests before
+  building/parsing the body. Builder/parser and missing-context errors belong to
+  that new comparison. Request/ranked may be null before successful construction;
+  retry rebuilds if no body exists and otherwise uses the captured body/profile.
+- Items 8–9: added config-failure/late-response coverage, A-then-B with A last,
+  and a workspace test using the real weighted aggregator to bring a pool-only
+  candidate into the list and render its chips, summary and score/contribution bars.
+- Item 10: the measuring span has no Vue-rendered text children; only measure()
+  fills it. The overflow test now rejects the old interpolated span.
+- Addendum/C7/C8: existing INFO styling and paired/one-sided ordering were already
+  correct. Strengthened tests for paired array order and shared group headings in
+  both parts; retained closed disclosures, INFO without marker, per-RowItems chip
+  order, visually hidden overflow chips and their screen-reader copies.
 
-## Regression coverage
+## Regression evidence
 
-Existing G1 identifiers remain covered. New store and component tests run over
-MTB, RD, the toy metric and both unseen descriptors. They cover exact explanation
-request bytes, one request per open, local re-ranking and a pool entrant, all
-four identity mismatches and 404, malformed/incompatible responses and 500,
-503 exhaustion and cancellation, late responses after close/load/metric/reset,
-search/comparison arrival in both orders, captured retry context and ranked
-retention after failed re-queries. Dialog tests cover all live-region states,
-summary availability, busy scope, Escape in every state, retry focus, requery
-focus, prop/unmount cleanup and renderer receipt of the explained row.
-The existing review chip case now exercises `DSimilarityRowItems`; measured
-resize, overflow accessibility, chip text/order/tone/title and W15-fix keyboard
-and explanation-order regressions remain covered.
+The new loading, navigation-focus, parser-error and missing-context assertions
+failed against the original implementation. Restoring the original measuring
+span fails `fits chips by available width, counts overflow, and remeasures on
+resize` (one failure). Temporary mutations were restored after each run:
+
+- Reversing explanation.request.parameters in memory fails the MTB, RD and
+  unseen-total projection tests, proving that equality alone cannot mask order
+  differences. The authoritative fixture files were never changed.
+
+- M3: removing closeComparison from load fails only the five fixture instances
+  of `closes on config failure after opening and ignores the late explanation (M3)`.
+  The test uses an uncached use case, because a previously successful config is
+  cached by use case and would mask the rejection.
+- M7: removing dialog.focus() from retry fails only the five instances of
+  `retry keeps focus in the dialog and Escape closes after its button disappears`
+  (48 other component tests passed in that run). No cleanup cascade remains.
+- M9: mapping 404 to error fails the five `marks 404 stale without changing
+  workspace status or message` cases and the five `Neu suchen sends one search,
+  closes and focuses the result list` cases; 160 other tests passed in that run.
 
 ## Verification
 
-| Package | Passing test files | Passing tests | W15-fix tests |
-| --- | ---: | ---: | ---: |
-| kit | 7 | 53 | 51 |
-| http-kit | 20 | 187 | 172 |
-| vue | 25 | 369 | 234 |
-| mtb | 12 | 120 | 120 |
-| rd | 15 | 147 | 147 |
-| admin | 4 | 15 | 15 |
-| portal | 2 | 6 | 6 |
-| Total | 85 | 897 | 745 |
+All required commands passed with the harness environment sourced:
 
-- Targeted kit/http-kit/vue build: all three projects passed.
-- Nuxt module prepare: MTB, RD and admin passed.
-- Full Nx test suite: all seven projects passed, counts above.
-- `npm run build`: all nine targets passed, including portal Nuxt type checking.
-- `npm run lint`: passed without warnings or errors.
-- Required source grep for `rowMode` / `row-mode`: no matches.
-- Fixture equality: 17/17; archived D5 report byte-identical to the base report.
-- Diff whitespace check passed; final committed worktree status is empty.
+- `npx nx run-many -t build --projects=@dnpm-dip/kit,@dnpm-dip/http-kit,@dnpm-dip/vue`.
+- `npx nuxt-module-build prepare` in mtb, rd and admin.
+- `npx nx run-many -t test` (85 files, 934 tests):
 
-## Decisions, deviations and open points
+| Package | Files | Tests |
+| --- | ---: | ---: |
+| kit | 7 | 54 |
+| http-kit | 20 | 187 |
+| vue | 25 | 405 |
+| mtb | 12 | 120 |
+| rd | 15 | 147 |
+| admin | 4 | 15 |
+| portal | 2 | 6 |
 
-The contract's MTB explanation example uses a locally reranked profile; the RD
-example describes the second candidate. Lifecycle test responses explicitly
-align identity/profile with the opened row, then vary each identity member to
-exercise stale detection. Fake HTTP route tests return the original examples
-unchanged; the RD page opens the matching candidate. The toy example has no
-separate explanation example, so its component fixture supplies a synthetic
-full row with empty modality explanation arrays. These synthetic responses test
-portal behavior and make no claim about server scoring.
+- `npm run build`: all nine build tasks passed, including the portal.
+- `npm run lint`: zero problems; `git diff --check` passed.
+- D4 grep: generated the literal-id pattern from all fixture descriptors and
+  inspected matches in kit/http-kit/vue similarity source and mtb/rd runtime
+  source. Only contract enumerations, tone CSS and unrelated pre-existing domain
+  form/prop names matched; no metric-specific similarity logic was introduced.
+- `cmp`: all thirteen authoritative contract fixtures are byte-identical in
+  both http-kit and vue (26 comparisons). The archived D6 report is unchanged.
+- Work is committed on `similarity`; final `git status --short` is empty.
 
-The pool-entrant regression uses a synthetic pool candidate and a registered
-aggregation decision to guarantee that the entrant reaches the displayed list;
-the existing store tests independently assert equality with kit re-ranking.
-Vue reactive profiles are unwrapped before cloning captured/local ranked data.
-Contract enum tones remain legitimate source values; no metric, parameter,
-modality, preset or label identifiers were added to production source.
+## Decisions and open points
 
-No dependency/version files, use-case runtime source, gateway, GitHub service
-or external repository was changed. No push was made. Playwright was not run:
-GUI recording recapture and browser accessibility/layout verification belong to
-D9 as requested. No unresolved D6 implementation point remains.
+- The binding addendum takes precedence for dialog ordering and INFO tone;
+  these needed stronger assertions rather than a rendering change.
+- Transport byte checks use `JSON.stringify(body, null, 2)` plus the final newline
+  because the authoritative request files are pretty-printed. This compares
+  literal file text without parsing away member order or touching the fixtures.
+- Completion text is visible and aria-hidden as well as loading text, preserving
+  immediate ready-state feedback while the first live announcement waits 100 ms.
+- No open implementation points. Browser/axe checks and a real screen-reader
+  check of announcements remain the integration/GUI work package D9's remit;
+  this package verifies DOM structure, focus and timing in component tests.

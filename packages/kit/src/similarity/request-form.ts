@@ -58,6 +58,10 @@ export function buildSearchRequest(input: KitRequestInput) {
     };
 }
 
+/**
+ * `ranked` is the profile the shown list was re-ranked with; it equals the applied
+ * profile when no local re-ranking happened, in particular whenever `result.pool` is null.
+ */
 export function buildExplanationRequest(input: KitRequestInput & { ranked: KitProfile, patientId: string }): KitExplanationRequest {
     const rerank: Record<string, unknown> = {};
 

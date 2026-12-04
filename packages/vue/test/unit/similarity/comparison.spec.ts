@@ -7,6 +7,7 @@ import {
 import { flushPromises } from '@vue/test-utils';
 import type { ExplanationResult } from '@dnpm-dip/http-kit';
 import { buildExplanationRequest } from '@dnpm-dip/kit';
+import * as httpKit from '@dnpm-dip/http-kit';
 import { createSimilarityRegistry } from '../../../src/components/similarity/registry';
 import { createSimilarityWorkspaceStore } from '../../../src/stores/similarity-workspace/module';
 import { apiFor, cases } from './helpers';
@@ -158,6 +159,90 @@ describe.each(cases)('G1.8/G1.17 comparison $name', (fixture) => {
         held.resolve(response);
         await pending;
         expect(store.comparison.value).toBeNull();
+    });
+    it('closes on config failure after opening and ignores the late explanation (M3)', async () => {
+        const {
+            store,
+            api,
+            row,
+            response,
+        } = await setup();
+        const held = Promise.withResolvers<ExplanationResult>();
+
+        api.explain.mockReturnValueOnce(held.promise);
+
+        const opening = store.openComparison(row);
+        const { api: failingAPI } = apiFor(fixture);
+
+        failingAPI.getConfig.mockRejectedValue({ status: 500 });
+        await store.load(failingAPI, fixture.config.useCase === 'MTB' ? 'RD' : 'MTB', 'another-patient');
+        expect(failingAPI.getConfig).toHaveBeenCalled();
+        expect(store.status.value).toBe('error');
+        expect(store.comparison.value).toBeNull();
+        held.resolve(response); await opening;
+        expect(store.comparison.value).toBeNull();
+    });
+    it('keeps B ready when A answers last', async () => {
+        const {
+            store,
+            api,
+            row,
+            response,
+        } = await setup();
+        const held = Promise.withResolvers<ExplanationResult>();
+        const second = { ...row, patientId: 'second-candidate' };
+
+        api.explain.mockReturnValueOnce(held.promise);
+
+        const opening = store.openComparison(row);
+
+        api.explain.mockResolvedValueOnce({ ...response, row: { ...response.row, patientId: second.patientId } });
+        await store.openComparison(second);
+        expect(store.comparison.value?.row.patientId).toBe(second.patientId);
+        expect(store.comparison.value?.status).toBe('ready');
+        held.resolve(response); await opening;
+        expect(store.comparison.value?.row.patientId).toBe(second.patientId);
+        expect(store.comparison.value?.explained?.patientId).toBe(second.patientId);
+        expect(store.comparison.value?.status).toBe('ready');
+    });
+    it('opens the clicked row with an error when parsing its request fails', async () => {
+        const {
+            store,
+            api,
+            row,
+            response,
+        } = await setup();
+        const held = Promise.withResolvers<ExplanationResult>();
+
+        api.explain.mockReturnValueOnce(held.promise);
+
+        const opening = store.openComparison(row);
+        const previous = store.comparison.value!;
+        const second = { ...row, patientId: 'second-candidate' };
+        const parser = vi.spyOn(httpKit, 'parseExplanationRequest').mockImplementation(() => {
+            throw new Error('Invalid request');
+        });
+
+        try {
+            await store.openComparison(second);
+            expect(store.comparison.value?.row.patientId).toBe(second.patientId);
+            expect(store.comparison.value?.status).toBe('error');
+            expect(store.comparison.value?.message).toContain('Laden des Vergleichs fehlgeschlagen');
+            expect(previous.status).toBe('loading');
+            held.resolve(response); await opening;
+            expect(store.comparison.value?.row.patientId).toBe(second.patientId);
+            expect(store.comparison.value?.status).toBe('error');
+        } finally {
+            parser.mockRestore();
+        }
+    });
+    it('opens an error for the clicked row when the search context is missing', async () => {
+        const { store, row } = await setup();
+
+        store.ranked.value = null;
+        await store.openComparison(row);
+        expect(store.comparison.value?.row).toEqual(row);
+        expect(store.comparison.value?.status).toBe('error');
     });
     it.each(['search-first', 'explanation-first'])('keeps the captured row and request on result adoption: %s', async (order) => {
         const {

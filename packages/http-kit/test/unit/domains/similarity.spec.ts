@@ -182,12 +182,19 @@ describe('similarity wire contract', () => {
         const explanation = read(name.startsWith('unseen') ? `${name}-explanation.json` : `${name}-explanation-result.json`);
         const search = read(name.startsWith('unseen') ? `${name}.json` : `${name}-search-result.json`);
         const result = search.result ?? search;
+        const rerankValues = name.startsWith('unseen') ? {} : read(`${name}-explanation-request.json`).rerank;
+        const ranked = { ...result.request, parameters: { ...result.request.parameters, ...rerankValues } };
+
+        expect(explanation.request).toEqual(ranked);
+        expect(Object.keys(explanation.request)).toEqual(Object.keys(ranked));
+        expect(Object.keys(explanation.request.parameters)).toEqual(Object.keys(ranked.parameters));
+
         let rows = result.results;
 
         if (name === 'mtb') {
             const descriptor = read('mtb-config.json').metrics.find((metric: { id: string }) => metric.id === result.metric)!;
 
-            rows = rerank(result.pool, explanation.request, descriptor, weightedSumAggregator);
+            rows = rerank(result.pool, ranked, descriptor, weightedSumAggregator);
         }
 
         expect(toCompactRow(explanation.row)).toEqual(rows.find((row: { patientId: string }) => row.patientId === explanation.row.patientId));
@@ -464,7 +471,7 @@ describe('SimilarityAPI', () => {
         expect(await api.explain(request)).toEqual(result);
         expect(client.requests[0]?.method).toBe('POST');
         expect(new URL(client.requests[0]!.url).pathname).toBe(`/${uc}/similarity/explanations`);
-        expect(client.requests[0]?.body).toEqual(request);
+        expect(`${JSON.stringify(client.requests[0]?.body, null, 2)}\n`).toBe(readFileSync(join(directory, `${uc}-explanation-request.json`), 'utf8'));
         expect(JSON.stringify(request)).toBe(before);
     });
 

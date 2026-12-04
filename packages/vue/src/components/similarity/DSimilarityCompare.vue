@@ -42,17 +42,35 @@ onMounted(() => {
     previous = document.activeElement as HTMLElement; dialog.value?.focus();
 });
 onUnmounted(() => {
-    if (previous?.isConnected) {
-        previous.focus();
-    } else {
-        document.querySelector<HTMLElement>('section[aria-label="Ähnliche Patienten"]')?.focus();
+    const target = previous?.isConnected ? previous :
+        document.querySelector<HTMLElement>('section[aria-label="Ähnliche Patienten"]') ??
+        document.querySelector<HTMLElement>('main[aria-label="Ähnliche Patienten"] :is(h1, h2)[tabindex="-1"]') ??
+        document.querySelector<HTMLElement>('main');
+
+    if (target?.tagName === 'MAIN' && !target.hasAttribute('tabindex')) {
+        target.tabIndex = -1;
     }
+
+    target?.focus();
 });
 
 const announcement = ref('');
+const announcementReady = ref(false);
+let announcementTimer: ReturnType<typeof setTimeout>;
 
-watch(() => [props.comparison.status, props.comparison.message], async () => {
+onMounted(() => {
+    announcementTimer = setTimeout(() => {
+        announcementReady.value = true;
+    }, 100);
+});
+onUnmounted(() => clearTimeout(announcementTimer));
+
+watch(() => [props.comparison.status, props.comparison.message, announcementReady.value], async () => {
     await nextTick();
+
+    if (!announcementReady.value) {
+        return;
+    }
 
     const texts = {
         loading: 'Vergleich wird geladen …',
@@ -155,6 +173,12 @@ function keyboard(event: KeyboardEvent) {
                 class="space-y-4"
                 :aria-busy="comparison.status === 'loading'"
             >
+                <p
+                    v-if="comparison.status === 'loading' || comparison.status === 'ready'"
+                    aria-hidden="true"
+                >
+                    {{ comparison.status === 'loading' ? 'Vergleich wird geladen …' : 'Vergleich geladen' }}
+                </p>
                 <template v-if="comparison.status === 'ready' && comparison.explained">
                     <section v-if="comparison.explained.explanation">
                         <h3 class="section-label">

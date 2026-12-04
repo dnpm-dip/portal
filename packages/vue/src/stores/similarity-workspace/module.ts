@@ -473,6 +473,10 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         const stale = 'Die Daten haben sich seit der Suche geändert. Bitte neu suchen.';
 
         try {
+            if (!client || !captured.request || !captured.ranked) {
+                throw new Error('Suchprofil nicht verfügbar');
+            }
+
             const response = await retry(() => client.explain(parseExplanationRequest(captured.request)), () => token === comparisonToken);
 
             if (token !== comparisonToken) {
@@ -506,12 +510,24 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         }
     }
     async function openComparison(row: CompactRow) {
+        const token = ++comparisonToken;
+        const captured: Comparison = {
+            row: structuredClone(toRaw(row)),
+            request: null,
+            ranked: ranked.value ? structuredClone(ranked.value) : null,
+            status: 'loading',
+            explained: null,
+            message: '',
+        };
+
+        comparison.value = captured;
+
         try {
             if (!api || !descriptor.value || !applied.value || !ranked.value || !config.value || !result.value) {
-                return;
+                throw new Error('Suchprofil nicht verfügbar');
             }
 
-            const request = parseExplanationRequest(buildExplanationRequest({
+            captured.request = parseExplanationRequest(buildExplanationRequest({
                 useCase,
                 indexPatientId: patientId,
                 descriptor: descriptor.value,
@@ -522,18 +538,11 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
                 patientId: row.patientId,
             }));
 
-            await fetchComparison({
-                row: structuredClone(toRaw(row)),
-                request,
-                ranked: structuredClone(ranked.value),
-                status: 'loading',
-                explained: null,
-                message: '',
-            });
+            await fetchComparison(captured);
         } catch (error) {
-            if (comparison.value) {
+            if (token === comparisonToken) {
                 comparison.value = {
-                    ...comparison.value,
+                    ...captured,
                     status: 'error',
                     message: errorText(error, 'Laden des Vergleichs'),
                 };
@@ -542,7 +551,11 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
     }
     async function retryComparison() {
         if (comparison.value) {
-            await fetchComparison(comparison.value);
+            if (comparison.value.request) {
+                await fetchComparison(comparison.value);
+            } else {
+                await openComparison(comparison.value.row);
+            }
         }
     }
     function reset() {

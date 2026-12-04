@@ -131,7 +131,7 @@ function marker(tone: string) {
             ref="counterMeasure"
             class="overflow-chip"
             aria-hidden="true"
-        >+{{ collections.flat().length }}</span>
+        />
         <span
             v-if="collections.flat().length > visibleCount"
             class="shrink-0"

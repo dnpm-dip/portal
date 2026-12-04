@@ -80,6 +80,10 @@ it('fits chips by available width, counts overflow, and remeasures on resize', a
         })),
     };
     const { wrapper } = mountComponent(DSimilarityRowItems, { items: [explanation] });
+
+    // Vue owns no text child in this span: only measure() fills it.
+    expect(wrapper.get('[aria-hidden=true]').text()).toBe('');
+
     let width = 400;
 
     Object.defineProperty(wrapper.element, 'clientWidth', { get: () => width });
@@ -134,11 +138,11 @@ it('keeps matched pairs first and one-sided items closed in response order', () 
         relation: null,
         score: null,
         inRow: false,
-        group: null,
+        group: 'Shared group',
     });
     const { wrapper } = mountComponent(DSimilarityGenericExplanation, {
         explanation: {
-            matches: [match(null, feature('Zuerst')), match(feature('Paar A'), feature('Paar B')), match(feature('Danach'), null)],
+            matches: [match(null, feature('Zuerst')), match(feature('Paar A'), feature('Paar B')), match(feature('Danach'), null), match(feature('Paar C'), feature('Paar D'))],
             facts: [],
             notes: [{
                 code: 'note',
@@ -154,9 +158,11 @@ it('keeps matched pairs first and one-sided items closed in response order', () 
 
     expect(details.attributes('open')).toBeUndefined();
     expect(details.get('summary').text()).toBe('nur bei einem Patienten: 2');
+    expect(wrapper.findAll('h4').map((heading) => heading.text())).toEqual(['Shared group', 'Shared group']);
     expect(details.findAll('[data-tone]').map((el) => el.text())).toEqual(['– / Zuerst', 'Danach / –']);
     expect(wrapper.findAll('[data-tone]').map((el) => el.text())).toEqual([
         'Paar A / Paar B',
+        'Paar C / Paar D',
         '– / Zuerst',
         'Danach / –',
         'Notiz nach den Matches',
