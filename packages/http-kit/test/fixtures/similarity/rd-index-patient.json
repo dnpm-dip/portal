@@ -1,76 +1,98 @@
 {
-  "contract": "v0",
+  "contract": "v0.2",
+  "useCase": "RD",
+  "patientId": "RD-Q1",
+  "metric": "dip-rd-v0",
   "resources": {
-    "roleTable": "0.1.0-initial",
-    "icd10Blocks": "v0",
-    "hpo": "v0",
-    "hgnc": "2026-01"
+    "hpo": "2026-09-01",
+    "hgnc": "record-display"
   },
+  "defaultPreset": "MATCHMAKING",
   "request": {
-    "contract": "v0",
-    "useCase": "RD",
-    "indexPatientId": "rd-Q1",
-    "indexEvent": "CURRENT",
-    "preset": "DIAGNOSE_ME",
-    "weights": {
-      "diagnosis": 0,
-      "phenotype": 3,
-      "genotype": 2,
-      "clinical": 1
-    },
-    "phenotypeMode": "SYMMETRIC",
-    "genotypeMaxRung": 2,
-    "pools": {
-      "solved": true,
-      "unsolved": false
-    },
-    "matchmaking": false,
-    "clinicalSwitches": {
-      "age": true,
-      "sex": true
+    "metric": "dip-rd-v0",
+    "preset": "MATCHMAKING",
+    "parameters": {
+      "weight.diagnosis": 0,
+      "weight.phenotype": 2,
+      "phenotype.mode": "ONE_SIDED",
+      "phenotype.excludedTerms": [],
+      "weight.genotype": 3,
+      "genotype.maxRung": 2,
+      "matchmaking": true,
+      "weight.clinical": 1,
+      "clinical.age": true,
+      "clinical.sex": true,
+      "allModalitiesMustMatch": false,
+      "pools.solved": false,
+      "pools.unsolved": true
     },
     "featureStates": {},
-    "allModalitiesMustMatch": false,
-    "minLabel": "NONE",
-    "limit": 50,
-    "excludedTerms": []
+    "minLabel": "LOW",
+    "limit": 50
+  },
+  "presetFeatureStates": {
+    "SAME_DIAGNOSIS": {}
   },
   "queryFeatures": [
     {
-      "id": "ph:HP:0001250",
+      "id": "ph:T:S1.M1.L1",
       "modality": "phenotype",
-      "display": "Seizure",
-      "state": "ON"
+      "display": "Fixture term S1.M1.L1",
+      "group": null,
+      "state": "ON",
+      "active": true,
+      "settable": true,
+      "extra": null
     },
     {
-      "id": "ph:HP:0001263",
+      "id": "ph:T:S1.M2.L1",
       "modality": "phenotype",
-      "display": "Global developmental delay",
-      "state": "ON"
+      "display": "Fixture term S1.M2.L1",
+      "group": null,
+      "state": "ON",
+      "active": true,
+      "settable": true,
+      "extra": null
     },
     {
-      "id": "ph:HP:0001257",
+      "id": "ph:T:S2.M1.L1",
       "modality": "phenotype",
-      "display": "Spasticity",
-      "state": "ON"
+      "display": "Fixture term S2.M1.L1",
+      "group": null,
+      "state": "ON",
+      "active": true,
+      "settable": true,
+      "extra": null
     },
     {
-      "id": "ge:SCN1A|c.4933C>T",
+      "id": "ge:SCN1A|c.1A>G",
       "modality": "genotype",
-      "display": "SCN1A c.4933C>T",
-      "state": "ON"
+      "display": "SCN1A c.1A>G",
+      "group": "SCN1A",
+      "state": "ON",
+      "active": true,
+      "settable": true,
+      "extra": null
     },
     {
       "id": "clin:age",
       "modality": "clinical",
-      "display": "Beginn 1–5 Jahre",
-      "state": "ON"
+      "display": "1-5",
+      "group": null,
+      "state": "ON",
+      "active": true,
+      "settable": true,
+      "extra": null
     },
     {
       "id": "clin:sex",
       "modality": "clinical",
-      "display": "weiblich",
-      "state": "ON"
+      "display": "Weiblich",
+      "group": null,
+      "state": "ON",
+      "active": true,
+      "settable": true,
+      "extra": null
     }
   ],
   "queryAssessable": {
@@ -79,47 +101,44 @@
     "genotype": true,
     "clinical": true
   },
-  "warnings": [],
-  "overview": {
-    "hits": 3,
-    "byVerificationStatus": {
-      "confirmed": 3
-    },
-    "topDiagnoses": [
-      {
-        "code": "ORPHA:33069",
-        "display": "Dravet-Syndrom",
-        "system": "Orphanet",
-        "count": 3
-      }
-    ],
-    "topGenes": [
-      {
-        "code": "SCN1A",
-        "display": "SCN1A",
-        "system": "HGNC",
-        "count": 3
-      }
-    ]
-  },
-  "patient": {
-    "patientId": "rd-Q1",
-    "summary": {
-      "sex": {
-        "code": "female",
-        "display": "weiblich"
-      },
-      "vitalStatus": {
-        "code": "alive",
-        "display": "lebend"
-      },
-      "managingSite": "Universitätsklinikum Beispielstadt",
-      "ageBand": "1-5",
-      "diagnosis": [],
-      "genes": [
-        "SCN1A"
+  "labelLegend": "Hoch: kompatibles gemeinsames Gen und mindestens mittlere Phänotyp-Evidenz. Mittel: kompatibles gemeinsames Gen. Gering: gemeinsames Gen ohne kompatiblen Erbgang.",
+  "warnings": [
+    {
+      "code": "UNKNOWN_TERMS",
+      "text": "Unbekannte HPO-Begriffe wurden ignoriert.",
+      "items": [
+        "T:S9.M9.L9"
       ]
     }
-  },
-  "defaultPreset": "DIAGNOSE_ME"
+  ],
+  "patient": {
+    "ageYears": null,
+    "ageBand": "1-5",
+    "sex": {
+      "code": "female",
+      "display": "Weiblich"
+    },
+    "vitalStatus": {
+      "code": "alive",
+      "display": "Lebend"
+    },
+    "managingSite": null,
+    "mainDiagnosis": null,
+    "diagnoses": [
+      {
+        "system": "ICD10GM",
+        "code": "G40.9",
+        "display": "Epilepsie, nicht näher bezeichnet"
+      }
+    ],
+    "verificationStatus": {
+      "code": "unconfirmed",
+      "display": "Nicht bestätigt"
+    },
+    "lastRecommendation": null,
+    "bestResponse": null,
+    "genes": [
+      "SCN1A"
+    ]
+  }
 }

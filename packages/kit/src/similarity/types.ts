@@ -1,48 +1,86 @@
-/** Structural contracts: this package intentionally has no HTTP dependency. */
-export type WeightStep = 0 | 1 | 2 | 3;
-export type MatchLabel = 'NONE' | 'LOW' | 'MEDIUM' | 'HIGH';
-export type SortMode = 'LABEL' | 'SCORE';
-export type Modality = 'entity' | 'molecular' | 'biomarker' | 'therapy' | 'clinical' | 'diagnosis' | 'phenotype' | 'genotype';
-export type WeightProfile = {
-    useCase: 'MTB' | 'RD',
-    weights: Partial<Record<Modality, WeightStep>>,
-    minLabel?: 'LOW' | 'NONE',
-    limit?: number,
-    allModalitiesMustMatch?: boolean,
-    preset?: string,
-    sortMode?: SortMode
+/** Structural subsets of the transport contract; kit has no HTTP dependency. */
+export type KitParameter = {
+    id: string,
+    kind: string,
+    modality: string | null,
+    default: unknown
 };
-export type ModalityScore = {
+export type KitDescriptor = {
+    id: string,
+    modalities: { id: string }[],
+    parameters: KitParameter[],
+    presets: {
+        id: string,
+        sortMode: 'LABEL' | 'SCORE',
+        values: Record<string, unknown>
+    }[],
+    labels: { id: string, rank: number }[],
+    defaultMinLabel: string,
+    aggregation: {
+        kind: string,
+        stepWeights: number[] | null,
+        poolListSize: number | null,
+        localRerankBlockedBy: string[]
+    }
+};
+export type KitProfile = {
+    metric: string,
+    preset: string,
+    parameters: Record<string, unknown>,
+    featureStates: Record<string, string>,
+    minLabel: string,
+    limit: number
+};
+export type KitModalityScore = {
+    modality: string,
     s: number | null,
     g: number | null,
-    assessable: boolean
+    assessable: boolean,
+    step: number | null,
+    w: number | null,
+    contribution: number | null
 };
-export type RankRow = {
+export type KitRow = {
     patientId: string,
-    label: MatchLabel,
-    S: number,
-    C: number,
     rank: number,
-    modalities: Partial<Record<Modality, ModalityScore>>
+    label: string,
+    S: number,
+    C: number | null,
+    modalities: KitModalityScore[]
 };
-export type RankPool<T extends RankRow = RankRow> = {
+export type KitPool<T extends KitRow = KitRow> = {
     entries: T[],
-    tau: Partial<Record<Modality, number>>,
-    tieOverflow: Partial<Record<Modality, number>>,
-    outsideCounts: Record<MatchLabel, number>
+    outsideByLabel: Record<string, number>,
+    aggregation: Record<string, unknown> | null
 };
-export const modalityOrder: Record<WeightProfile['useCase'], readonly Modality[]> = {
-    MTB: ['entity', 'molecular', 'biomarker', 'therapy', 'clinical'],
-    RD: ['diagnosis', 'phenotype', 'genotype', 'clinical'],
-};
-export const labelOrder: Record<MatchLabel, number> = {
-    NONE: 0,
-    LOW: 1,
-    MEDIUM: 2,
-    HIGH: 3,
+export type KitResult = { pool: KitPool | null };
+export type KitProfileOverrides = Partial<Omit<KitProfile, 'metric' | 'preset'>>;
+export type KitRequestInput = {
+    contract?: string,
+    useCase: 'MTB' | 'RD',
+    indexPatientId: string,
+    descriptor: KitDescriptor,
+    profile: KitProfile,
+    filters?: KitParameter[],
+    queryFeatures: readonly { id: string }[],
+    afterPresetChange?: boolean
 };
 
-export type ProfileOverrides<T> = {
-    [K in keyof T]?: T[K] extends readonly unknown[] ? T[K] : T[K] extends object ? Partial<T[K]> : T[K]
-};
+// The public interface name is fixed by Pluggable-Metrics section 5.
+// eslint-disable-next-line @typescript-eslint/naming-convention
+export interface Aggregator {
+    kind: string;
+    aggregate(row: KitRow, profile: KitProfile, descriptor: KitDescriptor): {
+        S: number | null,
+        C: number | null,
+        perModality: { w: number | null, contribution: number | null }[]
+    };
+    needsRequery(prev: KitProfile, next: KitProfile, result: KitResult, descriptor: KitDescriptor): boolean;
+    bound?(pool: KitPool, profile: KitProfile, descriptor: KitDescriptor): number;
+}
+// eslint-disable-next-line @typescript-eslint/naming-convention
+export interface AggregatorRegistry {
+    register(aggregator: Aggregator): void;
+    get(kind: string): Aggregator;
+}
 

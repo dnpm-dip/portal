@@ -19,8 +19,9 @@ export class SimilarityAPI extends BaseAPI<{ useCase: string }> implements ISimi
         return response.data;
     }
 
-    async getIndexPatient(patientId: string): Promise<IndexPatientView> {
-        const response = await this.client.get(`${this.options.useCase}/similarity/patients/${encodeURIComponent(patientId)}`);
+    async getIndexPatient(patientId: string, metric?: string): Promise<IndexPatientView> {
+        const query = typeof metric === 'undefined' ? '' : `?metric=${encodeURIComponent(metric)}`;
+        const response = await this.client.get(`${this.options.useCase}/similarity/patients/${encodeURIComponent(patientId)}${query}`);
 
         return response.data;
     }

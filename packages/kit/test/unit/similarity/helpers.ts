@@ -1,0 +1,90 @@
+import { weightedSumAggregator } from '../../../src';
+import type {
+    KitDescriptor,
+    KitPool,
+    KitProfile,
+    KitRow,
+} from '../../../src';
+
+export function descriptor(modalities = ['entity', 'molecular', 'biomarker', 'therapy', 'clinical']): KitDescriptor {
+    return {
+        id: 'test',
+        modalities: modalities.map((id) => ({ id })),
+        parameters: modalities.map((id) => ({
+            id: `weight.${id}`,
+            kind: 'WEIGHT_STEP',
+            modality: id,
+            default: 1,
+        })),
+        presets: [{
+            id: 'test-preset',
+            sortMode: 'LABEL',
+            values: {},
+        }],
+        labels: [{ id: 'HIGH', rank: 3 }, { id: 'MEDIUM', rank: 2 }, { id: 'LOW', rank: 1 }, { id: 'NONE', rank: 0 }],
+        defaultMinLabel: 'LOW',
+        aggregation: {
+            kind: 'WEIGHTED_SUM',
+            stepWeights: [0, 1, 3, 5],
+            poolListSize: 200,
+            localRerankBlockedBy: ['blocking'],
+        },
+    };
+}
+export function profile(steps = [2, 3, 2, 0, 1], d = descriptor()): KitProfile {
+    return {
+        metric: d.id,
+        preset: d.presets[0]!.id,
+        parameters: Object.fromEntries(d.modalities.map(({ id }, i) => [`weight.${id}`, steps[i]!])),
+        featureStates: {},
+        minLabel: 'NONE',
+        limit: 50,
+    };
+}
+export function row(id: string, values: (number | null)[], label = 'HIGH', p = profile(), d = descriptor()): KitRow {
+    const result = {
+        patientId: id,
+        rank: 1,
+        label,
+        S: 0,
+        C: 0,
+        modalities: d.modalities.map(({ id: modality }, i) => ({
+            modality,
+            s: values[i] ?? null,
+            g: values[i] ?? null,
+            assessable: values[i] != null,
+            step: p.parameters[`weight.${modality}`] as number,
+            w: null,
+            contribution: null,
+        })),
+    };
+    const scores = weightedSumAggregator.aggregate(result, p, d);
+
+    return {
+        ...result,
+        S: scores.S!,
+        C: scores.C,
+    };
+}
+export function pool(entries: KitRow[] = [], d = descriptor()): KitPool {
+    return {
+        entries,
+        outsideByLabel: Object.fromEntries(d.labels.map(({ id }) => [id, 0])),
+        aggregation: {
+            scoreListSize: entries.length,
+            lists: d.modalities.map(({ id }) => ({
+                modality: id,
+                size: 0,
+                tau: 0,
+                tieOverflow: 0,
+            })),
+        },
+    };
+}
+export function randomGenerator(seed: number) {
+    return () => {
+        seed = (seed * 16807) % 2147483647;
+
+        return seed / 2147483647;
+    };
+}

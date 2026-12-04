@@ -1,330 +1,364 @@
 import { z } from 'zod';
 
 export const useCaseSchema = z.enum(['MTB', 'RD']);
-export const modalitySchema = z.enum(['entity', 'molecular', 'biomarker', 'therapy', 'clinical', 'diagnosis', 'phenotype', 'genotype']);
-export const weightStepSchema = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
-export const matchLabelSchema = z.enum(['HIGH', 'MEDIUM', 'LOW', 'NONE']);
 export const sortModeSchema = z.enum(['LABEL', 'SCORE']);
 export const featureStateSchema = z.enum(['ON', 'MUST', 'IGNORE']);
-export const presetNameSchema = z.enum([
-    'MUTATION_EXACT', 
-    'GENE_PATHWAY', 
-    'TUMOUR_AGNOSTIC', 
-    'THERAPY_COURSE', 
-    'BALANCED', 
-    'DIAGNOSE_ME', 
-    'MATCHMAKING', 
-    'SAME_DIAGNOSIS',
-]);
-export const entityGranularitySchema = z.enum(['CODE', 'CATEGORY', 'BLOCK']);
-export const therapyGranularitySchema = z.enum(['EXACT', 'ATC4']);
-export const phenotypeModeSchema = z.enum(['SYMMETRIC', 'ONE_SIDED']);
-export const molecularKindSchema = z.enum(['SNV', 'RESISTANCE', 'CNV_AMP', 'CNV_LOSS', 'FUSION']);
+export const canonicalFeatureStateSchema = z.enum(['MUST', 'IGNORE']);
+export const parameterKindSchema = z.string();
+export const aggregationKindSchema = z.string();
+export const visibilitySchema = z.enum(['USER', 'ADVANCED', 'HIDDEN']);
+export const constraintKindSchema = z.enum(['AT_LEAST_ONE_TRUE']);
+export const scaleKindSchema = z.enum(['UNIT_INTERVAL', 'PERCENTILE', 'NONE']);
+export const labelToneSchema = z.enum(['NONE', 'LOW', 'MEDIUM', 'HIGH']);
+export const relationToneSchema = z.enum(['EXACT', 'PARTIAL', 'NONE', 'CONFLICT']);
+export const noteToneSchema = z.enum(['INFO', 'WARN', 'CONFLICT']);
+export const diagnosisSystemSchema = z.enum(['ORPHANET', 'ICD10GM', 'ALPHA_ID_SE']);
 export const ageBandSchema = z.enum(['0-1', '1-5', '6-12', '13-17', '18-39', '40+']);
-export const verificationStatusSchema = z.enum(['confirmed', 'provisional', 'partial', 'unconfirmed']);
-export const recistSchema = z.enum(['CR', 'PR', 'MR', 'SD', 'PD']);
-export const warningSchema = z.enum(['UNKNOWN_TERMS', 'PROFILE_LOW_SPECIFICITY', 'NO_SCORED_VARIANTS']);
-const unit = z.number().min(0).max(1);
-const count = z.number().int().nonnegative();
-const rung = z.number().int().min(1).max(4);
-/** Partial modality maps allow one shared model for the two use cases. */
-export const weightsSchema = z.partialRecord(modalitySchema, weightStepSchema);
-export const codeDisplaySchema = z.object({
-    code: z.string(), 
-    display: z.string(), 
-    system: z.string().optional(), 
-});
-export const resourcesSchema = z.object({
-    roleTable: z.string(), 
-    icd10Blocks: z.string(), 
-    hpo: z.string(), 
-    hgnc: z.string(),
-});
-export const profileSettingsSchema = z.object({
-    weights: weightsSchema.optional(),
-    entityGranularity: entityGranularitySchema.optional(),
-    molecularMaxRung: rung.optional(),
-    therapyGranularity: therapyGranularitySchema.optional(),
-    tumourAgnostic: z.boolean().optional(),
-    biomarkerSwitches: z.object({
-        tmb: z.boolean(), 
-        msi: z.boolean(), 
-        hrd: z.boolean(), 
-    }).optional(),
-    clinicalSwitches: z.object({
-        age: z.boolean(), 
-        sex: z.boolean(), 
-        ecog: z.boolean().optional(), 
-    }).optional(),
-    featureStates: z.record(z.string(), featureStateSchema).optional(),
-    phenotypeMode: phenotypeModeSchema.optional(),
-    genotypeMaxRung: z.union([z.literal(1), z.literal(2)]).optional(),
-    pools: z.object({ solved: z.boolean(), unsolved: z.boolean() }).optional(),
-    matchmaking: z.boolean().optional(),
-    excludedTerms: z.array(z.string()).optional(),
-    allModalitiesMustMatch: z.boolean().optional(),
-    minLabel: z.enum(['LOW', 'NONE']).optional(),
-    limit: z.number().int().min(1).max(200).optional(),
-});
-export const searchRequestSchema = profileSettingsSchema.extend({
-    contract: z.literal('v0'),
-    useCase: useCaseSchema,
-    indexPatientId: z.string(),
-    indexEvent: z.literal('CURRENT'),
-    preset: presetNameSchema,
-});
-export const presetSchema = profileSettingsSchema.extend({
-    name: presetNameSchema,
-    display: z.string(),
-    weights: weightsSchema,
-    sortMode: sortModeSchema,
-});
-export const similarityConfigSchema = z.object({
-    contract: z.literal('v0'),
-    useCase: useCaseSchema,
-    resources: resourcesSchema,
-    steps: z.tuple([z.literal(0), z.literal(1), z.literal(3), z.literal(5)]),
-    modalities: z.array(modalitySchema),
-    presets: z.array(presetSchema),
-});
-export const queryFeatureSchema = z.object({
-    id: z.string(),
-    modality: modalitySchema,
-    display: z.string(),
-    state: featureStateSchema,
-    kind: molecularKindSchema.optional(),
-    allele: z.string().optional(),
-    alleleGroup: z.string().nullable().optional(),
-});
-export const molecularFeatureSchema = z.object({
-    gene: codeDisplaySchema, 
-    kind: molecularKindSchema, 
-    allele: z.string(), 
-    alleleGroup: z.string().nullable(), 
-    display: z.string(),
-});
-export const molecularMatchSchema = z.object({
-    queryFeature: molecularFeatureSchema, 
-    candidateFeature: molecularFeatureSchema, 
-    rung, 
-    lambda: unit,
-});
-export const mtbEntityDetailSchema = z.object({
-    type: z.literal('mtb-entity'),
-    queryCode: codeDisplaySchema.nullable(),
-    candidateCode: codeDisplaySchema.nullable(),
-    rung: z.number().int().min(1).max(3).nullable(),
-    accepted: z.boolean(),
-    concordant: z.boolean(),
-});
-export const mtbMolecularDetailSchema = z.object({
-    type: z.literal('mtb-molecular'),
-    O: z.number().nonnegative(),
-    selfQ: count,
-    selfP: count,
-    matches: z.array(molecularMatchSchema),
-    unmatchedQuery: z.array(molecularFeatureSchema),
-    candidateOnly: z.array(molecularFeatureSchema),
-    unscored: z.array(z.object({
-        gene: codeDisplaySchema, 
-        kind: z.string(), 
-        allele: z.string(), 
-        display: z.string(), 
-    })),
-    bestRung: rung.nullable(),
-});
-export const biomarkerPartSchema = z.object({
-    queryClass: z.enum(['low', 'intermediate', 'high', 'stable', 'unstable', 'msi-low']).nullable(),
-    candidateClass: z.enum(['low', 'intermediate', 'high', 'stable', 'unstable', 'msi-low']).nullable(),
-    used: z.boolean(),
-    equal: z.boolean(),
-});
-export const mtbBiomarkerDetailSchema = z.object({
-    type: z.literal('mtb-biomarker'),
-    tmb: biomarkerPartSchema,
-    msi: biomarkerPartSchema,
-    hrd: biomarkerPartSchema,
-    definingShared: z.array(z.enum(['tmb', 'msi', 'hrd'])),
-});
-export const therapyCodeSchema = codeDisplaySchema.extend({ originalCodes: z.array(codeDisplaySchema) });
-export const mtbTherapyDetailSchema = z.object({
-    type: z.literal('mtb-therapy'),
-    granularity: therapyGranularitySchema,
-    shared: z.array(therapyCodeSchema),
-    queryOnly: z.array(therapyCodeSchema),
-    candidateOnly: z.array(therapyCodeSchema),
-});
-export const clinicalPartSchema = z.object({
-    queryValue: z.union([z.number(), codeDisplaySchema, ageBandSchema]).nullable(),
-    candidateValue: z.union([z.number(), codeDisplaySchema, ageBandSchema]).nullable(),
-    s: unit.nullable(),
-    used: z.boolean(),
-});
-export const mtbClinicalDetailSchema = z.object({
-    type: z.literal('mtb-clinical'), 
-    age: clinicalPartSchema, 
-    sex: clinicalPartSchema, 
-    ecog: clinicalPartSchema,
-});
-export const rdClinicalDetailSchema = z.object({
-    type: z.literal('rd-clinical'), 
-    age: clinicalPartSchema, 
-    sex: clinicalPartSchema, 
-});
-export const phenotypeTermMatchSchema = z.object({
-    queryTerm: codeDisplaySchema, 
-    candidateTerm: codeDisplaySchema.nullable(), 
-    commonAncestor: codeDisplaySchema.nullable(), 
-    IC: z.number().nonnegative(),
-});
-export const rdPhenotypeDetailSchema = z.object({
-    type: z.literal('rd-phenotype'),
-    mode: phenotypeModeSchema,
-    s: unit.nullable(),
-    dirQP: unit.nullable(),
-    dirPQ: unit.nullable().optional(),
-    negLog10p: z.number().nonnegative().nullable(),
-    level: matchLabelSchema,
-    nullBucket: z.string().nullable(),
-    perQueryTerm: z.array(phenotypeTermMatchSchema),
-    exclusionConflicts: z.array(z.object({ queryTerm: codeDisplaySchema, candidateTerm: codeDisplaySchema })),
-});
-export const genotypeVariantSchema = z.object({
-    alleleKey: z.string(),
-    proteinChange: z.string().nullable(),
-    zygosity: z.enum(['heterozygous', 'homozygous', 'hemizygous', 'comp-het']).nullable(),
-    acmgClass: z.enum(['1', '2', '3', '4', '5']).nullable(),
-    modeOfInheritance: z.array(codeDisplaySchema),
-});
-export const rdGenotypeDetailSchema = z.object({
-    type: z.literal('rd-genotype'),
-    gene: codeDisplaySchema.nullable(),
-    rung: z.union([z.literal(1), z.literal(2)]).nullable(),
-    compatible: z.boolean(),
-    biallelicRequired: z.boolean(),
-    queryVariants: z.array(genotypeVariantSchema),
-    candidateVariants: z.array(genotypeVariantSchema),
-});
-export const rdDiagnosisDetailSchema = z.object({
-    type: z.literal('rd-diagnosis'),
-    queryCodes: z.array(codeDisplaySchema),
-    candidateCodes: z.array(codeDisplaySchema),
-    sharedCodes: z.array(codeDisplaySchema),
-    verificationStatus: verificationStatusSchema,
-});
-export const modalityDetailSchema = z.discriminatedUnion('type', [
-    mtbEntityDetailSchema, 
-    mtbMolecularDetailSchema, 
-    mtbBiomarkerDetailSchema, 
-    mtbTherapyDetailSchema, 
-    mtbClinicalDetailSchema,
-    rdPhenotypeDetailSchema, 
-    rdGenotypeDetailSchema, 
-    rdDiagnosisDetailSchema, 
-    rdClinicalDetailSchema,
-]);
-export const modalityResultSchema = z.object({
-    step: weightStepSchema,
-    w: z.union([z.literal(0), z.literal(1), z.literal(3), z.literal(5)]),
-    s: unit.nullable(),
-    assessable: z.boolean(),
-    g: unit.nullable(),
-    contribution: unit,
-    detail: modalityDetailSchema,
-});
-const summaryBase = {
-    sex: codeDisplaySchema.nullable(), 
-    vitalStatus: codeDisplaySchema.nullable(), 
-    managingSite: z.string().nullable(),
-};
-export const mtbSummarySchema = z.object({
-    ...summaryBase,
-    ageYears: z.number().nonnegative().nullable(),
-    diagnosis: codeDisplaySchema.nullable(),
-    lastRecommendation: z.object({
-        issuedOn: z.string(), 
-        medications: z.array(z.string()), 
-        levelOfEvidence: codeDisplaySchema.nullable(),
-    }).nullable(),
-    bestResponse: z.object({ code: recistSchema, date: z.string() }).nullable(),
-});
-export const rdSummarySchema = z.object({
-    ...summaryBase,
-    ageBand: ageBandSchema.nullable(),
-    diagnosis: z.array(codeDisplaySchema.extend({ verificationStatus: codeDisplaySchema.extend({ code: verificationStatusSchema }) })),
-    genes: z.array(z.string()),
-});
-export const patientSummarySchema = z.union([mtbSummarySchema, rdSummarySchema]);
-export const resultRowSchema = z.object({
-    patientId: z.string(),
-    rank: z.number().int().positive(),
-    label: matchLabelSchema,
-    S: unit,
-    C: unit,
-    summary: patientSummarySchema,
-    modalities: z.partialRecord(modalitySchema, modalityResultSchema),
-});
-export const labelCountsSchema = z.object({
-    HIGH: count, 
-    MEDIUM: count, 
-    LOW: count, 
-    NONE: count, 
-});
-export const poolSchema = z.object({
-    entries: z.array(resultRowSchema),
-    tau: z.partialRecord(modalitySchema, unit),
-    tieOverflow: z.partialRecord(modalitySchema, count),
-    outsideCounts: labelCountsSchema,
-});
-export const mtbOverviewSchema = z.object({
-    hits: count,
-    withRecommendation: count,
-    therapyStarted: count,
-    evaluable: count,
-    responders: count,
-    bestResponse: z.partialRecord(recistSchema, count),
-});
-export const countedCodeSchema = codeDisplaySchema.extend({ count });
-export const rdOverviewSchema = z.object({
-    hits: count,
-    byVerificationStatus: z.partialRecord(verificationStatusSchema, count),
-    topDiagnoses: z.array(countedCodeSchema).max(5),
-    topGenes: z.array(countedCodeSchema).max(5),
-});
-export const overviewSchema = z.union([mtbOverviewSchema, rdOverviewSchema]);
-export const responseHeaderSchema = z.object({
-    contract: z.literal('v0'),
-    resources: resourcesSchema,
-    request: searchRequestSchema,
-    matching: z.enum(['greedy', 'exact']).optional(),
-    queryFeatures: z.array(queryFeatureSchema),
-    queryAssessable: z.partialRecord(modalitySchema, z.boolean()),
-    warnings: z.array(warningSchema),
-    overview: overviewSchema,
-});
-export const indexPatientViewSchema = responseHeaderSchema.extend({
-    patient: z.object({ patientId: z.string(), summary: patientSummarySchema }),
-    defaultPreset: presetNameSchema,
-});
-export const searchResultSchema = responseHeaderSchema.extend({
-    counts: labelCountsSchema.extend({ checked: count }), 
-    pool: poolSchema, 
-    results: z.array(resultRowSchema),
-});
+export const resourcesSchema = z.record(z.string(), z.string());
+export const extraSchema = z.record(z.string(), z.unknown()).nullable();
+export const parameterValuesSchema = z.record(z.string(), z.unknown());
+export const featureStatesSchema = z.record(z.string(), canonicalFeatureStateSchema);
 
-export function parseSearchResult(json: unknown): z.infer<typeof searchResultSchema> {
-    return searchResultSchema.parse(json);
+/** Apply object strictness to supplied adapter schemas; records remain free objects. */
+function strictSchema(schema: z.ZodType): z.ZodType {
+    if (schema instanceof z.ZodObject) {
+        return z.strictObject(Object.fromEntries(Object.entries(schema.shape).map(([key, value]) => [key, strictSchema(value as z.ZodType)])));
+    }
+
+    if (schema instanceof z.ZodArray) {
+        return z.array(strictSchema(schema.element as z.ZodType));
+    }
+
+    if (schema instanceof z.ZodNullable) {
+        return strictSchema(schema.unwrap() as z.ZodType).nullable();
+    }
+
+    if (schema instanceof z.ZodUnion) {
+        return z.union(schema.options.map((option) => strictSchema(option as z.ZodType)));
+    }
+
+    return schema;
 }
 
-export const biomarkerSwitchesSchema = profileSettingsSchema.shape.biomarkerSwitches.unwrap();
-export const clinicalSwitchesSchema = profileSettingsSchema.shape.clinicalSwitches.unwrap();
-export const candidatePoolsSchema = profileSettingsSchema.shape.pools.unwrap();
-export const featureStatesSchema = profileSettingsSchema.shape.featureStates.unwrap();
-export const unscoredFeatureSchema = mtbMolecularDetailSchema.shape.unscored.element;
-export const exclusionConflictSchema = rdPhenotypeDetailSchema.shape.exclusionConflicts.element;
-export const lastRecommendationSchema = mtbSummarySchema.shape.lastRecommendation.unwrap();
-export const bestResponseSchema = mtbSummarySchema.shape.bestResponse.unwrap();
-export const rdDiagnosisSummarySchema = rdSummarySchema.shape.diagnosis.element;
-export const indexPatientSchema = indexPatientViewSchema.shape.patient;
-export const responseCountsSchema = searchResultSchema.shape.counts;
-export const modalityResultsSchema = resultRowSchema.shape.modalities;
+export function createSimilaritySchemas<
+    S extends z.ZodType = z.ZodRecord<z.ZodString, z.ZodUnknown>,
+    O extends z.ZodType = z.ZodRecord<z.ZodString, z.ZodUnknown>,
+>(options: {
+    summary?: S,
+    overview?: O,
+    strict?: boolean
+} = {}) {
+    const object = <T extends z.ZodRawShape>(shape: T) => (options.strict ? z.strictObject(shape) : z.object(shape));
+    const summary = (options.summary ?? z.record(z.string(), z.unknown())) as S;
+    const overview = (options.overview ?? z.record(z.string(), z.unknown())) as O;
+    const summarySchema = (options.strict ? strictSchema(summary) : summary) as S;
+    const overviewSchema = (options.strict ? strictSchema(overview) : overview) as O;
+    const coded = object({ code: z.string(), display: z.string() });
+    const limits = object({ maxLimit: z.number().int(), defaultLimit: z.number().int() });
+    const parameterOption = object({ value: z.unknown(), label: z.string() });
+    const enabledWhen = object({ parameter: z.string(), notEquals: z.unknown() });
+    const parameterSpec = object({
+        id: z.string(),
+        kind: parameterKindSchema,
+        modality: z.string().nullable(),
+        label: z.string(),
+        description: z.string().nullable(),
+        unit: z.string().nullable(),
+        options: z.array(parameterOption).nullable(),
+        ordered: z.boolean(),
+        min: z.number().nullable(),
+        max: z.number().nullable(),
+        step: z.number().nullable(),
+        default: z.unknown(),
+        visibility: visibilitySchema,
+        enabledWhen: enabledWhen.nullable(),
+    });
+    const constraint = object({
+        kind: constraintKindSchema,
+        parameters: z.array(z.string()),
+        text: z.string(),
+    });
+    const modality = object({
+        id: z.string(),
+        label: z.string(),
+        icon: z.string(),
+    });
+    const modalityScale = object({ kind: scaleKindSchema, text: z.string().nullable() });
+    const preset = object({
+        id: z.string(),
+        label: z.string(),
+        sortMode: sortModeSchema,
+        values: parameterValuesSchema,
+        hasDefaultFeatureStates: z.boolean(),
+    });
+    const label = object({
+        id: z.string(),
+        rank: z.number().int(),
+        text: z.string(),
+        symbol: z.string(),
+        tone: labelToneSchema,
+    });
+    const aggregation = object({
+        kind: aggregationKindSchema,
+        stepWeights: z.array(z.number().int()).nullable(),
+        poolListSize: z.number().int().nullable(),
+        localRerankBlockedBy: z.array(z.string()),
+    });
+    const featureStateSpec = object({ states: z.array(canonicalFeatureStateSchema), maxMust: z.number().int() });
+    const metricDescriptor = object({
+        id: z.string(),
+        version: z.string(),
+        label: z.string(),
+        description: z.string(),
+        exhaustive: z.boolean(),
+        modalities: z.array(modality),
+        modalityScale,
+        parameters: z.array(parameterSpec),
+        constraints: z.array(constraint),
+        presets: z.array(preset),
+        labels: z.array(label),
+        hitMinRank: z.number().int(),
+        defaultMinLabel: z.string(),
+        aggregation,
+        featureStates: featureStateSpec,
+        resources: resourcesSchema,
+    });
+    const config = object({
+        contract: z.string(),
+        useCase: useCaseSchema,
+        defaultMetric: z.string(),
+        metrics: z.array(metricDescriptor),
+        filters: z.array(parameterSpec),
+        filterConstraints: z.array(constraint),
+        limits,
+    });
+    const effectiveProfile = object({
+        metric: z.string(),
+        preset: z.string(),
+        parameters: parameterValuesSchema,
+        featureStates: featureStatesSchema,
+        minLabel: z.string(),
+        limit: z.number().int(),
+    });
+    const queryFeature = object({
+        id: z.string(),
+        modality: z.string().nullable(),
+        display: z.string(),
+        group: z.string().nullable(),
+        state: featureStateSchema,
+        active: z.boolean(),
+        settable: z.boolean(),
+        extra: extraSchema,
+    });
+    const warning = object({
+        code: z.string(),
+        text: z.string(),
+        items: z.array(z.string()),
+    });
+    const searchRequest = object({
+        contract: z.string(),
+        useCase: useCaseSchema,
+        indexPatientId: z.string(),
+        metric: z.string().nullish(),
+        preset: z.string().nullish(),
+        parameters: parameterValuesSchema,
+        featureStates: z.record(z.string(), featureStateSchema).nullish(),
+        minLabel: z.string().nullish(),
+        limit: z.number().int().nullish(),
+    });
+    const featureRef = object({
+        id: z.string().nullable(),
+        display: z.string(),
+        code: z.string().nullable(),
+        detail: z.string().nullable(),
+    });
+    const relation = object({
+        code: z.string(),
+        text: z.string(),
+        tone: relationToneSchema,
+        level: z.number().int().nullable(),
+    });
+    const match = object({
+        query: featureRef.nullable(),
+        candidate: featureRef.nullable(),
+        relation: relation.nullable(),
+        score: z.number().nullable(),
+        inRow: z.boolean(),
+        group: z.string().nullable(),
+    });
+    const fact = object({
+        key: z.string(),
+        label: z.string(),
+        query: coded.nullable(),
+        candidate: coded.nullable(),
+        score: z.number().nullable(),
+        used: z.boolean(),
+        inRow: z.boolean(),
+        group: z.string().nullable(),
+    });
+    const note = object({
+        code: z.string(),
+        text: z.string(),
+        tone: noteToneSchema,
+        inRow: z.boolean(),
+        group: z.string().nullable(),
+    });
+    const explanation = object({
+        matches: z.array(match),
+        facts: z.array(fact),
+        notes: z.array(note),
+        extra: extraSchema,
+    });
+    const modalityScore = object({
+        modality: z.string(),
+        order: z.number().int(),
+        s: z.number().nullable(),
+        g: z.number().nullable(),
+        assessable: z.boolean(),
+        step: z.number().int().nullable(),
+        w: z.number().int().nullable(),
+        contribution: z.number().nullable(),
+        explanation,
+    });
+    const row = object({
+        patientId: z.string(),
+        rank: z.number().int(),
+        label: z.string(),
+        S: z.number(),
+        C: z.number().nullable(),
+        explanation: explanation.nullable(),
+        modalities: z.array(modalityScore),
+        summary: summarySchema,
+    });
+    const counts = object({
+        checked: z.number().int(),
+        eligible: z.number().int().nullable(),
+        returned: z.number().int(),
+        byLabel: z.record(z.string(), z.number().int()).nullable(),
+    });
+    const poolList = object({
+        modality: z.string(),
+        size: z.number().int().nullable(),
+        tau: z.number().nullable(),
+        tieOverflow: z.number().int().nullable(),
+    });
+    const weightedSumPool = object({ scoreListSize: z.number().int(), lists: z.array(poolList) });
+    const pool = object({
+        entries: z.array(row),
+        outsideByLabel: z.record(z.string(), z.number().int()),
+        aggregation: extraSchema,
+    });
+    const indexPatientView = object({
+        contract: z.string(),
+        useCase: useCaseSchema,
+        patientId: z.string(),
+        metric: z.string(),
+        resources: resourcesSchema,
+        defaultPreset: z.string(),
+        request: effectiveProfile,
+        presetFeatureStates: z.record(z.string(), featureStatesSchema),
+        queryFeatures: z.array(queryFeature),
+        queryAssessable: z.record(z.string(), z.boolean()),
+        labelLegend: z.string().nullable(),
+        warnings: z.array(warning),
+        patient: summarySchema,
+    });
+    const searchResult = object({
+        contract: z.string(),
+        useCase: useCaseSchema,
+        indexPatientId: z.string(),
+        metric: z.string(),
+        resources: resourcesSchema,
+        request: effectiveProfile,
+        queryFeatures: z.array(queryFeature),
+        queryAssessable: z.record(z.string(), z.boolean()),
+        labelLegend: z.string().nullable(),
+        counts,
+        overview: overviewSchema.nullable(),
+        pool: pool.nullable(),
+        results: z.array(row),
+        warnings: z.array(warning),
+    });
+
+    return {
+        config,
+        indexPatientView,
+        searchRequest,
+        searchResult,
+        coded,
+        limits,
+        parameterOption,
+        enabledWhen,
+        parameterSpec,
+        constraint,
+        modality,
+        modalityScale,
+        preset,
+        label,
+        aggregation,
+        featureStateSpec,
+        metricDescriptor,
+        effectiveProfile,
+        queryFeature,
+        warning,
+        featureRef,
+        relation,
+        match,
+        fact,
+        note,
+        explanation,
+        modalityScore,
+        row,
+        counts,
+        poolList,
+        weightedSumPool,
+        pool,
+    };
+}
+
+export const similaritySchemas = createSimilaritySchemas();
+export const strictSimilaritySchemas = createSimilaritySchemas({ strict: true });
+export const codedSchema = similaritySchemas.coded;
+export const limitsSchema = similaritySchemas.limits;
+export const parameterOptionSchema = similaritySchemas.parameterOption;
+export const enabledWhenSchema = similaritySchemas.enabledWhen;
+export const parameterSpecSchema = similaritySchemas.parameterSpec;
+export const constraintSchema = similaritySchemas.constraint;
+export const modalitySchema = similaritySchemas.modality;
+export const modalityScaleSchema = similaritySchemas.modalityScale;
+export const presetSchema = similaritySchemas.preset;
+export const labelSchema = similaritySchemas.label;
+export const aggregationSchema = similaritySchemas.aggregation;
+export const featureStateSpecSchema = similaritySchemas.featureStateSpec;
+export const metricDescriptorSchema = similaritySchemas.metricDescriptor;
+export const effectiveProfileSchema = similaritySchemas.effectiveProfile;
+export const queryFeatureSchema = similaritySchemas.queryFeature;
+export const warningSchema = similaritySchemas.warning;
+export const featureRefSchema = similaritySchemas.featureRef;
+export const relationSchema = similaritySchemas.relation;
+export const matchSchema = similaritySchemas.match;
+export const factSchema = similaritySchemas.fact;
+export const noteSchema = similaritySchemas.note;
+export const explanationSchema = similaritySchemas.explanation;
+export const modalityScoreSchema = similaritySchemas.modalityScore;
+export const rowSchema = similaritySchemas.row;
+export const countsSchema = similaritySchemas.counts;
+export const poolListSchema = similaritySchemas.poolList;
+export const weightedSumPoolSchema = similaritySchemas.weightedSumPool;
+export const poolSchema = similaritySchemas.pool;
+export const indexPatientViewSchema = similaritySchemas.indexPatientView;
+export const searchRequestSchema = similaritySchemas.searchRequest;
+export const searchResultSchema = similaritySchemas.searchResult;
+export const similarityConfigSchema = similaritySchemas.config;
+export function parseSimilarityConfig(json: unknown) {
+    return similarityConfigSchema.parse(json);
+}
+export function parseIndexPatientView(json: unknown) {
+    return indexPatientViewSchema.parse(json);
+}
+export function parseSearchRequest(json: unknown) {
+    return searchRequestSchema.parse(json);
+}
+export function parseSearchResult(json: unknown) {
+    return searchResultSchema.parse(json);
+}
