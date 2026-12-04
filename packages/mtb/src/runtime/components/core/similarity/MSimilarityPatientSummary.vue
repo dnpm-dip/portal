@@ -16,7 +16,7 @@ const fields = computed<Array<[string, string | number | null | undefined]>>(() 
     }
 
     return [
-        ['Alter bei Diagnose', p.ageYears],
+        ['Alter bei Diagnose', p.ageYears === null ? null : `${p.ageYears} Jahre`],
         ['Geschlecht', p.sex.display],
         ['Vitalstatus', p.vitalStatus.display],
         ['Standort', p.managingSite],
@@ -31,6 +31,7 @@ const fields = computed<Array<[string, string | number | null | undefined]>>(() 
     <dl
         v-if="patient"
         class="grid gap-2 sm:grid-cols-2"
+        role="group"
         aria-label="Patientenzusammenfassung"
     >
         <div

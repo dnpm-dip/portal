@@ -1,46 +1,46 @@
-# W8: MTB similarity page and entry points
+# W8-fix: MTB similarity mapping, availability and accessibility
 
-## Implementation and public interfaces
+## Changes
 
-- `IMTBAPIClient.similarity: ISimilarityAPI` is readonly. `MTBAPIClient` constructs the http-kit `SimilarityAPI` with `useCase: 'mtb'`; all three endpoints use `mtb/similarity/`.
-- `PermissionName.SIMILARITY_SEARCH = 'mtb_similarity_search'` protects the new `/mtb/similarity/:patientId` page through its page meta, alongside the logged-in requirement and MTB navigation context.
-- `MSimilarityPatientSummary` accepts `{ summary: unknown }`, validates with `mtbSimilaritySummarySchema`, and renders age at diagnosis, sex, vital status, site, main diagnosis, latest recommendation with date, evidence grade and best response with date. Null values show “–”; invalid input shows “Zusammenfassung nicht verfügbar”.
-- `MSimilarityOverview` accepts `{ overview: unknown, counts: Counts }`, validates with `mtbSimilarityOverviewSchema`, and renders hits, recommendations, started therapies, evaluable cases, responders and all best-response counts. Zero hits show “Keine Treffer”; null or invalid input shows “Übersicht nicht verfügbar” without overview detail.
-- The page probes availability with `ensureConfig` on mount, then supplies both components to the actual `DSimilarityWorkspace` patient, summary and overview slots. Unavailable config shows “Funktion nicht verfügbar”. The workspace owns patient/search loading and comparison; the page adds no second load call.
-- The match row and patient record header supply the module client's similarity API, patient id and the respective patient's managing site to `DSimilarityEntryButton`. Visibility remains entirely with the shared button. There is no entry permission check or new navigation item; `register.ts` is unchanged.
-- Logout calls the similarity store's `reset()` immediately before authentication logout, clearing availability, site, selected metric and workspace state.
+- Added a populated G1.9 case for each metric fixture with pairwise distinct overview and best-response counts. Complete label-to-value maps assert all ten displayed values. Original fixture, zero-hit and null-overview cases remain.
+- Added full eight-field label-to-value assertions for the first contract result summary, both with its original null site and with `Musterlingen`. They cover age with unit, diagnosis, recommendation, `m1A` evidence and dated best response. Contract fixtures remain unchanged.
+- Applied Decision 47: after `ensureConfig`, only availability `no` blocks the workspace. Config 500 mounts the actual workspace and displays `Konfiguration konnte nicht geladen werden.`; config 403/404 displays `Funktion nicht verfügbar` without loading a patient.
+- Kept the original parameterized 403/404 test unchanged. Added config 500 and loading-to-403 tests; the latter checks that exactly one status container survives the transition and contains an unavailable heading. Existing success coverage still asserts one config request. Config 500 makes exactly two requests (page probe and workspace load probe); the shared retry loop repeats only HTTP 503.
+- Named definition lists now have `role="group"`. Added a visible `Bestes Ansprechen` heading and the age unit `Jahre`, preserving the dash for null ages. New mapping selectors use role or `data-testid` to locate the relevant container.
 
-## Tests
+## Mutation evidence
 
-Four fixtures are copied verbatim from the binding contract examples into `packages/mtb/test/fixtures/similarity/`: MTB config, index patient, default search result and toy search result.
+Each mutation was applied independently to production source, followed by the full `npm run test --workspace=packages/mtb` suite, then restored in a `finally` block. All four commands exited 1 because the mapping assertions failed:
 
-- Client test checks the exact paths of config, index patient and search.
-- G1.9 runs over both default and toy result fixtures: adapter counts and response distribution, zero-hit empty state, null overview hidden and null counts displayed as “–” by the shared status bar. The toy contract fixture itself has zero hits, so its original overview correctly renders the empty state.
-- Summary tests render the index and all returned summaries from both result examples, a populated recommendation and response, nullable members and invalid inputs.
-- G1.10 mounts both actual entry locations: own site, absent site, null site, other site, config 403 and config 404. Positive cases assert the destination; all cases exercise the availability probe without granting similarity permissions in the test.
-- The page smoke test mounts the real page/workspace with `createFakeClient` config/index/search handlers, checks meta, patient/row/overview slots, exact request sequence and both summaries in the comparison dialog. Config 403/404 show the unavailable message and make no patient/search request.
-- Test-only aliases for `#app` and `#imports` provide route/meta helpers so real page components can run in the existing Vue harness. Existing specs are retained; only the client spec gains a case.
+| Mutation | Failed | Passed | Detecting cases |
+| --- | ---: | ---: | --- |
+| Swap `therapyStarted` / `evaluable` | 2 | 112 | Distinct label maps for default and toy fixtures |
+| Swap `withRecommendation` / `responders` | 2 | 112 | Distinct label maps for default and toy fixtures |
+| Replace `levelOfEvidence` with null | 2 | 112 | Full first-row summary maps with null and populated site |
+| Replace `managingSite` with null | 1 | 113 | Full first-row summary map with `Musterlingen` |
+
+Restored source subsequently passed all 114 tests (12 files), up from 108.
 
 ## Verification
 
-All required commands passed:
+Node v26.14.0; all required commands exited 0:
 
 | Command | Result |
 | --- | --- |
-| `npm ci` | Exit 0; existing dependency audit findings reported, no dependency changes |
 | `npx nx run-many -t build --projects=@dnpm-dip/kit,@dnpm-dip/http-kit,@dnpm-dip/vue` | 3 tasks succeeded |
-| `(cd packages/mtb && npx nuxt-module-build prepare)` | Exit 0; Nuxt types generated |
-| `npm run test --workspace=packages/mtb` | 12 files, 108 tests passed |
+| `npx nuxt-module-build prepare` in `packages/mtb` | Nuxt types generated |
+| `npm run test --workspace=packages/mtb` | 12 files, 114 tests passed, including a final run after restoring mutations |
 | `npx nx run-many -t build --projects=@dnpm-dip/mtb` | 5 dependency-ordered tasks succeeded |
-| `npx eslint packages/mtb packages/portal/pages/logout.vue` | Exit 0, no findings |
-| `git diff --check` | Exit 0 |
-| `git diff --name-only similarity-ui...HEAD` | Only `packages/mtb/`, `packages/portal/pages/logout.vue` and `WP-REPORT.md` |
+| `npx eslint packages/mtb` | No findings after formatting fixes |
+| `git diff --check` | No whitespace errors |
 
-## Decisions, scope and remaining work
+Reviewed every `aria-label` occurrence under `packages/mtb/src`: the summary and response lists have group roles, the named section has the implicit region role, and remaining labels belong to buttons (`VCButton`). `remove-aria-label` props are labels passed to sorting controls, not names on generic elements. No generic or unnamed-role host carries an `aria-label`.
 
-- Read the predecessor W7 report before replacing it. This implementation uses `'MTB'` for store and shared component boundaries, as requested by the W7 handoff; only the HTTP constructor uses `'mtb'`. The installed W7-fix also accepts lower case.
-- Null overview details are hidden; the shared workspace status bar owns checked/eligible/returned and descriptor label counts, including “–” for unavailable counts. The MTB overview does not duplicate those generic counts.
-- The authorized logout reset needs an explicit import and a store binding obtained during setup, in addition to the reset line. These are the only supporting edits in that file; the existing logout flow is otherwise untouched.
-- W8's explicit scope overrides the general convention to mirror MTB changes into RD; W11 owns RD. Production MTB similarity code contains no metric, parameter, modality, preset or label ids or metric text. Fixture/test ids are allowed by addendum D4.
-- The initial worktree was clean. All source, test and report changes stay within the authorized paths. No release metadata, dependencies, lockfile, generated files or shared packages are committed. No push or GitHub access was performed.
-- No W8 implementation items remain open. Browser/G2 scenarios and integrated gateway/authentication checks remain with W12; this package verifies their page and entry contracts in the component harness.
+## Decisions, deviations and open points
+
+- Initial worktree was clean on `similarity-mtb`; changes are limited to five files under `packages/mtb/` and this report. No dependencies, release metadata or contract fixtures changed. No push or GitHub access occurred.
+- Decision 47 and the current addendum 8 agree, resolving the older review contradiction without a document deviation. HTTP 500 does not receive the HTTP 503 retry delay; the two-request assertion follows the actual shared store implementation.
+- The explicit W8-fix scope overrides the general instruction to mirror MTB changes into RD. This branch has no RD similarity components; W11-fix owns the parallel change. No shared-package or portal-shell change was necessary for review item 3.
+- Optional date localization was left unchanged (ISO dates). All required review item 3 changes are implemented inside MTB.
+- No implementation items remain open. Integrated browser/axe validation (G2.13) and viewport fit (G2.11) remain integration checks; this work verifies source roles and component behavior without claiming a browser audit.
+- The report and implementation are committed together; the post-commit status check confirms a clean working tree.

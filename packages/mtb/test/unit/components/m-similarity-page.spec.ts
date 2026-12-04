@@ -5,7 +5,7 @@ import {
     it,
 } from 'vitest';
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils';
-import { PageMetaKey } from '@dnpm-dip/vue';
+import { DSimilarityWorkspace, PageMetaKey } from '@dnpm-dip/vue';
 import { fakeResponse } from '@dnpm-dip/http-kit/testing';
 import SimilarityPage from '../../../src/runtime/pages/similarity/[patientId].vue';
 import MSimilarityPatientSummary from '../../../src/runtime/components/core/similarity/MSimilarityPatientSummary.vue';
@@ -53,6 +53,34 @@ describe('MTB similarity page', () => {
         await flushPromises();
 
         expect(wrapper.text()).toBe('Funktion nicht verfügbar');
+        expect(client.requests).toHaveLength(1);
+    });
+
+    it('mounts the workspace for config 500 and reports its configuration error', async () => {
+        const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, { 'GET /mtb/similarity/config': () => fakeResponse(500) });
+
+        await flushPromises();
+
+        expect(wrapper.findComponent(DSimilarityWorkspace).exists()).toBe(true);
+        expect(wrapper.text()).toContain('Konfiguration konnte nicht geladen werden.');
+        expect(wrapper.text()).not.toContain('Funktion nicht verfügbar');
+        expect(client.requests.map((request) => new URL(request.url).pathname)).toEqual([
+            '/mtb/similarity/config',
+            '/mtb/similarity/config',
+        ]);
+    });
+
+    it('keeps one status container from loading through config 403 with an unavailable heading', async () => {
+        const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, { 'GET /mtb/similarity/config': () => fakeResponse(403) });
+        const status = wrapper.get('[role="status"]');
+
+        expect(status.text()).toBe('Wird geladen …');
+        await flushPromises();
+
+        expect(wrapper.findAll('[role="status"]')).toHaveLength(1);
+        expect(wrapper.get('[role="status"]').element).toBe(status.element);
+        expect(status.get('h1').text()).toBe('Funktion nicht verfügbar');
+        expect(wrapper.findComponent(DSimilarityWorkspace).exists()).toBe(false);
         expect(client.requests).toHaveLength(1);
     });
 });

@@ -20,7 +20,8 @@ const route = useRoute();
 const available = ref<boolean | null>(null);
 
 onMounted(async () => {
-    available.value = !!(await store.ensureConfig(api, 'MTB'));
+    await store.ensureConfig(api, 'MTB');
+    available.value = store.availability.MTB !== 'no';
 });
 </script>
 <template>
@@ -43,13 +44,15 @@ onMounted(async () => {
             />
         </template>
     </DSimilarityWorkspace>
-    <p v-else-if="available === false">
-        Funktion nicht verfügbar
-    </p>
-    <p
+    <div
         v-else
         role="status"
     >
-        Wird geladen …
-    </p>
+        <h1 v-if="available === false">
+            Funktion nicht verfügbar
+        </h1>
+        <p v-else>
+            Wird geladen …
+        </p>
+    </div>
 </template>

@@ -5,6 +5,7 @@ import {
     it,
 } from 'vitest';
 import { enableAutoUnmount } from '@vue/test-utils';
+import type { DOMWrapper } from '@vue/test-utils';
 import { DSimilarityStatusBar } from '@dnpm-dip/vue';
 import MSimilarityPatientSummary from '../../../src/runtime/components/core/similarity/MSimilarityPatientSummary.vue';
 import MSimilarityOverview from '../../../src/runtime/components/core/similarity/MSimilarityOverview.vue';
@@ -16,6 +17,13 @@ import toy from '../../fixtures/similarity/mtb-search-result-toy.json';
 
 enableAutoUnmount(afterEach);
 
+function labelValues(group: DOMWrapper<Element>) {
+    return Object.fromEntries(group.findAll('dt').map((label) => [
+        label.text(),
+        label.element.nextElementSibling!.textContent!.trim(),
+    ]));
+}
+
 describe('MTB patient summaries', () => {
     it.each([view.patient, ...result.results.map((row) => row.summary), ...toy.results.map((row) => row.summary)])('renders contract summary %#', (summary) => {
         const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, { summary });
@@ -25,6 +33,21 @@ describe('MTB patient summaries', () => {
         expect(wrapper.text()).toContain(summary.vitalStatus.display);
         expect(wrapper.text()).toContain(summary.mainDiagnosis!.code);
         expect(wrapper.text()).toContain('–');
+    });
+
+    it.each([null, 'Musterlingen'])('maps every first-row contract field with site %s', (managingSite) => {
+        const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, { summary: { ...result.results[0].summary, managingSite } });
+
+        expect(labelValues(wrapper.get('[role="group"]'))).toEqual({
+            'Alter bei Diagnose': '58 Jahre',
+            Geschlecht: 'Weiblich',
+            Vitalstatus: 'Lebend',
+            Standort: managingSite ?? '–',
+            Hauptdiagnose: 'C34.3 · Bösartige Neubildung: Unterlappen (-Bronchus)',
+            'Letzte Empfehlung': '2025-03-10 · Sotorasib',
+            Evidenzgrad: 'm1A',
+            'Bestes Ansprechen': 'Partial Response · 2025-07-02',
+        });
     });
 
     it('renders recommendation, evidence and response', () => {
@@ -74,6 +97,42 @@ describe('MTB patient summaries', () => {
 });
 
 describe.each([['default', result], ['toy', toy]])('G1.9 MTB overview (%s)', (_name, fixture) => {
+    it('maps distinct counts to every label, including the response distribution', () => {
+        const { wrapper } = mountModuleComponent(MSimilarityOverview, {
+            overview: {
+                ...fixture.overview,
+                hits: 35,
+                withRecommendation: 30,
+                therapyStarted: 25,
+                evaluable: 20,
+                responders: 9,
+                bestResponse: {
+                    CR: 2,
+                    PR: 3,
+                    MR: 4,
+                    SD: 5,
+                    PD: 6,
+                },
+            },
+            counts: fixture.counts,
+        });
+
+        expect(labelValues(wrapper.get('[data-testid="mtb-similarity-overview"]'))).toEqual({
+            Treffer: '35',
+            'Mit Empfehlung': '30',
+            'Therapie begonnen': '25',
+            Auswertbar: '20',
+            Ansprechen: '9',
+            CR: '2',
+            PR: '3',
+            MR: '4',
+            SD: '5',
+            PD: '6',
+        });
+        expect(wrapper.get('h2').text()).toBe('Bestes Ansprechen');
+        expect(wrapper.get('[role="group"]').attributes('aria-label')).toBe('Bestes Ansprechen');
+    });
+
     it('renders all adapter counts and response counts', () => {
         const { wrapper } = mountModuleComponent(MSimilarityOverview, { overview: fixture.overview, counts: fixture.counts });
         const { overview } = fixture;
