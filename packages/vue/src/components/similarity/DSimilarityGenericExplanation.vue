@@ -32,6 +32,9 @@ const collections = computed(() => [
         detail: '',
     })),
 ]);
+function hiddenInRow(collection: number, index: number) {
+    return props.rowMode && collections.value.slice(0, collection).reduce((sum, entries) => sum + entries.length, 0) + index > 1;
+}
 function marker(tone: string) {
     if (tone === 'CONFLICT') {
         return '⚠ Widerspruch: ';
@@ -57,7 +60,7 @@ function marker(tone: string) {
 }
 </script>
 <template>
-    <div :class="rowMode ? 'flex flex-wrap gap-1' : 'space-y-2'">
+    <div :class="rowMode ? 'row-items flex gap-1 text-xs' : 'space-y-2'">
         <template
             v-for="(items, collection) in collections"
             :key="collection"
@@ -67,14 +70,16 @@ function marker(tone: string) {
                 :key="index"
             >
                 <h4
-                    v-if="item.group && (index === 0 || item.group !== items[index - 1]?.group)"
+                    v-if="!rowMode && item.group && (index === 0 || item.group !== items[index - 1]?.group)"
                     class="section-label w-full"
                 >
                     {{ item.group }}
                 </h4>
                 <span
-                    :class="rowMode ? 'rounded-full border border-border px-2 py-0.5 text-xs' : 'block text-sm'"
+                    :class="[rowMode ? 'truncate rounded-full border border-border px-1 text-xs' : 'block text-sm',
+                             { 'sr-only': hiddenInRow(collection, index) }]"
                     :data-tone="item.tone"
+                    :title="rowMode ? `${marker(item.tone)}${item.text}` : undefined"
                 >
                     {{ marker(item.tone) }}{{ item.text }} <span
                         v-if="item.detail"
@@ -83,10 +88,14 @@ function marker(tone: string) {
                 </span>
             </template>
         </template>
+        <span
+            v-if="rowMode && collections.flat().length > 2"
+            class="shrink-0"
+        >+{{ collections.flat().length - 2 }}</span>
     </div>
 </template>
 <style scoped>
-[data-tone="EXACT"] { color: var(--vc-color-success-600); }
-[data-tone="PARTIAL"], [data-tone="WARN"] { color: var(--vc-color-warning-600); }
-[data-tone="CONFLICT"] { color: var(--vc-color-error-600); }
+[data-tone="EXACT"] { color: color-mix(in srgb, var(--vc-color-fg) 75%, var(--vc-color-success-600)); }
+[data-tone="PARTIAL"], [data-tone="WARN"] { color: color-mix(in srgb, var(--vc-color-fg) 75%, var(--vc-color-warning-600)); }
+[data-tone="CONFLICT"] { color: color-mix(in srgb, var(--vc-color-fg) 75%, var(--vc-color-error-600)); }
 </style>

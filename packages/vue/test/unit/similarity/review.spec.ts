@@ -40,7 +40,7 @@ it('review 1: the last positive tower clamps ArrowDown, Home and lowest segment'
     expect(column.props('minimum')).toBe(1);
     await column.get('[role=slider]').trigger('keydown', { key: 'ArrowDown' });
     await column.get('[role=slider]').trigger('keydown', { key: 'Home' });
-    await column.findAll('button')[0].trigger('click');
+    await column.findAll('[data-segment]')[0].trigger('click');
     expect(wrapper.emitted('update:parameter')).toBeUndefined();
     wrapper.unmount();
 });
@@ -66,20 +66,29 @@ it('review 1/5: rerank RangeError re-queries and exposes server issues without r
 });
 it('review 2/6/7: workspace loads once and forwards both comparison scopes, Escape restores row focus', async () => {
     const { api } = apiFor(fixture);
-    const patient = vi.fn(({ summary }) => h('p', JSON.stringify(summary)));
-    const summary = vi.fn(({ row }) => h('p', row.patientId));
+    const patient = vi.fn(({ summary, variant: _variant }: { summary: unknown, variant: string }) => h('p', JSON.stringify(summary)));
+    const overview = vi.fn((_scope: unknown) => h('p', 'Übersicht'));
+    const summary = vi.fn(({ row, variant: _variant }: { row: typeof fixture.result.results[0], variant: string }) => h('p', row.patientId));
     const host = defineComponent({
         setup: () => () => h(DSimilarityWorkspace, {
             api,
             useCase: 'MTB',
             patientId: fixture.view.patientId,
-        }, { patient, summary }),
+        }, {
+            patient,
+            summary,
+            overview,
+        }),
     });
     const { wrapper } = mountComponent(host);
 
     await flushPromises();
     expect(api.getIndexPatient).toHaveBeenCalledTimes(1);
     expect(api.search).toHaveBeenCalledTimes(1);
+    expect(patient.mock.calls.some(([scope]) => scope.variant === 'compact')).toBe(true);
+    expect(patient.mock.calls.some(([scope]) => scope.variant === 'full')).toBe(true);
+    expect(summary.mock.calls.every(([scope]) => scope.variant === 'compact')).toBe(true);
+    expect(overview).toHaveBeenCalledWith(expect.objectContaining({ variant: 'compact' }));
 
     const button = wrapper.findAll('button').find((b) => b.text() === 'Vergleichen')!;
 
@@ -91,8 +100,9 @@ it('review 2/6/7: workspace loads once and forwards both comparison scopes, Esca
     expect(dialog.props('patient')).toEqual(fixture.view.patient);
     expect(dialog.text()).toContain('Indexpatient');
     expect(dialog.text()).toContain('Vergleichsfall');
-    expect(patient).toHaveBeenLastCalledWith({ summary: fixture.view.patient });
+    expect(patient).toHaveBeenLastCalledWith({ summary: fixture.view.patient, variant: 'full' });
     expect(summary.mock.calls.at(-1)![0].row).toEqual(fixture.result.results[0]);
+    expect(summary.mock.calls.at(-1)![0].variant).toBe('full');
     await dialog.get('[role=dialog]').trigger('keydown', { key: 'Escape' });
     expect(wrapper.findComponent(DSimilarityCompare).exists()).toBe(false);
     expect(document.activeElement).toBe(button.element);

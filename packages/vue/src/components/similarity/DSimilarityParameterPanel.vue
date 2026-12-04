@@ -43,6 +43,12 @@ function update(spec: ParameterSpec, value: unknown) {
 
     emit('update:parameter', spec.id, value);
 }
+function modalityChoice(id: string) {
+    return props.descriptor.parameters.filter((p) => p.modality === id && p.kind !== 'WEIGHT_STEP' && p.visibility === 'USER')
+        .map((p) => p.kind === 'BOOLEAN' ? `${p.label}: ${props.parameters[p.id] ? 'an' : 'aus'}` :
+            p.options?.find((o) => similarityJsonEqual(o.value, props.parameters[p.id]))?.label ?? String(props.parameters[p.id]))
+        .join(', ');
+}
 function disabled(spec: ParameterSpec) {
     return !!spec.enabledWhen && similarityJsonEqual(props.parameters[spec.enabledWhen.parameter], spec.enabledWhen.notEquals);
 }
@@ -54,19 +60,19 @@ const violations = computed(() =>
 </script>
 <template>
     <section
-        class="entity-card p-4"
+        class="entity-card p-2"
         aria-label="Einstellungen"
     >
-        <div class="grid gap-4 md:grid-cols-3 xl:grid-cols-5">
+        <div class="grid auto-cols-fr grid-flow-col gap-1">
             <div
                 v-for="modality in towers"
                 :key="modality.id"
                 :style="{ '--similarity-color': similarityColor(modality.index) }"
-                class="flex flex-col gap-3"
+                class="min-w-0 flex flex-col gap-1"
             >
-                <h3 class="section-label">
+                <h2 class="text-xs break-words">
                     <VCIcon :name="similarityIcon(modality.icon)" /> {{ modality.label }}
-                </h3>
+                </h2>
                 <p
                     v-if="queryAssessable?.[modality.id] === false"
                     class="text-sm text-fg-muted"
@@ -81,22 +87,30 @@ const violations = computed(() =>
                     :minimum="weightMinimum(descriptor, parameters, modality.weight!)"
                     @update:value="update(modality.weight!, $event)"
                 />
-                <template
-                    v-for="spec in descriptor.parameters"
-                    :key="spec.id"
-                >
-                    <component
-                        :is="registry.controls.get(spec.kind)"
-                        v-if="spec.modality === modality.id &&
-                            spec.kind !== 'WEIGHT_STEP' &&
-                            spec.kind !== 'STRING_LIST' &&
-                            spec.visibility === 'USER'"
-                        :spec="spec"
-                        :value="parameters[spec.id]"
-                        :disabled="disabled(spec)"
-                        @update:value="update(spec, $event)"
-                    />
-                </template>
+                <details>
+                    <summary
+                        class="cursor-pointer text-xs break-words"
+                        :title="modalityChoice(modality.id)"
+                    >
+                        {{ modality.label }}: {{ modalityChoice(modality.id) }}
+                    </summary>
+                    <template
+                        v-for="spec in descriptor.parameters"
+                        :key="spec.id"
+                    >
+                        <component
+                            :is="registry.controls.get(spec.kind)"
+                            v-if="spec.modality === modality.id &&
+                                spec.kind !== 'WEIGHT_STEP' &&
+                                spec.kind !== 'STRING_LIST' &&
+                                spec.visibility === 'USER'"
+                            :spec="spec"
+                            :value="parameters[spec.id]"
+                            :disabled="disabled(spec)"
+                            @update:value="update(spec, $event)"
+                        />
+                    </template>
+                </details>
             </div>
         </div>
         <details

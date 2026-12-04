@@ -41,6 +41,17 @@ function key(event: KeyboardEvent) {
 
     event.preventDefault(); set((props.spec.options?.length ?? 1) - 1);
 }
+function pointer(event: MouseEvent) {
+    const segment = (event.target as HTMLElement).closest<HTMLElement>('[data-segment]');
+
+    if (!segment) {
+        return;
+    }
+
+    const value = Number(segment.dataset.segment);
+
+    set(index.value === value ? value - 1 : value);
+}
 </script>
 <template>
     <div
@@ -59,17 +70,15 @@ function key(event: KeyboardEvent) {
             :aria-disabled="disabled"
             class="flex flex-col-reverse gap-1 rounded border border-border p-2 focus:outline-2"
             @keydown="key"
+            @click="pointer"
         >
-            <button
+            <span
                 v-for="segment in (spec.options?.length ?? 1) - 1"
                 :key="segment"
-                type="button"
-                tabindex="-1"
-                :disabled="disabled || segment < minimumIndex"
-                :aria-label="spec.options?.[segment]?.label"
+                aria-hidden="true"
+                :data-segment="segment"
                 class="h-5 rounded border border-border"
                 :style="{ background: segment <= index ? 'var(--similarity-color, var(--vc-color-primary-500))' : undefined }"
-                @click="set(index === segment ? segment - 1 : segment)"
             />
         </div>
         <span class="text-sm">{{ spec.options?.[index]?.label }}</span>

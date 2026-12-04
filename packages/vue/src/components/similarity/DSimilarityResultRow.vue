@@ -6,6 +6,9 @@ import { VCIcon } from '@vuecs/icon';
 import DSimilarityExplanation from './DSimilarityExplanation.vue';
 import DSimilarityLabel from './DSimilarityLabel.vue';
 import { similarityColor, similarityIcon } from './icons';
+import type { SimilarityRowScope } from './types';
+
+defineSlots<{ summary?: (scope: SimilarityRowScope) => unknown }>();
 
 const props = defineProps<{ descriptor: MetricDescriptor, row: Row }>();
 const emit = defineEmits<{ compare: [row: Row] }>();
@@ -20,8 +23,8 @@ function scoreText(score: number) {
 }
 </script>
 <template>
-    <article class="entity-card space-y-3 p-4">
-        <div class="flex flex-wrap items-center gap-3">
+    <article class="similarity-row entity-card min-w-0 space-y-1 px-2 py-1">
+        <div class="flex flex-wrap items-center gap-2">
             <span class="text-fg-muted">{{ row.rank }}.</span>
             <DSimilarityLabel :label="label" />
             <span
@@ -32,30 +35,35 @@ function scoreText(score: number) {
             <VCButton
                 color="neutral"
                 variant="soft"
-                size="sm"
+                size="xs"
                 class="ms-auto"
                 @click="emit('compare', row)"
             >
                 Vergleichen
             </VCButton>
         </div>
-        <slot
-            name="summary"
-            :row="row"
-        >
-            –
-        </slot>
+        <div class="min-w-0 truncate">
+            <slot
+                name="summary"
+                :row="row"
+                variant="compact"
+            >
+                –
+            </slot>
+        </div>
         <div
             v-if="modalities.length"
-            class="grid gap-3 md:grid-cols-3"
+            class="grid auto-cols-fr grid-flow-col gap-2"
         >
             <div
                 v-for="modality in modalities"
                 :key="modality.id"
-                class="text-sm"
+                class="min-w-0 truncate text-xs"
                 :style="{ '--similarity-color': similarityColor(modality.i) }"
             >
-                <span><VCIcon :name="similarityIcon(modality.icon)" /> {{ modality.label }}: </span>
+                <span class="inline-block max-w-full truncate align-bottom">
+                    <VCIcon :name="similarityIcon(modality.icon)" /> {{ modality.label }}:
+                </span>
                 <span
                     v-if="!modality.score?.assessable"
                     class="similarity-hatched"
@@ -75,31 +83,35 @@ function scoreText(score: number) {
                 <span
                     v-if="modality.score?.contribution !== null &&
                         modality.score?.contribution !== undefined"
+                    class="sr-only"
                 > · Beitrag: {{ modality.score.contribution.toFixed(3) }}</span>
                 <div
                     v-if="modality.score?.contribution !== null && modality.score?.contribution !== undefined"
                     class="h-1 rounded bg-bg-muted"
                     role="img"
                     :aria-label="`Beitrag zum Gesamtwert: ${modality.score.contribution.toFixed(3)}`"
+                    :title="`Beitrag: ${modality.score.contribution.toFixed(3)}`"
                 >
                     <div
                         class="h-1 rounded"
                         :style="{ width: `${modality.score.contribution * 100}%`, background: similarityColor(modality.i) }"
                     />
                 </div>
-                <DSimilarityExplanation
-                    v-if="modality.score"
-                    :explanation="modality.score.explanation"
-                    :row="row"
-                    :descriptor="descriptor"
-                    :modality="modality.id"
-                    row-mode
-                />
+                <div class="row-explanation">
+                    <DSimilarityExplanation
+                        v-if="modality.score"
+                        :explanation="modality.score.explanation"
+                        :row="row"
+                        :descriptor="descriptor"
+                        :modality="modality.id"
+                        row-mode
+                    />
+                </div>
             </div>
         </div>
         <p
             v-if="descriptor.modalityScale.text"
-            class="text-xs text-fg-muted"
+            class="sr-only"
         >
             {{ descriptor.modalityScale.text }}
         </p>
@@ -113,9 +125,15 @@ function scoreText(score: number) {
     </article>
 </template>
 <style scoped>
-.similarity-hatched { background: repeating-linear-gradient(135deg,
-        transparent,
-        transparent 3px,
-        var(--vc-color-border) 3px,
-        var(--vc-color-border) 5px); padding: 0.125rem 0.25rem; }
+.similarity-row { padding: 0.5rem; }
+.row-explanation { overflow: hidden; white-space: nowrap; height: 1.25rem; }
+.similarity-hatched::before {
+    content: '';
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.5rem;
+    margin-right: 0.25rem;
+    background: repeating-linear-gradient(135deg,
+        transparent, transparent 3px, var(--vc-color-border) 3px, var(--vc-color-border) 5px);
+}
 </style>

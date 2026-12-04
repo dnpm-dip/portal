@@ -2,7 +2,7 @@
 import { mtbSimilaritySummarySchema } from '@dnpm-dip/http-kit';
 import { computed } from 'vue';
 
-const props = defineProps<{ summary: unknown }>();
+const props = withDefaults(defineProps<{ summary: unknown, variant?: 'compact' | 'full' }>(), { variant: 'full' });
 const patient = computed(() => {
     const parsed = mtbSimilaritySummarySchema.safeParse(props.summary);
 
@@ -26,24 +26,37 @@ const fields = computed<Array<[string, string | number | null | undefined]>>(() 
         ['Bestes Ansprechen', p.bestResponse ? `${p.bestResponse.response.display} · ${p.bestResponse.date}` : null],
     ];
 });
+const compact = computed(() => [...fields.value.slice(0, 2), fields.value[4], fields.value[3], fields.value[2], ...fields.value.slice(5)].filter((field) => !!field).map(([label, value]) => `${label}: ${value ?? '–'}`).join(' · '));
 </script>
 <template>
-    <dl
+    <div
         v-if="patient"
-        class="grid gap-2 sm:grid-cols-2"
         role="group"
         aria-label="Patientenzusammenfassung"
+        class="min-w-0"
     >
-        <div
-            v-for="[label, value] in fields"
-            :key="label"
+        <p
+            v-if="variant === 'compact'"
+            class="truncate text-sm"
+            :title="compact"
         >
-            <dt class="text-sm text-fg-muted">
-                {{ label }}
-            </dt>
-            <dd>{{ value ?? '–' }}</dd>
-        </div>
-    </dl>
+            {{ compact }}
+        </p>
+        <dl
+            v-else
+            class="grid gap-2 sm:grid-cols-2"
+        >
+            <div
+                v-for="[label, value] in fields"
+                :key="label"
+            >
+                <dt class="text-sm text-fg-muted">
+                    {{ label }}
+                </dt>
+                <dd>{{ value ?? '–' }}</dd>
+            </div>
+        </dl>
+    </div>
     <p v-else>
         Zusammenfassung nicht verfügbar
     </p>

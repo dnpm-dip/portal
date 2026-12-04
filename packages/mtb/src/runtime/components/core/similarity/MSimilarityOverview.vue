@@ -1,13 +1,34 @@
 <script setup lang="ts">
 import { mtbSimilarityOverviewSchema } from '@dnpm-dip/http-kit';
 import type { Counts } from '@dnpm-dip/http-kit';
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
 
-const props = defineProps<{ overview: unknown, counts: Counts }>();
+const responseHeading = useId();
+const props = withDefaults(defineProps<{
+    overview: unknown,
+    counts: Counts,
+    variant?: 'compact' | 'full'
+}>(), { variant: 'full' });
 const data = computed(() => {
     const parsed = mtbSimilarityOverviewSchema.safeParse(props.overview);
 
     return parsed.success ? parsed.data : null;
+});
+const compact = computed(() => {
+    const d = data.value;
+
+    if (!d) {
+        return '';
+    }
+
+    return [
+        ['Treffer', d.hits],
+        ['Mit Empfehlung', d.withRecommendation],
+        ['Therapie begonnen', d.therapyStarted],
+        ['Auswertbar', d.evaluable],
+        ['Ansprechen', d.responders],
+        ['Bestes Ansprechen', d.bestResponse ? Object.entries(d.bestResponse).map(([label, value]) => `${label}: ${value}`).join(', ') : null],
+    ].map(([label, value]) => `${label}: ${value ?? '–'}`).join(' · ');
 });
 </script>
 <template>
@@ -21,6 +42,13 @@ const data = computed(() => {
         <p v-else-if="data.hits === 0">
             Keine Treffer
         </p>
+        <p
+            v-else-if="variant === 'compact'"
+            class="truncate text-xs"
+            :title="compact"
+        >
+            {{ compact }}
+        </p>
         <template v-else>
             <dl class="flex flex-wrap gap-4">
                 <div><dt>Treffer</dt><dd>{{ data.hits }}</dd></div>
@@ -29,14 +57,18 @@ const data = computed(() => {
                 <div><dt>Auswertbar</dt><dd>{{ data.evaluable ?? '–' }}</dd></div>
                 <div><dt>Ansprechen</dt><dd>{{ data.responders ?? '–' }}</dd></div>
             </dl>
-            <section v-if="data.bestResponse">
-                <h2 class="mt-2 text-sm text-fg-muted">
+            <section
+                v-if="data.bestResponse"
+                :aria-labelledby="responseHeading"
+            >
+                <h2
+                    :id="responseHeading"
+                    class="mt-2 text-sm text-fg-muted"
+                >
                     Bestes Ansprechen
                 </h2>
                 <dl
                     class="flex flex-wrap gap-4"
-                    role="group"
-                    aria-label="Bestes Ansprechen"
                 >
                     <div
                         v-for="(count, response) in data.bestResponse"

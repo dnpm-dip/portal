@@ -130,7 +130,8 @@ describe.each([['default', result], ['toy', toy]])('G1.9 MTB overview (%s)', (_n
             PD: '6',
         });
         expect(wrapper.get('h2').text()).toBe('Bestes Ansprechen');
-        expect(wrapper.get('[role="group"]').attributes('aria-label')).toBe('Bestes Ansprechen');
+        expect(wrapper.get('section[aria-labelledby]').attributes('aria-labelledby')).toBe(wrapper.get('h2').attributes('id'));
+        expect(wrapper.findAll('dl[role]')).toHaveLength(0);
     });
 
     it('renders all adapter counts and response counts', () => {
@@ -181,4 +182,41 @@ describe.each([['default', result], ['toy', toy]])('G1.9 MTB overview (%s)', (_n
             expect(status.wrapper.text()).toContain(`${label.text}: –`);
         }
     });
+});
+
+it.each([view.patient, ...result.results.map((row) => row.summary), {
+    ...view.patient,
+    ageYears: null,
+    mainDiagnosis: null,
+}])('compact MTB summary preserves every full fact %#', (summary) => {
+    const full = mountModuleComponent(MSimilarityPatientSummary, { summary }).wrapper;
+    const compact = mountModuleComponent(MSimilarityPatientSummary, { summary, variant: 'compact' }).wrapper;
+
+    for (const [label, value] of Object.entries(labelValues(full.get('[role="group"]')))) {
+        expect(compact.text()).toContain(`${label}: ${value}`);
+    }
+
+    expect(compact.get('p').attributes('title')).toBe(compact.text());
+    expect(full.findAll('dl[role]')).toHaveLength(0);
+});
+it.each([result.overview, {
+    ...result.overview,
+    bestResponse: null,
+    withRecommendation: null,
+    therapyStarted: null,
+    evaluable: null,
+    responders: null,
+}])('compact MTB overview preserves every full fact %#', (overview) => {
+    const full = mountModuleComponent(MSimilarityOverview, { overview, counts: result.counts }).wrapper;
+    const compact = mountModuleComponent(MSimilarityOverview, {
+        overview,
+        counts: result.counts,
+        variant: 'compact',
+    }).wrapper;
+
+    for (const [label, value] of Object.entries(labelValues(full.get('[data-testid="mtb-similarity-overview"]')))) {
+        expect(compact.text()).toContain(`${label}: ${value}`);
+    }
+
+    expect(full.findAll('dl[role]')).toHaveLength(0);
 });

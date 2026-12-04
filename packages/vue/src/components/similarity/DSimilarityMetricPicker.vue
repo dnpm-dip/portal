@@ -22,6 +22,9 @@ const emit = defineEmits<{ 'update:value': [id: string] }>();
                 :value="metric.id"
             >{{ metric.label }}</option>
         </select>
-        <span class="text-sm text-fg-muted">{{ metrics.find(m => m.id === value)?.description }}</span>
+        <span
+            class="line-clamp-2 text-sm text-fg-muted"
+            :title="metrics.find(m => m.id === value)?.description ?? undefined"
+        >{{ metrics.find(m => m.id === value)?.description }}</span>
     </label>
 </template>

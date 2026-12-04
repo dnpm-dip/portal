@@ -117,7 +117,7 @@ function key(event: KeyboardEvent, index: number) {
     >
         <svg
             viewBox="-100 -100 200 200"
-            class="w-full touch-none"
+            class="mx-auto max-h-48 w-full touch-none"
             role="group"
             aria-label="Gewichte ändern"
             @pointerdown="pointer"
@@ -156,7 +156,7 @@ function key(event: KeyboardEvent, index: number) {
                     :tabindex="disabled(index) ? -1 : 0"
                     :aria-disabled="disabled(index)"
                     role="slider"
-                    :aria-label="axis.label"
+                    :aria-label="`Radar: ${axis.label}`"
                     :aria-valuemin="minimum(index)"
                     :aria-valuemax="(axis.spec.options?.length ?? 1) - 1"
                     :aria-valuenow="step(index, parameters)"
@@ -169,7 +169,7 @@ function key(event: KeyboardEvent, index: number) {
             <span
                 v-for="(axis, index) in axes"
                 :key="axis.id"
-                class="block"
+                class="inline-block me-2"
             >{{ axis.label }}: {{ axis.spec.options?.[step(index, parameters)]?.label }}</span>
         </figcaption>
     </figure>

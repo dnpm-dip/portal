@@ -34,8 +34,8 @@ describe('MTB similarity page', () => {
             [PageMetaKey.REQUIRED_LOGGED_IN]: true,
             [PageMetaKey.REQUIRED_PERMISSIONS]: [PermissionName.SIMILARITY_SEARCH],
         });
-        expect(wrapper.findAllComponents(MSimilarityPatientSummary)).toHaveLength(result.results.length + 1);
-        expect(wrapper.findComponent(MSimilarityOverview).find('dd').text()).toBe(String(result.overview.hits));
+        expect(wrapper.findAllComponents(MSimilarityPatientSummary)).toHaveLength(result.results.length + 2);
+        expect(wrapper.findComponent(MSimilarityOverview).text()).toContain(`Treffer: ${result.overview.hits}`);
         expect(wrapper.text()).toContain(view.patient.mainDiagnosis.display);
         expect(client.requests.map((request) => new URL(request.url).pathname)).toEqual([
             '/mtb/similarity/config',
@@ -74,7 +74,9 @@ describe('MTB similarity page', () => {
         const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, { 'GET /mtb/similarity/config': () => fakeResponse(403) });
         const status = wrapper.get('[role="status"]');
 
-        expect(status.text()).toBe('Wird geladen …');
+        expect(status.text()).toContain('Wird geladen …');
+        expect(status.get('h1').text()).toBe('Ähnliche Patienten');
+        expect(wrapper.findAll('main')).toHaveLength(1);
         await flushPromises();
 
         expect(wrapper.findAll('[role="status"]')).toHaveLength(1);

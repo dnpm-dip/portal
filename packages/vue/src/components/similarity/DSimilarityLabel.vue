@@ -13,6 +13,6 @@ defineProps<{ label?: Label }>();
 </template>
 <style scoped>
 [data-tone="LOW"] { color: var(--vc-color-fg-muted); }
-[data-tone="MEDIUM"] { color: var(--vc-color-warning-600); }
-[data-tone="HIGH"] { color: var(--vc-color-success-600); }
+[data-tone="MEDIUM"] { color: color-mix(in srgb, var(--vc-color-fg) 75%, var(--vc-color-warning-600)); }
+[data-tone="HIGH"] { color: color-mix(in srgb, var(--vc-color-fg) 75%, var(--vc-color-success-600)); }
 </style>

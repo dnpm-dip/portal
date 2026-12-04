@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import type { MetricDescriptor, Row } from '@dnpm-dip/http-kit';
 import DSimilarityResultRow from './DSimilarityResultRow.vue';
+import type { SimilarityRowScope } from './types';
+
+defineSlots<{ summary?: (scope: SimilarityRowScope) => unknown }>();
 
 defineProps<{ descriptor: MetricDescriptor, rows: Row[] }>();
 
@@ -9,7 +12,7 @@ const emit = defineEmits<{ compare: [row: Row] }>();
 <template>
     <section
         aria-label="Ähnliche Patienten"
-        class="space-y-3"
+        class="space-y-2"
     >
         <p
             v-if="!rows.length"

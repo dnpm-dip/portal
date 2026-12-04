@@ -13,14 +13,14 @@ defineProps<{
 <template>
     <section
         aria-live="polite"
-        class="space-y-2 text-sm"
+        class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
     >
         <p v-if="counts">
             Geprüft: {{ counts.checked }} · Vergleichbar: {{ counts.eligible ?? '–' }} · Angezeigt: {{ counts.returned }}
         </p>
         <p
             v-if="counts && descriptor"
-            class="flex flex-wrap gap-3"
+            class="flex flex-wrap gap-2"
         >
             <span
                 v-for="label in descriptor.labels"
@@ -29,11 +29,12 @@ defineProps<{
                 {{ label.symbol }} {{ label.text }}: {{ counts.byLabel?.[label.id] ?? '–' }}
             </span>
         </p>
+        <slot />
         <p
             v-if="status === 'loading' || status === 'requerying'"
             role="status"
         >
-            Wird berechnet …
+            {{ status === 'loading' ? 'Wird geladen …' : 'Wird berechnet …' }}
         </p>
         <p v-else>
             {{ reason }}

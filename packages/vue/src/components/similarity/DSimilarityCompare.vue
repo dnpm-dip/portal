@@ -10,6 +10,12 @@ import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
 import DSimilarityExplanation from './DSimilarityExplanation.vue';
 import { similarityIcon } from './icons';
+import type { SimilarityPatientScope, SimilarityRowScope } from './types';
+
+defineSlots<{
+    patient?: (scope: SimilarityPatientScope) => unknown,
+    summary?: (scope: SimilarityRowScope) => unknown
+}>();
 
 const props = defineProps<{
     descriptor: MetricDescriptor,
@@ -80,7 +86,7 @@ function keyboard(event: KeyboardEvent) {
                     Schließen
                 </VCButton>
             </div>
-            <div class="grid grid-cols-2 gap-4">
+            <div class="grid gap-4 sm:grid-cols-2">
                 <section>
                     <h3 class="section-label">
                         Indexpatient
@@ -88,6 +94,7 @@ function keyboard(event: KeyboardEvent) {
                     <slot
                         name="patient"
                         :summary="patient"
+                        variant="full"
                     >
                         –
                     </slot>
@@ -99,6 +106,7 @@ function keyboard(event: KeyboardEvent) {
                     <slot
                         name="summary"
                         :row="row"
+                        variant="full"
                     >
                         –
                     </slot>

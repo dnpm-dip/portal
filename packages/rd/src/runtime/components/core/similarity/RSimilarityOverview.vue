@@ -4,16 +4,34 @@ import type { Counts } from '@dnpm-dip/http-kit';
 import { DFact } from '@dnpm-dip/vue';
 import { computed } from 'vue';
 
-const props = defineProps<{ overview: unknown, counts: Counts }>();
+const props = withDefaults(defineProps<{
+    overview: unknown,
+    counts: Counts,
+    variant?: 'compact' | 'full'
+}>(), { variant: 'full' });
 const data = computed(() => {
     const parsed = rdSimilarityOverviewSchema.safeParse(props.overview);
 
     return parsed.success ? parsed.data : null;
 });
+const compact = computed(() => {
+    const d = data.value;
+
+    if (!d) {
+        return '';
+    }
+
+    return [
+        ['Treffer', d.hits],
+        ['Verifikationsstatus', d.byVerificationStatus ? `Bestätigt: ${d.byVerificationStatus.confirmed}, Teilweise bestätigt: ${d.byVerificationStatus.partial}, Vorläufig: ${d.byVerificationStatus.provisional}, Nicht bestätigt: ${d.byVerificationStatus.unconfirmed}` : null],
+        ['Häufigste Diagnosen', d.topDiagnoses?.map((i) => `${i.code.code} – ${i.code.display}: ${i.count}`).join(', ') || null],
+        ['Häufigste Gene', d.topGenes?.map((i) => `${i.gene}: ${i.count}`).join(', ') || null],
+    ].map(([label, value]) => `${label}: ${value ?? '–'}`).join(' · ');
+});
 </script>
 <template>
     <section
-        class="entity-card space-y-3 p-4"
+        :class="variant === 'compact' ? 'min-w-0' : 'entity-card space-y-3 p-4'"
         aria-label="Ergebnisübersicht"
         data-testid="rd-similarity-overview"
     >
@@ -22,6 +40,13 @@ const data = computed(() => {
             class="text-fg-muted"
         >
             Übersicht nicht verfügbar
+        </p>
+        <p
+            v-else-if="variant === 'compact'"
+            class="truncate text-xs"
+            :title="compact"
+        >
+            {{ compact }}
         </p>
         <template v-else>
             <DFact label="Treffer">

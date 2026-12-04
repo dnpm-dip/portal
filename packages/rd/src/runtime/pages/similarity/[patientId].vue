@@ -30,29 +30,33 @@ onMounted(async () => {
         use-case="RD"
         :patient-id="String(route.params.patientId)"
     >
-        <template #patient="{ summary }">
-            <RSimilarityPatientSummary :summary="summary" />
+        <template #patient="{ summary, variant }">
+            <RSimilarityPatientSummary
+                :summary="summary"
+                :variant="variant"
+            />
         </template>
-        <template #summary="{ row }">
-            <RSimilarityPatientSummary :summary="row.summary" />
+        <template #summary="{ row, variant }">
+            <RSimilarityPatientSummary
+                :summary="row.summary"
+                :variant="variant"
+            />
         </template>
-        <template #overview="{ overview, counts }">
+        <template #overview="{ overview, counts, variant }">
             <RSimilarityOverview
                 :overview="overview"
                 :counts="counts"
+                :variant="variant"
             />
         </template>
     </DSimilarityWorkspace>
-    <p
-        v-else-if="available === false"
-        role="status"
-    >
-        Funktion nicht verfügbar
-    </p>
-    <p
+    <main
         v-else
         role="status"
     >
-        Wird geladen…
-    </p>
+        <h1>{{ available === false ? 'Funktion nicht verfügbar' : 'Ähnliche Patienten' }}</h1>
+        <p v-if="available !== false">
+            Wird geladen …
+        </p>
+    </main>
 </template>

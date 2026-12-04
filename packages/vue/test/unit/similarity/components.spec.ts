@@ -24,6 +24,7 @@ import {
     DSimilarityRadar,
     DSimilarityResultRow,
     DSimilarityShareBar,
+    DSimilarityStatusBar,
     DSimilarityWorkspace,
     defineSimilarityRenderer,
     injectSimilarityRegistry,
@@ -65,7 +66,9 @@ describe.each(cases)('components $name', (fixture) => {
             const spec = column.props('spec');
             const slider = column.get('[role=slider]');
 
-            expect(column.findAll('button')).toHaveLength(spec.options!.length - 1);
+            expect(column.findAll('[data-segment]')).toHaveLength(spec.options!.length - 1);
+            expect(slider.findAll('button, [tabindex]')).toHaveLength(0);
+            expect(column.findAll('[data-segment][aria-hidden="true"]')).toHaveLength(spec.options!.length - 1);
             expect(slider.attributes('aria-valuetext')).toBe(spec.options!.find((o) => o.value === column.props('value'))!.label);
             await slider.trigger('keydown', { key: 'Home' });
 
@@ -89,7 +92,7 @@ describe.each(cases)('components $name', (fixture) => {
 
             const beforeClick = wrapper.emitted('update:parameter')!.length;
 
-            await column.findAll('button')[0].trigger('click');
+            await column.findAll('[data-segment]')[0].trigger('click');
             expect(wrapper.emitted('update:parameter')).toHaveLength(beforeClick + 1);
             expect(wrapper.emitted('update:parameter')!.at(-1)).toEqual([spec.id, spec.options![1].value]);
         }
@@ -123,6 +126,8 @@ describe.each(cases)('components $name', (fixture) => {
                 const index = spec.options!.findIndex((o) => o.value === value);
                 const point = vertexOf(index, spec.options!.length - 1, i, descriptor.modalities.length, 70);
                 const circle = radar.findAll('circle')[i];
+
+                expect(circle.attributes('aria-label')).toBe(`Radar: ${modality.label}`);
 
                 expect(Number(circle.attributes('cx'))).toBeCloseTo(point.x);
                 expect(Number(circle.attributes('cy'))).toBeCloseTo(point.y);
@@ -244,7 +249,7 @@ describe.each(cases)('components $name', (fixture) => {
             const index = descriptor.modalities.findIndex((m) => m.id === score.modality);
 
             if (score.assessable && score.s !== null && descriptor.modalityScale.kind !== 'NONE') {
-                const block = wrapper.findAll('div.text-sm').find((b) => b.text().includes(descriptor.modalities[index].label))!;
+                const block = wrapper.findAll('div.min-w-0.text-xs').find((b) => b.text().includes(descriptor.modalities[index].label))!;
 
                 expect((block.get('[data-score-bar]').element as HTMLElement).style.background).toBe(similarityColor(index));
             }
@@ -264,7 +269,7 @@ describe.each(cases)('components $name', (fixture) => {
             await wrapper.setProps({ row: structuredClone(row) });
             expect(wrapper.text()).toContain('nicht bewertet');
 
-            const block = wrapper.findAll('div.text-sm').find((b) => b.text().includes(descriptor.modalities[0].label))!;
+            const block = wrapper.findAll('div.min-w-0.text-xs').find((b) => b.text().includes(descriptor.modalities[0].label))!;
 
             expect(block.find('[data-score-bar]').exists()).toBe(false);
         }
@@ -343,11 +348,11 @@ describe.each(cases)('components $name', (fixture) => {
             } else if (spec.visibility === 'ADVANCED') {
                 expect(details?.querySelector('summary')?.textContent?.trim()).toBe('Experten');
             } else {
-                expect(details).toBeNull();
+                expect(!!details).toBe(spec.kind !== 'WEIGHT_STEP');
 
-                const column = control!.element.closest('.flex.flex-col.gap-3');
+                const column = control!.element.closest('.min-w-0.flex.flex-col');
 
-                expect(column?.querySelector('h3')?.textContent).toContain(descriptor.modalities.find((m) => m.id === spec.modality)!.label);
+                expect(column?.querySelector('h2')?.textContent).toContain(descriptor.modalities.find((m) => m.id === spec.modality)!.label);
             }
         }
 
@@ -705,5 +710,43 @@ it('G1.15 app-installed custom aggregator is consumed by the mounted workspace s
 
     await flushPromises(); await store.setParameter('weight.entity', 1);
     expect(needsRequery).toHaveBeenCalledTimes(1); expect(api.search).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+});
+
+it('G1.4 feature disclosure expands and collapses without changing feature state', async () => {
+    const fixture = cases[0];
+    const { wrapper } = mountComponent(DSimilarityIndexStrip, {
+        descriptor: fixture.descriptor,
+        features: fixture.view.queryFeatures,
+        states: {},
+    });
+    const flow = wrapper.get('.feature-flow');
+
+    Object.defineProperty(flow.element, 'scrollHeight', { configurable: true, value: 120 });
+    await wrapper.setProps({ features: [...fixture.view.queryFeatures] });
+    await flushPromises();
+
+    const toggle = wrapper.get('button[aria-expanded]');
+
+    expect(toggle.text()).toBe(`alle Merkmale (${fixture.view.queryFeatures.length})`);
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+    expect(flow.classes()).toContain('collapsed');
+    await toggle.trigger('click');
+    expect(toggle.text()).toBe('weniger Merkmale');
+    expect(toggle.attributes('aria-expanded')).toBe('true');
+    expect(flow.classes()).not.toContain('collapsed');
+    expect(wrapper.findAll('button[aria-label]')).toHaveLength(fixture.view.queryFeatures.length);
+    await toggle.trigger('click');
+    expect(flow.classes()).toContain('collapsed');
+    expect(wrapper.emitted('update:state')).toBeUndefined();
+    wrapper.unmount();
+});
+
+it('loading configuration and recalculating results have distinct status texts', async () => {
+    const { wrapper } = mountComponent(DSimilarityStatusBar, { warnings: [], status: 'loading' });
+
+    expect(wrapper.get('[role="status"]').text()).toBe('Wird geladen …');
+    await wrapper.setProps({ status: 'requerying' });
+    expect(wrapper.get('[role="status"]').text()).toBe('Wird berechnet …');
     wrapper.unmount();
 });

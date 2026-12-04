@@ -95,7 +95,8 @@ describe('RD patient summaries', () => {
     it('shows a neutral placeholder for invalid data', () => {
         const { wrapper } = mountModuleComponent(RSimilarityPatientSummary, { summary: { sex: 'invalid' } });
 
-        expect(wrapper.text()).toBe('–');
+        expect(wrapper.text()).toBe('Zusammenfassung nicht verfügbar');
+        expect(wrapper.get('p').attributes('role')).toBeUndefined();
     });
 
     it('renders null diagnosis and gene lists as placeholders', () => {
@@ -257,7 +258,7 @@ describe('RD similarity page', () => {
         expect(pageMeta[PageMetaKey.NAVIGATION_TOP_ID]).toBe('rd');
         expect(pageMeta[PageMetaKey.REQUIRED_LOGGED_IN]).toBe(true);
         expect(pageMeta[PageMetaKey.REQUIRED_PERMISSIONS]).toEqual(['rd_similarity_search']);
-        expect(wrapper.findAll('[role="group"][aria-label="Patientenzusammenfassung"]')).toHaveLength(1 + result.results.length);
+        expect(wrapper.findAll('[role="group"][aria-label="Patientenzusammenfassung"]')).toHaveLength(2 + result.results.length);
         expect(wrapper.find('[data-testid="rd-similarity-overview"]').text()).toContain('Dravet-Syndrom');
         expect(wrapper.text()).toContain('SCN1A');
         expect(client.requests.filter((request) => request.method === 'POST')).toHaveLength(1);
@@ -303,4 +304,74 @@ describe('RD similarity page', () => {
         expect(client.requests).toHaveLength(1);
         wrapper.unmount();
     });
+});
+
+it.each([patient.patient, ...result.results.map((row) => row.summary), {
+    ...patient.patient,
+    ageBand: null,
+    managingSite: null,
+    verificationStatus: null,
+    diagnoses: null,
+    genes: null,
+}])('compact RD summary preserves every full fact %#', (summary) => {
+    const full = mountModuleComponent(RSimilarityPatientSummary, { summary }).wrapper;
+    const compact = mountModuleComponent(RSimilarityPatientSummary, { summary, variant: 'compact' }).wrapper;
+
+    for (const fact of full.findAllComponents(DFact)) {
+        expect(compact.text()).toContain(`${fact.props('label')}:`);
+
+        for (const text of fact.findAll('li').length ? fact.findAll('li').map((li) => li.text()) : [fact.get('.text-sm').text()]) {
+            expect(compact.text()).toContain(text);
+        }
+    }
+
+    expect(compact.get('p').attributes('title')).toBe(compact.text());
+});
+it.each([result.overview, {
+    ...result.overview,
+    byVerificationStatus: null,
+    topDiagnoses: null,
+    topGenes: null,
+}])('compact RD overview preserves every full fact %#', (overview) => {
+    const full = mountModuleComponent(RSimilarityOverview, { overview, counts: result.counts }).wrapper;
+    const compact = mountModuleComponent(RSimilarityOverview, {
+        overview,
+        counts: result.counts,
+        variant: 'compact',
+    }).wrapper;
+
+    for (const fact of full.findAllComponents(DFact)) {
+        expect(compact.text()).toContain(`${fact.props('label')}:`);
+
+        for (const value of fact.findAll('dd, li')) {
+            expect(compact.text()).toContain(value.text());
+        }
+    }
+
+    if (!overview.byVerificationStatus) {
+        expect(compact.text()).toContain('Verifikationsstatus: –');
+    }
+
+    if (!overview.topDiagnoses) {
+        expect(compact.text()).toContain('Häufigste Diagnosen: –');
+    }
+
+    if (!overview.topGenes) {
+        expect(compact.text()).toContain('Häufigste Gene: –');
+    }
+});
+
+it('keeps the RD status landmark through an unavailable response', async () => {
+    const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, { 'GET /rd/similarity/config': () => fakeResponse(403) });
+    const status = wrapper.get('[role="status"]');
+
+    expect(status.text()).toContain('Wird geladen …');
+    expect(status.get('h1').text()).toBe('Ähnliche Patienten');
+    expect(wrapper.findAll('main')).toHaveLength(1);
+    await flushPromises();
+    expect(wrapper.get('[role="status"]').element).toBe(status.element);
+    expect(wrapper.findAll('[role="status"]')).toHaveLength(1);
+    expect(status.get('h1').text()).toBe('Funktion nicht verfügbar');
+    expect(client.requests).toHaveLength(1);
+    wrapper.unmount();
 });

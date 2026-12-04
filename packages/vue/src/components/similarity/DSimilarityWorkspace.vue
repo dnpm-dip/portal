@@ -3,6 +3,7 @@ import type { ISimilarityAPI, Row, UseCase } from '@dnpm-dip/http-kit';
 import {
     computed,
     onMounted,
+    onUnmounted,
     ref,
     watch,
 } from 'vue';
@@ -17,6 +18,9 @@ import DSimilarityShareBar from './DSimilarityShareBar.vue';
 import DSimilarityStatusBar from './DSimilarityStatusBar.vue';
 import DSimilarityResultList from './DSimilarityResultList.vue';
 import DSimilarityCompare from './DSimilarityCompare.vue';
+import type { SimilarityWorkspaceSlots } from './types';
+
+defineSlots<SimilarityWorkspaceSlots>();
 
 const props = defineProps<{
     api: ISimilarityAPI,
@@ -25,6 +29,17 @@ const props = defineProps<{
 }>();
 const store = useSimilarityWorkspaceStore();
 const comparison = ref<Row | null>(null);
+const wide = ref(false);
+let media: MediaQueryList | undefined;
+function resize() {
+    wide.value = media?.matches ?? false;
+}
+onMounted(() => {
+    media = window.matchMedia('(min-width: 1280px)');
+    resize();
+    media.addEventListener('change', resize);
+});
+onUnmounted(() => media?.removeEventListener('change', resize));
 
 onMounted(() => {
     void store.load(props.api, props.useCase, props.patientId);
@@ -76,101 +91,146 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
             </h1>
         </header>
         <template v-if="store.config && store.profile && store.descriptor && store.view">
-            <DSimilarityMetricPicker
-                :metrics="store.config.metrics"
-                :value="store.profile.metric"
-                @update:value="store.setMetric"
-            />
-            <section class="entity-card p-4">
-                <slot
-                    name="patient"
-                    :summary="store.view.patient"
+            <div class="similarity-layout">
+                <details
+                    class="similarity-controls space-y-2"
+                    :open="wide"
                 >
-                    –
-                </slot>
-            </section>
-            <DSimilarityIndexStrip
-                :descriptor="store.descriptor"
-                :features="features"
-                :states="store.profile.featureStates"
-                @update:state="store.setFeatureState"
-            />
-            <DSimilarityPresetPicker
-                :descriptor="store.descriptor"
-                :value="store.profile.preset"
-                :customised="customised"
-                @update:value="store.setPreset"
-            />
-            <div
-                class="grid gap-4"
-                :class="{ 'lg:grid-cols-[1fr_16rem]': store.descriptor.aggregation.kind === 'WEIGHTED_SUM' &&
-                    store.descriptor.modalities.length >= 3 }"
-            >
-                <DSimilarityParameterPanel
-                    :descriptor="store.descriptor"
-                    :parameters="store.profile.parameters"
-                    :filters="store.config.filters"
-                    :filter-constraints="store.config.filterConstraints"
-                    :query-assessable="store.result?.queryAssessable ?? store.view.queryAssessable"
-                    @update:parameter="store.setParameter"
-                />
-                <DSimilarityRadar
-                    :descriptor="store.descriptor"
-                    :parameters="store.profile.parameters"
-                    :preset="baseline?.parameters"
-                    @update:parameter="store.setParameter"
-                />
-            </div>
-            <DSimilarityShareBar
-                :descriptor="store.descriptor"
-                :parameters="store.profile.parameters"
-            />
-            <div class="flex flex-wrap gap-4">
-                <label class="text-sm">Mindestübereinstimmung <select
-                    :value="store.minLabel"
-                    class="rounded border border-border bg-bg p-1"
-                    @change="store.setMinLabel(($event.target as HTMLSelectElement).value)"
-                ><option
-                    v-for="label in store.descriptor.labels"
-                    :key="label.id"
-                    :value="label.id"
-                >{{ label.symbol }} {{ label.text }}</option></select></label>
-                <label class="text-sm">Anzahl <input
-                    type="number"
-                    :value="store.limit"
-                    min="1"
-                    :max="store.config.limits.maxLimit"
-                    class="rounded border border-border bg-bg p-1"
-                    @change="changeLimit"
-                ></label>
-            </div>
-            <p
-                v-if="store.result?.labelLegend ?? store.view.labelLegend"
-                class="text-sm text-fg-muted"
-            >
-                {{ store.result?.labelLegend ?? store.view.labelLegend }}
-            </p>
-            <slot
-                v-if="store.result"
-                name="overview"
-                :overview="store.result.overview"
-                :counts="store.result.counts"
-            />
-            <DSimilarityResultList
-                v-if="store.result"
-                :descriptor="store.descriptor"
-                :rows="store.result.results"
-                @compare="comparison = $event"
-            >
-                <template #summary="scope">
-                    <slot
-                        name="summary"
-                        v-bind="scope"
+                    <summary class="cursor-pointer font-semibold">
+                        Profil anpassen
+                    </summary>
+                    <DSimilarityMetricPicker
+                        :metrics="store.config.metrics"
+                        :value="store.profile.metric"
+                        @update:value="store.setMetric"
+                    />
+                    <DSimilarityPresetPicker
+                        :descriptor="store.descriptor"
+                        :value="store.profile.preset"
+                        :customised="customised"
+                        @update:value="store.setPreset"
+                    />
+                    <div
+                        class="space-y-2"
                     >
-                        –
-                    </slot>
-                </template>
-            </DSimilarityResultList>
+                        <DSimilarityParameterPanel
+                            :descriptor="store.descriptor"
+                            :parameters="store.profile.parameters"
+                            :filters="store.config.filters"
+                            :filter-constraints="store.config.filterConstraints"
+                            :query-assessable="store.result?.queryAssessable ?? store.view.queryAssessable"
+                            @update:parameter="store.setParameter"
+                        />
+                        <DSimilarityRadar
+                            :descriptor="store.descriptor"
+                            :parameters="store.profile.parameters"
+                            :preset="baseline?.parameters"
+                            @update:parameter="store.setParameter"
+                        />
+                    </div>
+                    <DSimilarityShareBar
+                        :descriptor="store.descriptor"
+                        :parameters="store.profile.parameters"
+                    />
+                </details>
+                <div class="similarity-patients min-w-0 space-y-2">
+                    <section
+                        class="entity-card flex min-w-0 items-center gap-2 p-2"
+                        aria-label="Indexpatient"
+                    >
+                        <div class="min-w-0 flex-1">
+                            <slot
+                                name="patient"
+                                :summary="store.view.patient"
+                                variant="compact"
+                            >
+                                –
+                            </slot>
+                        </div>
+                        <details class="shrink-0">
+                            <summary class="cursor-pointer">
+                                Details
+                            </summary>
+                            <div class="similarity-patient-details entity-card bg-bg p-3">
+                                <slot
+                                    name="patient"
+                                    :summary="store.view.patient"
+                                    variant="full"
+                                >
+                                    –
+                                </slot>
+                            </div>
+                        </details>
+                    </section>
+                    <DSimilarityIndexStrip
+                        :descriptor="store.descriptor"
+                        :features="features"
+                        :states="store.profile.featureStates"
+                        @update:state="store.setFeatureState"
+                    />
+                    <DSimilarityStatusBar
+                        :counts="store.result?.counts"
+                        :descriptor="store.descriptor"
+                        :warnings="store.result?.warnings ?? store.view.warnings"
+                        :reason="store.requeryReason"
+                        :status="store.status"
+                        :message="store.message"
+                    >
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="text-sm">Mindestübereinstimmung <select
+                                :value="store.minLabel"
+                                class="rounded border border-border bg-bg p-1"
+                                @change="store.setMinLabel(($event.target as HTMLSelectElement).value)"
+                            ><option
+                                v-for="label in store.descriptor.labels"
+                                :key="label.id"
+                                :value="label.id"
+                            >{{ label.symbol }} {{ label.text }}</option></select></label>
+                            <label class="text-sm">Anzahl <input
+                                type="number"
+                                :value="store.limit"
+                                min="1"
+                                :max="store.config.limits.maxLimit"
+                                class="rounded border border-border bg-bg p-1"
+                                @change="changeLimit"
+                            ></label>
+                            <details
+                                v-if="store.result?.labelLegend ?? store.view.labelLegend"
+                                class="text-sm"
+                            >
+                                <summary class="cursor-pointer">
+                                    Legende
+                                </summary>
+                                <p class="similarity-patient-details entity-card bg-bg p-2">
+                                    {{ store.result?.labelLegend ?? store.view.labelLegend }}
+                                </p>
+                            </details>
+                        </div>
+                    </DSimilarityStatusBar>
+                    <slot
+                        v-if="store.result"
+                        name="overview"
+                        :overview="store.result.overview"
+                        :counts="store.result.counts"
+                        variant="compact"
+                    />
+                    <DSimilarityResultList
+                        v-if="store.result"
+                        :descriptor="store.descriptor"
+                        :rows="store.result.results"
+                        @compare="comparison = $event"
+                    >
+                        <template #summary="scope">
+                            <slot
+                                name="summary"
+                                v-bind="scope"
+                            >
+                                –
+                            </slot>
+                        </template>
+                    </DSimilarityResultList>
+                </div>
+            </div>
             <DSimilarityCompare
                 v-if="comparison"
                 :row="comparison"
@@ -197,6 +257,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
             </DSimilarityCompare>
         </template>
         <DSimilarityStatusBar
+            v-if="!store.config || !store.profile || !store.descriptor || !store.view"
             :counts="store.result?.counts"
             :descriptor="store.descriptor ?? undefined"
             :warnings="store.result?.warnings ?? store.view?.warnings ?? []"
@@ -206,3 +267,16 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
         />
     </main>
 </template>
+
+<style scoped>
+main { --vc-color-fg-muted: var(--vc-color-fg); }
+main :deep(h2), main :deep(.text-fg-muted) { color: var(--vc-color-fg); }
+.similarity-layout { display: grid; gap: 1rem; min-width: 0; }
+.similarity-controls { min-width: 0; }
+.similarity-patient-details { position: absolute; right: 1rem; z-index: 10; max-width: min(40rem, 90vw); }
+@media (min-width: 1280px) {
+    .similarity-layout { grid-template-columns: 24rem minmax(0, 1fr); align-items: start; }
+    .similarity-controls { position: sticky; top: 5rem; max-height: calc(100vh - 6rem); overflow-y: auto; }
+    .similarity-controls > summary { display: none; }
+}
+</style>
