@@ -47,8 +47,8 @@
         "access": "public"
     },
     "dependencies": {
-        "@dnpm-dip/http-kit": "^2.1.0",
-        "@dnpm-dip/kit": "^2.1.0",
+        "@dnpm-dip/http-kit": "^2.1.1",
+        "@dnpm-dip/kit": "^2.1.1",
         "@posva/event-emitter": "^2.0.0",
         "hapic": "^3.2.1",
         "smob": "^1.6.2",
