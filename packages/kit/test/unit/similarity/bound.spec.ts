@@ -14,6 +14,15 @@ import {
 } from './helpers';
 
 describe('WEIGHTED_SUM pool bound and re-query', () => {
+    it.each([[0], [4], [-1], [.5]])('re-queries invalid weight steps %j with relevant outside candidates', (step) => {
+        const d = descriptor(['x']);
+        const prev = profile([1], d);
+        const next = profile([step], d);
+        const union = pool([row('P', [1], 'HIGH', prev, d)], d);
+
+        union.outsideByLabel.HIGH = 1;
+        expect(weightedSumAggregator.needsRequery(prev, next, { pool: union }, d)).toBe(true);
+    });
     it('M12 treats a null or missing tau as 1 and re-queries at key equality', () => {
         const d = descriptor();
 

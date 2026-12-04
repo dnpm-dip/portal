@@ -37,7 +37,7 @@ export function buildSearchRequest(input: KitRequestInput) {
             const baseline = Object.hasOwn(preset.values, spec.id) ? preset.values[spec.id] : spec.default;
             const value = profile.parameters[spec.id];
 
-            if (typeof value !== 'undefined' && !similarityJsonEqual(value, baseline)) {
+            if (spec.visibility !== 'HIDDEN' && typeof value !== 'undefined' && !similarityJsonEqual(value, baseline)) {
                 parameters[spec.id] = value;
             }
         }

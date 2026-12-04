@@ -58,13 +58,14 @@ export function rerank<T extends KitRow>(pool: KitPool<T>, profile: KitProfile, 
             ...row,
             S: scores.S ?? row.S,
             C: scores.C,
-            modalities: row.modalities.map((modality, i) => {
+            modalities: row.modalities.map((modality) => {
                 const parameter = descriptor.parameters.find((p) => p.kind === 'WEIGHT_STEP' && p.modality === modality.modality);
+                const index = descriptor.modalities.findIndex(({ id }) => id === modality.modality);
 
                 return {
                     ...modality,
-                    step: parameter && aggregator.kind === 'WEIGHTED_SUM' ? profile.parameters[parameter.id] as number : modality.step,
-                    ...scores.perModality[i],
+                    step: parameter && modality.step !== null ? profile.parameters[parameter.id] as number : modality.step,
+                    ...scores.perModality[index],
                 };
             }),
         };

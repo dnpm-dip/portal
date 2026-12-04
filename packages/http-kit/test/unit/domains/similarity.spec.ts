@@ -73,7 +73,11 @@ function memberOrder(parsed: unknown, json: unknown) {
     }
 }
 function parseFixture(name: string, json: any): unknown {
-    if (name.startsWith('unseen-')) {
+    if (json === null || typeof json !== 'object' || Array.isArray(json)) {
+        throw new Error(`Unknown similarity fixture shape: ${name}`);
+    }
+
+    if ('config' in json && 'view' in json && 'result' in json) {
         const set = schemas(json.config.useCase);
 
         return {
@@ -83,25 +87,25 @@ function parseFixture(name: string, json: any): unknown {
         };
     }
 
-    const set = schemas(json.useCase);
+    const set = name.startsWith('mtb-') || name.startsWith('rd-') ? schemas(json.useCase) : createSimilaritySchemas({ strict: true });
 
-    if (name.includes('index-patient')) {
-        return set.indexPatientView.parse(json);
-    }
-
-    if (name.includes('search-request')) {
-        return set.searchRequest.parse(json);
-    }
-
-    if (name.includes('search-result')) {
-        return set.searchResult.parse(json);
-    }
-
-    if (name.includes('config')) {
+    if ('defaultMetric' in json) {
         return set.config.parse(json);
     }
 
-    throw new Error(`Unknown similarity fixture filename: ${name}`);
+    if ('defaultPreset' in json) {
+        return set.indexPatientView.parse(json);
+    }
+
+    if ('counts' in json) {
+        return set.searchResult.parse(json);
+    }
+
+    if ('indexPatientId' in json && 'parameters' in json) {
+        return set.searchRequest.parse(json);
+    }
+
+    throw new Error(`Unknown similarity fixture shape: ${name}`);
 }
 
 describe('similarity wire contract', () => {
@@ -123,6 +127,65 @@ describe('similarity wire contract', () => {
         }
     }
 
+    it('dispatches in-memory fixtures by content and uses generic schemas for unprefixed results', () => {
+        const json: SearchResult = {
+            contract: 'v0.2',
+            useCase: 'MTB',
+            indexPatientId: 'Q',
+            metric: 'generic',
+            resources: {},
+            request: {
+                metric: 'generic',
+                preset: 'default',
+                parameters: {},
+                featureStates: {},
+                minLabel: 'NONE',
+                limit: 1,
+            },
+            queryFeatures: [],
+            queryAssessable: {},
+            labelLegend: null,
+            counts: {
+                checked: 1,
+                eligible: 1,
+                returned: 1,
+                byLabel: { NONE: 1 },
+            },
+            overview: { hits: 1 },
+            pool: null,
+            results: [{
+                patientId: 'a',
+                rank: 1,
+                label: 'NONE',
+                S: .5,
+                C: null,
+                explanation: null,
+                modalities: [],
+                summary: { id: 'a' },
+            }],
+            warnings: [],
+        };
+
+        const parsed = parseFixture('x.json', json);
+
+        expect(sortKeys(parsed)).toEqual(sortKeys(json));
+        memberOrder(parsed, json);
+        expect(() => parseFixture('mtb-x.json', json)).toThrow();
+        expect(() => parseFixture('unknown.json', {})).toThrow('Unknown similarity fixture shape: unknown.json');
+    });
+    it.each([
+        ['mtb-config.json', 'mtb-arbitrary.json'],
+        ['rd-index-patient.json', 'rd-arbitrary.json'],
+        ['mtb-search-request.json', 'request.json'],
+        ['rd-search-result.json', 'rd-arbitrary.json'],
+        ['unseen-total.json', 'bundle.json'],
+    ])('dispatches %s by shape under %s', (source, name) => {
+        const json = read(source);
+        const parsed = parseFixture(name, json);
+
+        expect(sortKeys(parsed)).toEqual(sortKeys(json));
+        memberOrder(parsed, json);
+    });
     it.each(['mtb', 'rd'])('accepts %s wire models directly in all kit entry points', (uc) => {
         const json = read(`${uc}-search-result.json`);
         const result = schemas(json.useCase).searchResult.parse(json);

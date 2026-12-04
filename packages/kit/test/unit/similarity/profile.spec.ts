@@ -9,6 +9,7 @@ describe('effectiveProfile and request form', () => {
     d.parameters.push({
         id: 'list',
         kind: 'STRING_LIST',
+        visibility: 'USER',
         modality: null,
         default: [],
     });
@@ -17,12 +18,14 @@ describe('effectiveProfile and request form', () => {
     const filters: KitParameter[] = [{
         id: 'enabled',
         kind: 'BOOLEAN',
+        visibility: 'USER',
         modality: null,
         default: false,
     }];
 
     it('applies defaults, preset values, overrides, and patient-specific states without mutation', () => {
         const overrides = {
+            limit: 37,
             parameters: {
                 'weight.x': 0,
                 enabled: false,
@@ -45,18 +48,60 @@ describe('effectiveProfile and request form', () => {
         });
         expect(result.featureStates).toEqual({ a: 'IGNORE', z: 'MUST' });
         expect(result.minLabel).toBe('LOW');
-        expect(result.limit).toBe(50);
+        expect(result.limit).toBe(37);
         expect(JSON.stringify(overrides)).toBe(before);
-        expect(effectiveProfile(d, 'test-preset', { featureStates: {} }, { 'test-preset': { a: 'MUST' } }, filters).featureStates).toEqual({});
-        expect(effectiveProfile(d, 'test-preset', {}, {}, filters).parameters).toEqual({
+        expect(effectiveProfile(d, 'test-preset', { featureStates: {}, limit: 50 }, { 'test-preset': { a: 'MUST' } }, filters).featureStates).toEqual({});
+        expect(effectiveProfile(d, 'test-preset', { limit: 50 }, {}, filters).parameters).toEqual({
             'weight.x': 2,
             list: [],
             enabled: true,
         });
         expect(() => effectiveProfile(d, 'missing', {}, {}, [])).toThrow();
     });
+    it('requires the configured or applied limit', () => {
+        expect(() => effectiveProfile(d, 'test-preset', {}, {}, filters)).toThrow(
+            new RangeError('effectiveProfile: overrides.limit is required (config.limits.defaultLimit or the applied limit)'),
+        );
+    });
+    it('ignores hidden overrides and never sends hidden values, even from a modified profile', () => {
+        const hiddenDescriptor = descriptor(['x']);
+
+        hiddenDescriptor.parameters[0]!.visibility = 'HIDDEN';
+        hiddenDescriptor.presets[0]!.values = { 'weight.x': 2 };
+        hiddenDescriptor.presets.push({
+            id: 'other',
+            sortMode: 'SCORE',
+            values: {},
+        });
+
+        const hiddenFilters: KitParameter[] = [{
+            id: 'hiddenFilter',
+            kind: 'BOOLEAN',
+            visibility: 'HIDDEN',
+            modality: null,
+            default: false,
+        }];
+        const overrides = { parameters: { 'weight.x': 3, hiddenFilter: true }, limit: 17 };
+        const presetProfile = effectiveProfile(hiddenDescriptor, 'test-preset', overrides, {}, hiddenFilters);
+        const defaultProfile = effectiveProfile(hiddenDescriptor, 'other', overrides, {}, hiddenFilters);
+
+        expect(presetProfile.parameters).toEqual({ 'weight.x': 2, hiddenFilter: false });
+        expect(defaultProfile.parameters).toEqual({ 'weight.x': 1, hiddenFilter: false });
+
+        for (const parameters of [presetProfile.parameters, overrides.parameters]) {
+            expect(JSON.stringify(buildSearchRequest({
+                useCase: 'RD',
+                indexPatientId: 'Q',
+                descriptor: hiddenDescriptor,
+                profile: { ...presetProfile, parameters },
+                filters: hiddenFilters,
+                queryFeatures: [],
+            }))).toBe('{"contract":"v0.2","useCase":"RD","indexPatientId":"Q","metric":"test","preset":"test-preset","parameters":{},"featureStates":{},"minLabel":"LOW","limit":17}');
+        }
+    });
     it('writes byte-exact preset and override forms with descriptor/filter order and canonical states', () => {
         const profile = effectiveProfile(d, 'test-preset', {
+            limit: 50,
             parameters: { 'weight.x': 0, enabled: false },
             featureStates: {
                 z: 'MUST',

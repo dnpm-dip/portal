@@ -15,7 +15,8 @@ export function canonicalSimilarityFeatureStates(states: Record<string, string>,
 }
 
 /** Preset defaults are patient-dependent. Adopt result.request after every response.
- * Supply overrides.limit from config.limits.defaultLimit on initial load.
+ * Hidden parameters use only preset values or defaults (Decisions 31).
+ * overrides.limit is required: config.limits.defaultLimit or the applied limit.
  */
 export function effectiveProfile(
     descriptor: KitDescriptor,
@@ -30,8 +31,12 @@ export function effectiveProfile(
         throw new RangeError(`Unknown preset: ${presetId}`);
     }
 
+    if (typeof overrides.limit === 'undefined') {
+        throw new RangeError('effectiveProfile: overrides.limit is required (config.limits.defaultLimit or the applied limit)');
+    }
+
     const parameters = Object.fromEntries([...descriptor.parameters, ...filters].map((spec) => {
-        const sources = [overrides.parameters, preset.values];
+        const sources = spec.visibility === 'HIDDEN' ? [preset.values] : [overrides.parameters, preset.values];
         const source = sources.find((values) => values && Object.hasOwn(values, spec.id) && typeof values[spec.id] !== 'undefined');
         let value = source ? source[spec.id] : spec.default;
 
@@ -48,6 +53,6 @@ export function effectiveProfile(
         parameters,
         featureStates: canonicalSimilarityFeatureStates(overrides.featureStates ?? presetFeatureStates[presetId] ?? {}),
         minLabel: overrides.minLabel ?? descriptor.defaultMinLabel,
-        limit: overrides.limit ?? 50,
+        limit: overrides.limit,
     };
 }

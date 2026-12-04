@@ -2,6 +2,7 @@
 export type KitParameter = {
     id: string,
     kind: string,
+    visibility: string,
     modality: string | null,
     default: unknown
 };

@@ -76,6 +76,19 @@ describe('WEIGHTED_SUM aggregate', () => {
             perModality: [{ w: 1, contribution: 0 }],
         });
     });
+    it('aggregates evidence g independently of display score s', () => {
+        const d = descriptor(['x', 'y']);
+        const p = profile([1, 2], d);
+        const candidate = row('P', [.9, .8], 'HIGH', p, d);
+
+        candidate.modalities[0]!.g = .2;
+        candidate.modalities[1]!.g = .4;
+        expect(weightedSumAggregator.aggregate(candidate, p, d)).toEqual({
+            S: (.2 + 3 * .4) / 4,
+            C: 1,
+            perModality: [{ w: 1, contribution: .2 / 4 }, { w: 3, contribution: 3 * .4 / 4 }],
+        });
+    });
     it('rejects invalid steps and zero total weights', () => {
         const d = descriptor();
         const candidate = row('P', [1, 1, 1, 1, 1]);

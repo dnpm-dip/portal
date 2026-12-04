@@ -27,6 +27,27 @@ describe('aggregator registry', () => {
         one.get('WEIGHTED_SUM').kind = 'changed';
         expect(two.get('WEIGHTED_SUM').kind).toBe('WEIGHTED_SUM');
     });
+    it('freezes the exported built-in and keeps registry computations independent of entry mutation', () => {
+        expect(() => {
+            weightedSumAggregator.kind = 'changed';
+        }).toThrow(TypeError);
+        expect(weightedSumAggregator.kind).toBe('WEIGHTED_SUM');
+
+        const registry = createAggregatorRegistry();
+        const builtIn = registry.get('WEIGHTED_SUM');
+        const d = descriptor(['x']);
+        const p = { ...profile([1], d), limit: 1 };
+        const union = pool([row('P', [1], 'HIGH', p, d)], d);
+
+        union.outsideByLabel.HIGH = 1;
+        builtIn.aggregate = () => {
+            throw new Error('patched');
+        };
+        builtIn.bound = () => {
+            throw new Error('patched');
+        };
+        expect(builtIn.needsRequery(p, p, { pool: union }, d)).toBe(false);
+    });
     it.each(['METRIC_TOTAL', 'UNKNOWN'])('%s is server-only and retains server aggregates', (kind) => {
         const aggregator = createAggregatorRegistry().get(kind);
         const candidate = row('P', [.2, .3, null, null, .5]);
@@ -39,6 +60,42 @@ describe('aggregator registry', () => {
             perModality: candidate.modalities.map(({ w, contribution }) => ({ w, contribution })),
         });
         expect(aggregator.needsRequery(p, p, { pool: pool([candidate]) }, d)).toBe(true);
+    });
+    it('updates custom aggregator steps and merges descriptor-ordered scores by modality id', () => {
+        const registry = createAggregatorRegistry();
+
+        registry.register({ ...weightedSumAggregator, kind: 'CUSTOM' });
+
+        const d = descriptor(['x', 'y', 'z']);
+        const prev = profile([1, 1, 1], d);
+        const next = profile([2, 3, 0], d);
+        const candidate = row('P', [.2, .4, .8], 'HIGH', prev, d);
+
+        candidate.modalities.reverse();
+        candidate.modalities[0]!.step = null;
+
+        const ranked = rerank(pool([candidate], d), next, d, registry.get('CUSTOM'));
+
+        expect(ranked[0]!.modalities).toEqual([
+            {
+                ...candidate.modalities[0]!,
+                step: null,
+                w: 0,
+                contribution: 0,
+            },
+            {
+                ...candidate.modalities[1]!,
+                step: 3,
+                w: 5,
+                contribution: 5 * .4 / 8,
+            },
+            {
+                ...candidate.modalities[2]!,
+                step: 2,
+                w: 3,
+                contribution: 3 * .2 / 8,
+            },
+        ]);
     });
     it('uses a registered custom aggregator in rerank', () => {
         const registry = createAggregatorRegistry();

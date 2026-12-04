@@ -13,6 +13,7 @@ export function descriptor(modalities = ['entity', 'molecular', 'biomarker', 'th
         parameters: modalities.map((id) => ({
             id: `weight.${id}`,
             kind: 'WEIGHT_STEP',
+            visibility: 'USER',
             modality: id,
             default: 1,
         })),

@@ -3,6 +3,7 @@ import type {
     KitDescriptor,
     KitPool,
     KitProfile,
+    KitRow,
 } from './types';
 import {
     labelRank,
@@ -55,44 +56,48 @@ function lists(pool: KitPool): PoolList[] {
         (item.tieOverflow === null || typeof item.tieOverflow === 'number'));
 }
 
-export const weightedSumAggregator: Aggregator = {
-    kind: 'WEIGHTED_SUM',
-    aggregate(row, profile, descriptor) {
-        const { values, total } = weights(profile, descriptor);
-        let S = 0;
-        let C = 0;
-        const perModality = descriptor.modalities.map(({ id }, index) => {
-            const modality = row.modalities.find((item) => item.modality === id);
-            const w = values[index]!;
-            const assessable = modality?.assessable ?? false;
-            const g = assessable ? modality?.s ?? 0 : 0;
+function aggregateWeighted(row: KitRow, profile: KitProfile, descriptor: KitDescriptor) {
+    const { values, total } = weights(profile, descriptor);
+    let S = 0;
+    let C = 0;
+    const perModality = descriptor.modalities.map(({ id }, index) => {
+        const modality = row.modalities.find((item) => item.modality === id);
+        const w = values[index]!;
+        const assessable = modality?.assessable ?? false;
+        const g = assessable ? modality?.g ?? 0 : 0;
 
-            S += w * g;
+        S += w * g;
 
-            if (assessable) {
-                C += w;
-            }
-
-            return { w, contribution: w * g / total };
-        });
-
-        return {
-            S: S / total,
-            C: C / total,
-            perModality,
-        };
-    },
-    bound(pool, profile, descriptor) {
-        const { values, total } = weights(profile, descriptor);
-        const poolLists = lists(pool);
-        let numerator = 0;
-
-        for (const [index, modality] of descriptor.modalities.entries()) {
-            numerator += values[index]! * (poolLists.find((item) => item.modality === modality.id)?.tau ?? 1);
+        if (assessable) {
+            C += w;
         }
 
-        return numerator / total;
-    },
+        return { w, contribution: w * g / total };
+    });
+
+    return {
+        S: S / total,
+        C: C / total,
+        perModality,
+    };
+}
+
+function boundWeighted(pool: KitPool, profile: KitProfile, descriptor: KitDescriptor) {
+    const { values, total } = weights(profile, descriptor);
+    const poolLists = lists(pool);
+    let numerator = 0;
+
+    for (const [index, modality] of descriptor.modalities.entries()) {
+        numerator += values[index]! * (poolLists.find((item) => item.modality === modality.id)?.tau ?? 1);
+    }
+
+    return numerator / total;
+}
+
+export const weightedSumAggregator: Aggregator = Object.freeze<Aggregator>({
+    kind: 'WEIGHTED_SUM',
+    aggregate: aggregateWeighted,
+    bound: boundWeighted,
     needsRequery(_prev, next, result, descriptor) {
         const { pool } = result;
 
@@ -110,26 +115,38 @@ export const weightedSumAggregator: Aggregator = {
             return true;
         }
 
-        const outside = descriptor.labels.filter((label) => label.rank >= labelRank(descriptor, next.minLabel) &&
-            (pool.outsideByLabel[label.id] ?? 0) > 0);
+        try {
+            const outside = descriptor.labels.filter((label) => label.rank >= labelRank(descriptor, next.minLabel) &&
+                (pool.outsideByLabel[label.id] ?? 0) > 0);
 
-        if (!outside.length) {
-            return false;
+            if (!outside.length) {
+                return false;
+            }
+
+            const shown = rerank(pool, next, descriptor, {
+                kind: 'WEIGHTED_SUM',
+                aggregate: aggregateWeighted,
+                needsRequery: () => true,
+            });
+
+            if (shown.length < next.limit) {
+                return true;
+            }
+
+            const B = sortKey(boundWeighted(pool, next, descriptor));
+
+            if (similaritySortMode(descriptor, next) === 'SCORE') {
+                return B >= sortKey(shown[next.limit - 1]!.S);
+            }
+
+            return outside.some((label) => shown.some((row) => labelRank(descriptor, row.label) < label.rank ||
+                (row.label === label.id && sortKey(row.S) <= B)));
+        } catch (e) {
+            if (e instanceof RangeError) {
+                return true;
+            }
+
+            throw e;
         }
-
-        const shown = rerank(pool, next, descriptor, weightedSumAggregator);
-
-        if (shown.length < next.limit) {
-            return true;
-        }
-
-        const B = sortKey(weightedSumAggregator.bound!(pool, next, descriptor));
-
-        if (similaritySortMode(descriptor, next) === 'SCORE') {
-            return B >= sortKey(shown[next.limit - 1]!.S);
-        }
-
-        return outside.some((label) => shown.some((row) => labelRank(descriptor, row.label) < label.rank ||
-            (row.label === label.id && sortKey(row.S) <= B)));
     },
-};
+});
