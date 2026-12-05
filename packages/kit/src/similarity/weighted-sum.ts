@@ -1,19 +1,19 @@
 import type {
-    Aggregator,
-    KitDescriptor,
-    KitPool,
-    KitProfile,
-    KitRow,
+    IAggregator,
+    SimilarityDescriptor,
+    SimilarityPool,
+    SimilarityProfile,
+    SimilarityRow,
 } from './types';
 import {
     labelRank,
     rerank,
-    similaritySortMode,
     sortKey,
+    sortMode,
 } from './rank';
 
 /** One weight calculation and zero-total check shared by aggregate and bound. */
-function weights(profile: KitProfile, descriptor: KitDescriptor) {
+function weights(profile: SimilarityProfile, descriptor: SimilarityDescriptor) {
     const values = descriptor.modalities.map(({ id }) => {
         const parameter = descriptor.parameters.find((p) => p.kind === 'WEIGHT_STEP' && p.modality === id);
         const step = parameter ? profile.parameters[parameter.id] : undefined;
@@ -40,23 +40,24 @@ function weights(profile: KitProfile, descriptor: KitDescriptor) {
 }
 
 type PoolList = {
-    modality: string,
-    tau: number | null,
-    tieOverflow: number | null
+    modality : string,
+    tau : number | null,
+    tieOverflow : number | null
 };
-function lists(pool: KitPool): PoolList[] {
+
+function lists(pool: SimilarityPool) : PoolList[] {
     const value = pool.aggregation?.lists;
 
     if (!Array.isArray(value)) {
         return [];
     }
 
-    return value.filter((item): item is PoolList => item !== null && typeof item === 'object' &&
+    return value.filter((item) : item is PoolList => item !== null && typeof item === 'object' &&
         typeof item.modality === 'string' && (item.tau === null || typeof item.tau === 'number') &&
         (item.tieOverflow === null || typeof item.tieOverflow === 'number'));
 }
 
-function aggregateWeighted(row: KitRow, profile: KitProfile, descriptor: KitDescriptor) {
+function aggregateWeighted(row: SimilarityRow, profile: SimilarityProfile, descriptor: SimilarityDescriptor) {
     const { values, total } = weights(profile, descriptor);
     let S = 0;
     let C = 0;
@@ -82,7 +83,7 @@ function aggregateWeighted(row: KitRow, profile: KitProfile, descriptor: KitDesc
     };
 }
 
-function boundWeighted(pool: KitPool, profile: KitProfile, descriptor: KitDescriptor) {
+function boundWeighted(pool: SimilarityPool, profile: SimilarityProfile, descriptor: SimilarityDescriptor) {
     const { values, total } = weights(profile, descriptor);
     const poolLists = lists(pool);
     let numerator = 0;
@@ -94,7 +95,7 @@ function boundWeighted(pool: KitPool, profile: KitProfile, descriptor: KitDescri
     return numerator / total;
 }
 
-export const weightedSumAggregator: Aggregator = Object.freeze<Aggregator>({
+export const weightedSumAggregator : IAggregator = Object.freeze<IAggregator>({
     kind: 'WEIGHTED_SUM',
     aggregate: aggregateWeighted,
     bound: boundWeighted,
@@ -132,7 +133,7 @@ export const weightedSumAggregator: Aggregator = Object.freeze<Aggregator>({
 
             const B = sortKey(boundWeighted(pool, next, descriptor));
 
-            if (similaritySortMode(descriptor, next) === 'SCORE') {
+            if (sortMode(descriptor, next) === 'SCORE') {
                 return B >= sortKey(shown[next.limit - 1]!.S);
             }
 

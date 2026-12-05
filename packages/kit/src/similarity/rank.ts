@@ -1,17 +1,17 @@
 import type {
-    Aggregator,
-    KitDescriptor,
-    KitPool,
-    KitProfile,
-    KitRow,
+    IAggregator,
+    SimilarityDescriptor,
+    SimilarityPool,
+    SimilarityProfile,
+    SimilarityRow,
 } from './types';
 
-export function sortKey(score: number): number {
+export function sortKey(score: number) : number {
     return Math.floor(score * 1e9 + 0.5);
 }
 
 /** Unicode code-point order, including supplementary-plane ids. */
-export function compareSimilarityIds(a: string, b: string): number {
+export function compareIds(a: string, b: string) : number {
     const left = Array.from(a, (value) => value.codePointAt(0)!);
     const right = Array.from(b, (value) => value.codePointAt(0)!);
 
@@ -28,7 +28,7 @@ export function compareSimilarityIds(a: string, b: string): number {
     return left.length - right.length;
 }
 
-export function labelRank(descriptor: KitDescriptor, id: string): number {
+export function labelRank(descriptor: SimilarityDescriptor, id: string) : number {
     const label = descriptor.labels.find((item) => item.id === id);
 
     if (!label) {
@@ -38,7 +38,7 @@ export function labelRank(descriptor: KitDescriptor, id: string): number {
     return label.rank;
 }
 
-export function similaritySortMode(descriptor: KitDescriptor, profile: KitProfile): 'LABEL' | 'SCORE' {
+export function sortMode(descriptor: SimilarityDescriptor, profile: SimilarityProfile) : 'LABEL' | 'SCORE' {
     const preset = descriptor.presets.find((item) => item.id === profile.preset);
 
     if (!preset) {
@@ -48,8 +48,13 @@ export function similaritySortMode(descriptor: KitDescriptor, profile: KitProfil
     return preset.sortMode;
 }
 
-export function rerank<T extends KitRow>(pool: KitPool<T>, profile: KitProfile, descriptor: KitDescriptor, aggregator: Aggregator): T[] {
-    const mode = similaritySortMode(descriptor, profile);
+export function rerank<T extends SimilarityRow>(
+    pool: SimilarityPool<T>,
+    profile: SimilarityProfile,
+    descriptor: SimilarityDescriptor,
+    aggregator: IAggregator,
+) : T[] {
+    const mode = sortMode(descriptor, profile);
 
     return pool.entries.map((row) => {
         const scores = aggregator.aggregate(row, profile, descriptor);
@@ -72,6 +77,6 @@ export function rerank<T extends KitRow>(pool: KitPool<T>, profile: KitProfile, 
         .sort((a, b) => {
             const label = mode === 'LABEL' ? labelRank(descriptor, b.label) - labelRank(descriptor, a.label) : 0;
 
-            return label || sortKey(b.S) - sortKey(a.S) || compareSimilarityIds(a.patientId, b.patientId);
+            return label || sortKey(b.S) - sortKey(a.S) || compareIds(a.patientId, b.patientId);
         }).slice(0, profile.limit).map((row, index) => ({ ...row, rank: index + 1 }));
 }

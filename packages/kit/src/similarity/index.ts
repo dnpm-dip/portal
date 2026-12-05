@@ -1,5 +1,5 @@
 export * from './types';
-export { compareSimilarityIds, rerank, sortKey } from './rank';
+export { compareIds, rerank, sortKey } from './rank';
 export { effectiveProfile } from './profile';
 export * from './aggregator';
 export * from './weighted-sum';

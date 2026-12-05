@@ -7,8 +7,8 @@ import {
     row,
 } from './helpers';
 
-describe('aggregator registry', () => {
-    it('has a weighted sum built-in, rejects duplicates, and isolates registrations', () => {
+describe('createAggregatorRegistry', () => {
+    it('should have a weighted sum built-in, reject duplicates, and isolate registrations', () => {
         const one = createAggregatorRegistry();
         const two = createAggregatorRegistry();
 
@@ -28,7 +28,7 @@ describe('aggregator registry', () => {
         expect(Object.isFrozen(one.get('WEIGHTED_SUM'))).toBe(true);
         expect(two.get('WEIGHTED_SUM').kind).toBe('WEIGHTED_SUM');
     });
-    it.each(['METRIC_TOTAL', 'UNKNOWN'])('%s is server-only and retains server aggregates', (kind) => {
+    it.each(['METRIC_TOTAL', 'UNKNOWN'])('should retain server aggregates for server-only kind %s', (kind) => {
         const aggregator = createAggregatorRegistry().get(kind);
         const candidate = row('P', [.2, .3, null, null, .5]);
         const d = descriptor();
@@ -41,7 +41,7 @@ describe('aggregator registry', () => {
         });
         expect(aggregator.needsRequery(p, p, { pool: pool([candidate]) }, d)).toBe(true);
     });
-    it('updates custom aggregator steps and merges descriptor-ordered scores by modality id', () => {
+    it('should update custom aggregator steps and merge descriptor-ordered scores by modality id', () => {
         const registry = createAggregatorRegistry();
 
         registry.register({ ...weightedSumAggregator, kind: 'CUSTOM' });
@@ -77,7 +77,7 @@ describe('aggregator registry', () => {
             },
         ]);
     });
-    it('uses a registered custom aggregator in rerank', () => {
+    it('should use a registered custom aggregator in rerank', () => {
         const registry = createAggregatorRegistry();
 
         registry.register({

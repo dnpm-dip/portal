@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ParameterSpec } from '@dnpm-dip/http-kit';
 import { VCIcon } from '@vuecs/icon';
-import { similarityJsonEqual } from '@dnpm-dip/kit';
+import { jsonEqual as similarityJsonEqual } from '@dnpm-dip/kit';
 
 const props = defineProps<{
     spec: ParameterSpec,

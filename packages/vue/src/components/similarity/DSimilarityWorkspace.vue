@@ -12,7 +12,7 @@ import {
     resolveComponent,
     watch,
 } from 'vue';
-import { effectiveProfile, similarityJsonEqual } from '@dnpm-dip/kit';
+import { effectiveProfile, jsonEqual as similarityJsonEqual } from '@dnpm-dip/kit';
 import { useSimilarityWorkspaceStore } from '../../stores/similarity-workspace';
 import DSimilarityMetricPicker from './DSimilarityMetricPicker.vue';
 import DSimilarityIndexStrip from './DSimilarityIndexStrip.vue';

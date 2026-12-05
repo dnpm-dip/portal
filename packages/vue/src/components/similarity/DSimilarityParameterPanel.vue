@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MetricDescriptor, ParameterSpec } from '@dnpm-dip/http-kit';
-import { similarityJsonEqual } from '@dnpm-dip/kit';
+import { jsonEqual as similarityJsonEqual } from '@dnpm-dip/kit';
 import { computed, defineComponent, h } from 'vue';
 import { VCIcon } from '@vuecs/icon';
 import { injectSimilarityRegistry } from './registry';

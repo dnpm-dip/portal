@@ -1,12 +1,12 @@
 import { weightedSumAggregator } from '../../../src';
 import type {
-    KitDescriptor,
-    KitPool,
-    KitProfile,
-    KitRow,
+    SimilarityDescriptor,
+    SimilarityPool,
+    SimilarityProfile,
+    SimilarityRow,
 } from '../../../src';
 
-export function descriptor(modalities = ['entity', 'molecular', 'biomarker', 'therapy', 'clinical']): KitDescriptor {
+export function descriptor(modalities = ['entity', 'molecular', 'biomarker', 'therapy', 'clinical']) : SimilarityDescriptor {
     return {
         id: 'test',
         modalities: modalities.map((id) => ({ id })),
@@ -32,7 +32,7 @@ export function descriptor(modalities = ['entity', 'molecular', 'biomarker', 'th
         },
     };
 }
-export function profile(steps = [2, 3, 2, 0, 1], d = descriptor()): KitProfile {
+export function profile(steps = [2, 3, 2, 0, 1], d = descriptor()) : SimilarityProfile {
     return {
         metric: d.id,
         preset: d.presets[0]!.id,
@@ -42,7 +42,7 @@ export function profile(steps = [2, 3, 2, 0, 1], d = descriptor()): KitProfile {
         limit: 50,
     };
 }
-export function row(id: string, values: (number | null)[], label = 'HIGH', p = profile(), d = descriptor()): KitRow {
+export function row(id: string, values: (number | null)[], label = 'HIGH', p = profile(), d = descriptor()) : SimilarityRow {
     const result = {
         patientId: id,
         rank: 1,
@@ -67,7 +67,7 @@ export function row(id: string, values: (number | null)[], label = 'HIGH', p = p
         C: scores.C,
     };
 }
-export function pool(entries: KitRow[] = [], d = descriptor()): KitPool {
+export function pool(entries: SimilarityRow[] = [], d = descriptor()) : SimilarityPool {
     return {
         entries,
         outsideByLabel: Object.fromEntries(d.labels.map(({ id }) => [id, 0])),

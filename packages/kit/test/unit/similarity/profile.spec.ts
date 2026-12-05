@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { buildSearchRequest, effectiveProfile, similarityJsonEqual } from '../../../src';
-import type { KitParameter } from '../../../src';
+import { buildSearchRequest, effectiveProfile, jsonEqual } from '../../../src';
+import type { SimilarityParameter } from '../../../src';
 import { descriptor } from './helpers';
 
-describe('effectiveProfile and request form', () => {
+describe('effectiveProfile', () => {
     it('should omit unchanged string lists after normalising preset and default baselines', () => {
         for (const usePreset of [true, false]) {
             const descriptorWithList = descriptor(['x']);
 
             descriptorWithList.parameters.push({
-                id: 'genes', 
-                kind: 'STRING_LIST', 
-                visibility: 'USER', 
-                modality: null, 
-                default: ['b', 'a', 'b'], 
+                id: 'genes',
+                kind: 'STRING_LIST',
+                visibility: 'USER',
+                modality: null,
+                default: ['b', 'a', 'b'],
             });
 
             if (usePreset) {
@@ -22,11 +22,11 @@ describe('effectiveProfile and request form', () => {
 
             const profile = effectiveProfile(descriptorWithList, 'test-preset', { limit: 5 }, {}, []);
             const request = buildSearchRequest({
-                descriptor: descriptorWithList, 
-                profile, 
-                useCase: 'MTB', 
-                indexPatientId: 'P', 
-                queryFeatures: [], 
+                descriptor: descriptorWithList,
+                profile,
+                useCase: 'MTB',
+                indexPatientId: 'P',
+                queryFeatures: [],
             });
 
             expect(profile.parameters.genes).toEqual(['a', 'b']);
@@ -45,7 +45,7 @@ describe('effectiveProfile and request form', () => {
     });
     d.presets[0]!.values = { 'weight.x': 2, enabled: true };
 
-    const filters: KitParameter[] = [{
+    const filters: SimilarityParameter[] = [{
         id: 'enabled',
         kind: 'BOOLEAN',
         visibility: 'USER',
@@ -53,7 +53,7 @@ describe('effectiveProfile and request form', () => {
         default: false,
     }];
 
-    it('applies defaults, preset values, overrides, and patient-specific states without mutation', () => {
+    it('should apply defaults, preset values, overrides, and patient-specific states without mutation', () => {
         const overrides = {
             limit: 37,
             parameters: {
@@ -88,12 +88,12 @@ describe('effectiveProfile and request form', () => {
         });
         expect(() => effectiveProfile(d, 'missing', {}, {}, [])).toThrow();
     });
-    it('requires the configured or applied limit', () => {
+    it('should require the configured or applied limit', () => {
         expect(() => effectiveProfile(d, 'test-preset', {}, {}, filters)).toThrow(
             new RangeError('effectiveProfile: overrides.limit is required (config.limits.defaultLimit or the applied limit)'),
         );
     });
-    it('ignores hidden overrides and never sends hidden values, even from a modified profile', () => {
+    it('should ignore hidden overrides and never send hidden values, even from a modified profile', () => {
         const hiddenDescriptor = descriptor(['x']);
 
         hiddenDescriptor.parameters[0]!.visibility = 'HIDDEN';
@@ -104,7 +104,7 @@ describe('effectiveProfile and request form', () => {
             values: {},
         });
 
-        const hiddenFilters: KitParameter[] = [{
+        const hiddenFilters: SimilarityParameter[] = [{
             id: 'hiddenFilter',
             kind: 'BOOLEAN',
             visibility: 'HIDDEN',
@@ -129,7 +129,7 @@ describe('effectiveProfile and request form', () => {
             }))).toBe('{"contract":"v0.3","useCase":"RD","indexPatientId":"Q","metric":"test","preset":"test-preset","parameters":{},"featureStates":{},"minLabel":"LOW","limit":17}');
         }
     });
-    it('writes byte-exact preset and override forms with descriptor/filter order and canonical states', () => {
+    it('should write byte-exact preset and override forms with descriptor/filter order and canonical states', () => {
         const profile = effectiveProfile(d, 'test-preset', {
             limit: 50,
             parameters: { 'weight.x': 0, enabled: false },
@@ -153,10 +153,10 @@ describe('effectiveProfile and request form', () => {
         expect(JSON.stringify(buildSearchRequest({ ...input, afterPresetChange: true }))).toBe('{"contract":"v0.3","useCase":"RD","indexPatientId":"Q","metric":"test","preset":"test-preset","parameters":{},"minLabel":"LOW","limit":50}');
         expect(Object.keys(buildSearchRequest(input).parameters)).toEqual(['weight.x', 'enabled']);
     });
-    it('compares JSON recursively without depending on member order', () => {
-        expect(similarityJsonEqual({ a: [1, { x: 2, y: 3 }], b: null }, { b: null, a: [1, { y: 3, x: 2 }] })).toBe(true);
-        expect(similarityJsonEqual([1, 2], [2, 1])).toBe(false);
-        expect(similarityJsonEqual({ a: null }, { b: null })).toBe(false);
-        expect(similarityJsonEqual(null, {})).toBe(false);
+    it('should compare JSON recursively without depending on member order', () => {
+        expect(jsonEqual({ a: [1, { x: 2, y: 3 }], b: null }, { b: null, a: [1, { y: 3, x: 2 }] })).toBe(true);
+        expect(jsonEqual([1, 2], [2, 1])).toBe(false);
+        expect(jsonEqual({ a: null }, { b: null })).toBe(false);
+        expect(jsonEqual(null, {})).toBe(false);
     });
 });

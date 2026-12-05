@@ -1,4 +1,4 @@
-import type { AggregatorRegistry } from '@dnpm-dip/kit';
+import type { IAggregatorRegistry as AggregatorRegistry } from '@dnpm-dip/kit';
 import type { CompactRow, Counts } from '@dnpm-dip/http-kit';
 import type { Component } from 'vue';
 

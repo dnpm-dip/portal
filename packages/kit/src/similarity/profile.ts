@@ -1,34 +1,34 @@
-import { compareSimilarityIds } from './rank';
+import { compareIds } from './rank';
 import type {
-    KitDescriptor,
-    KitParameter,
-    KitProfile,
-    KitProfileOverrides,
+    SimilarityDescriptor,
+    SimilarityParameter,
+    SimilarityProfile,
+    SimilarityProfileOverrides,
 } from './types';
 
-export function normalizeParameterValue(spec: KitParameter, value: unknown): unknown {
-    return spec.kind === 'STRING_LIST' && Array.isArray(value) ? [...new Set(value as string[])].sort(compareSimilarityIds) : value;
+export function normalizeParameterValue(spec: SimilarityParameter, value: unknown) : unknown {
+    return spec.kind === 'STRING_LIST' && Array.isArray(value) ? [...new Set(value as string[])].sort(compareIds) : value;
 }
 
 /** Canonical states for known query features; ON entries are omitted. */
-export function canonicalSimilarityFeatureStates(states: Record<string, string>, queryFeatures?: readonly { id: string }[]): Record<string, 'MUST' | 'IGNORE'> {
+export function canonicalFeatureStates(states: Record<string, string>, queryFeatures?: readonly { id : string }[]) : Record<string, 'MUST' | 'IGNORE'> {
     const ids = queryFeatures ? new Set(queryFeatures.map(({ id }) => id)) : undefined;
 
-    return Object.fromEntries(Object.keys(states).sort(compareSimilarityIds)
+    return Object.fromEntries(Object.keys(states).sort(compareIds)
         .filter((id) => (!ids || ids.has(id)) && (states[id] === 'MUST' || states[id] === 'IGNORE')).map((id) => [id, states[id] as 'MUST' | 'IGNORE']));
 }
 
 /** Preset defaults are patient-dependent. Adopt result.request after every response.
- * Hidden parameters use only preset values or defaults (Decisions 31).
+ * Hidden parameters use only preset values or defaults.
  * overrides.limit is required: config.limits.defaultLimit or the applied limit.
  */
 export function effectiveProfile(
-    descriptor: KitDescriptor,
+    descriptor: SimilarityDescriptor,
     presetId: string,
-    overrides: KitProfileOverrides,
+    overrides: SimilarityProfileOverrides,
     presetFeatureStates: Record<string, Record<string, string>>,
-    filters: readonly KitParameter[],
-): KitProfile {
+    filters: readonly SimilarityParameter[],
+) : SimilarityProfile {
     const preset = descriptor.presets.find(({ id }) => id === presetId);
 
     if (!preset) {
@@ -50,7 +50,7 @@ export function effectiveProfile(
         metric: descriptor.id,
         preset: presetId,
         parameters,
-        featureStates: canonicalSimilarityFeatureStates(overrides.featureStates ?? presetFeatureStates[presetId] ?? {}),
+        featureStates: canonicalFeatureStates(overrides.featureStates ?? presetFeatureStates[presetId] ?? {}),
         minLabel: overrides.minLabel ?? descriptor.defaultMinLabel,
         limit: overrides.limit,
     };

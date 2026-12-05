@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MetricDescriptor } from '@dnpm-dip/http-kit';
 import { computed } from 'vue';
-import { similarityJsonEqual } from '@dnpm-dip/kit';
+import { jsonEqual as similarityJsonEqual } from '@dnpm-dip/kit';
 import { stepFromPoint, vertexOf } from './radar-geometry';
 import { similarityColor } from './icons';
 import { weightMinimum } from './weight-minimum';

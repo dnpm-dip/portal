@@ -67,7 +67,7 @@ const fixtureSchemas: Record<string, z.ZodType> = {
     'unseen-empty-explanation.json': genericSchemas.explanationResult,
 };
 
-describe('similarity wire contract', () => {
+describe('createSimilaritySchemas', () => {
     for (const [name, kind] of Object.entries(fixtureSchemas)) {
         it(`should round-trip ${name}`, () => {
             const json = read(name);
@@ -77,7 +77,7 @@ describe('similarity wire contract', () => {
         });
     }
 
-    it.each(['mtb', 'rd', 'unseen-total', 'unseen-empty'])('projects the %s explained row to the visible compact row exactly', (name) => {
+    it.each(['mtb', 'rd', 'unseen-total', 'unseen-empty'])('should project the %s explained row to the visible compact row exactly', (name) => {
         const explanation = read(name.startsWith('unseen') ? `${name}-explanation.json` : `${name}-explanation-result.json`);
         const search = read(name.startsWith('unseen') ? `${name}.json` : `${name}-search-result.json`);
         const result = search.result ?? search;
@@ -98,14 +98,14 @@ describe('similarity wire contract', () => {
 
         expect(toCompactRow(explanation.row)).toEqual(rows.find((row: { patientId: string }) => row.patientId === explanation.row.patientId));
     });
-    it('rejects a v0.2 full search row with explanation', () => {
+    it('should reject full search rows carrying explanations', () => {
         const result = read('mtb-search-result.json');
 
         result.contract = 'v0.2';
         result.results[0] = read('mtb-explanation-result.json').row;
         expect(() => schemas('MTB').searchResult.parse(result)).toThrow();
     });
-    it.each(['mtb', 'rd'])('accepts %s wire models directly in all kit entry points', (uc) => {
+    it.each(['mtb', 'rd'])('should accept %s wire models directly in all kit entry points', (uc) => {
         const json = read(`${uc}-search-result.json`);
         const result = schemas(json.useCase).searchResult.parse(json);
         const config = similaritySchemas.config.parse(read(`${uc}-config.json`));
@@ -143,7 +143,7 @@ describe('similarity wire contract', () => {
 
         expect(buildSearchRequest(request).metric).toBe(result.metric);
     });
-    it.each(['mtb', 'rd'])('reproduces the %s contract request form byte for byte', (uc) => {
+    it.each(['mtb', 'rd'])('should reproduce the %s contract request form byte for byte', (uc) => {
         const request = read(`${uc}-search-request.json`);
         const config = similaritySchemas.config.parse(read(`${uc}-config.json`));
         const view = similaritySchemas.indexPatientView.parse(read(`${uc}-index-patient.json`));
@@ -176,7 +176,7 @@ describe('similarity wire contract', () => {
         expect(parsed.row!.summary.sex).not.toHaveProperty('unknown');
         expect(parsed.row!.modalities[0]!.explanation).not.toHaveProperty('unknown');
     });
-    it('requires nullable fields, accepts unbounded scores and free contract strings', () => {
+    it('should require nullable fields, accept unbounded scores and free contract strings', () => {
         const json = read('mtb-search-result.json');
 
         json.contract = 'v9';
@@ -195,7 +195,7 @@ describe('similarity wire contract', () => {
             featureStates: null,
         }).metric).toBeNull();
     });
-    it('reads unknown parameter/aggregation kinds and rejects wrong closed enums and JSON types', () => {
+    it('should read unknown parameter/aggregation kinds and reject wrong closed enums and JSON types', () => {
         const config = read('mtb-config.json');
 
         config.metrics[0].aggregation.kind = 'FUTURE';
@@ -221,7 +221,7 @@ describe('similarity wire contract', () => {
         });
         expect(() => similaritySchemas.searchResult.parse(json)).toThrow();
     });
-    it('requires JSON value fields and keeps arbitrary aggregation payloads', () => {
+    it('should require JSON value fields and keep arbitrary aggregation payloads', () => {
         const config = read('mtb-config.json');
 
         delete config.metrics[0].parameters[0].default;
@@ -232,7 +232,7 @@ describe('similarity wire contract', () => {
         result.pool.aggregation = { future: { retained: [1, true, null] } };
         expect(schemas('MTB').searchResult.parse(result).pool!.aggregation).toEqual(result.pool.aggregation);
     });
-    it('keeps summary/overview generics in inferred and named types', () => {
+    it('should keep summary/overview generics in inferred and named types', () => {
         const set = createSimilaritySchemas({ summary: mtbSimilaritySummarySchema, overview: mtbSimilarityOverviewSchema });
         const result = set.searchResult.parse(read('mtb-search-result.json'));
 
@@ -242,7 +242,7 @@ describe('similarity wire contract', () => {
 });
 
 describe('SimilarityAPI', () => {
-    it.each(['mtb', 'rd'])('passes %s paths, methods, responses and request bodies through', async (uc) => {
+    it.each(['mtb', 'rd'])('should pass %s paths, methods, responses and request bodies through', async (uc) => {
         const config = read(`${uc}-config.json`);
         const index = read(`${uc}-index-patient.json`);
         const result = read(`${uc}-search-result.json`);
@@ -277,7 +277,7 @@ describe('SimilarityAPI', () => {
         expect(new URL(client.requests[4]!.url).searchParams.has('metric')).toBe(false);
     });
 
-    it.each(['mtb', 'rd'])('posts %s explanations with the exact body', async (uc) => {
+    it.each(['mtb', 'rd'])('should post %s explanations with the exact body', async (uc) => {
         const request = similaritySchemas.explanationRequest.parse(read(`${uc}-explanation-request.json`));
         const result = read(`${uc}-explanation-result.json`);
         const before = JSON.stringify(request);
@@ -291,7 +291,7 @@ describe('SimilarityAPI', () => {
         expect(JSON.stringify(request)).toBe(before);
     });
 
-    it.each([400, 403, 404, 409, 503])('preserves HTTP error status %s on every operation', async (status) => {
+    it.each([400, 403, 404, 409, 503])('should preserve HTTP error status %s on every operation', async (status) => {
         const client = createFakeClient({ handlers: { '*': () => fakeResponse(status, { issues: [{ details: 'Unavailable' }] }) } });
         const api = new SimilarityAPI({ client, useCase: 'mtb' });
 

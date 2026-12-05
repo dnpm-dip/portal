@@ -7,8 +7,8 @@ import {
     row,
 } from './helpers';
 
-describe('zero-threshold pool lists', () => {
-    it('re-ranks the JSON contract 5.4 example locally with an overflowing zero threshold', () => {
+describe('weightedSumAggregator.needsRequery', () => {
+    it('should rerank locally with an overflowing zero threshold', () => {
         const d = descriptor();
         const prev = profile();
         const next = profile([1, 2, 3, 0, 2]);
@@ -38,7 +38,7 @@ describe('zero-threshold pool lists', () => {
             (.7 + 3 * .64) / 12,
         ]);
     });
-    it.each(['LABEL', 'SCORE'] as const)('matches a full server ordering in %s mode with relevant outside candidates', (mode) => {
+    it.each(['LABEL', 'SCORE'] as const)('should match a full server ordering in %s mode with relevant outside candidates', (mode) => {
         const d = descriptor(['x', 'y']);
 
         d.aggregation.poolListSize = 3;
@@ -95,7 +95,7 @@ describe('zero-threshold pool lists', () => {
         next.limit = 5;
         expect(weightedSumAggregator.needsRequery(prev, next, { pool: union }, d)).toBe(true);
     });
-    it.each([Number.MIN_VALUE, .1, 1, null])('still re-queries excessive ties with tau %s', (tau) => {
+    it.each([Number.MIN_VALUE, .1, 1, null])('should re-query excessive ties with tau %s', (tau) => {
         const d = descriptor(['x']);
         const prev = profile([1], d);
         const next = profile([2], d);

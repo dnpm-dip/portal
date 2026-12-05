@@ -11,6 +11,7 @@ export default defineConfig({
     test: {
         include: ['test/unit/**/*.spec.ts'],
         injectCjsGlobals: false,
+        // Check that kit's structural similarity types accept the transport models.
         typecheck: { enabled: true, include: ['test/unit/**/*.test-d.ts'] },
     },
 });

@@ -21,8 +21,8 @@ export function createSimilaritySchemas<
     S extends z.ZodType = z.ZodRecord<z.ZodString, z.ZodUnknown>,
     O extends z.ZodType = z.ZodRecord<z.ZodString, z.ZodUnknown>,
 >(options: {
-    summary?: S,
-    overview?: O
+    summary? : S,
+    overview? : O
 } = {}) {
     const { object } = z;
     const summary = (options.summary ?? z.record(z.string(), z.unknown())) as S;

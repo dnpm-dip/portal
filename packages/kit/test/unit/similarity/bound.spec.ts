@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    compareSimilarityIds,
+    compareIds,
     rerank,
     sortKey,
     weightedSumAggregator,
@@ -13,8 +13,8 @@ import {
     row,
 } from './helpers';
 
-describe('WEIGHTED_SUM pool bound and re-query', () => {
-    it.each([[0], [4], [-1], [.5]])('re-queries invalid weight steps %j with relevant outside candidates', (step) => {
+describe('weightedSumAggregator.needsRequery', () => {
+    it.each([[0], [4], [-1], [.5]])('should re-query invalid weight steps %j with relevant outside candidates', (step) => {
         const d = descriptor(['x']);
         const prev = profile([1], d);
         const next = profile([step], d);
@@ -23,7 +23,7 @@ describe('WEIGHTED_SUM pool bound and re-query', () => {
         union.outsideByLabel.HIGH = 1;
         expect(weightedSumAggregator.needsRequery(prev, next, { pool: union }, d)).toBe(true);
     });
-    it('M12 treats a null or missing tau as 1 and re-queries at key equality', () => {
+    it('should treat a null or missing tau as 1 and re-query at key equality', () => {
         const d = descriptor();
 
         d.presets[0]!.sortMode = 'SCORE';
@@ -53,7 +53,7 @@ describe('WEIGHTED_SUM pool bound and re-query', () => {
         union.entries = [];
         expect(weightedSumAggregator.needsRequery(p, p, { pool: union }, d)).toBe(true);
     });
-    it('checks LABEL ranks, relevance, short lists, null pools, blocking booleans and descriptor overflow size', () => {
+    it('should check LABEL ranks, relevance, short lists, null pools, blocking booleans and descriptor overflow size', () => {
         const d = descriptor(['x']);
         const p = profile([1], d);
 
@@ -104,7 +104,7 @@ describe('WEIGHTED_SUM pool bound and re-query', () => {
         expect(check()).toBe(true);
         expect(weightedSumAggregator.needsRequery(p, p, { pool: null }, d)).toBe(true);
     });
-    it('bounds outside candidates only: an exhausted pool can contain a perfect match', () => {
+    it('should bound outside candidates only: an exhausted pool can contain a perfect match', () => {
         const d = descriptor();
         const p = profile();
         const union = pool([row('perfect', [1, 1, 1, 1, 1])]);
@@ -112,7 +112,7 @@ describe('WEIGHTED_SUM pool bound and re-query', () => {
         expect(weightedSumAggregator.bound!(union, p, d)).toBe(0);
         expect(union.entries[0]!.S).toBe(1);
     });
-    it('property: construct union pools from a random universe and compare outside scores and safe rankings', () => {
+    it('should bound outside scores and preserve safe rankings for random union pools', () => {
         const random = randomGenerator(913);
 
         for (const _trial of Array.from({ length: 100 })) {
@@ -130,7 +130,7 @@ describe('WEIGHTED_SUM pool bound and re-query', () => {
                 d,
             ));
             const compareScore = (a: typeof universe[number], b: typeof universe[number]) =>
-                sortKey(b.S) - sortKey(a.S) || compareSimilarityIds(a.patientId, b.patientId);
+                sortKey(b.S) - sortKey(a.S) || compareIds(a.patientId, b.patientId);
             const selected = new Map([...universe].sort(compareScore).slice(0, 5).map((r) => [r.patientId, r]));
             const lists = d.modalities.map(({ id }, i) => {
                 if (!steps[i]) {
@@ -143,7 +143,7 @@ describe('WEIGHTED_SUM pool bound and re-query', () => {
                 }
 
                 const ordered = universe.filter((r) => r.modalities[i]!.assessable).sort((a, b) =>
-                    sortKey(b.modalities[i]!.g!) - sortKey(a.modalities[i]!.g!) || compareSimilarityIds(a.patientId, b.patientId));
+                    sortKey(b.modalities[i]!.g!) - sortKey(a.modalities[i]!.g!) || compareIds(a.patientId, b.patientId));
                 const top = ordered.slice(0, 5);
 
                 top.forEach((r) => selected.set(r.patientId, r));

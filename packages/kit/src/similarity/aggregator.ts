@@ -1,9 +1,9 @@
-import type { Aggregator, AggregatorRegistry } from './types';
+import type { IAggregator, IAggregatorRegistry } from './types';
 import { weightedSumAggregator } from './weighted-sum';
 
-export function createAggregatorRegistry(): AggregatorRegistry {
-    const aggregators = new Map<string, Aggregator>();
-    const registry: AggregatorRegistry = {
+export function createAggregatorRegistry() : IAggregatorRegistry {
+    const aggregators = new Map<string, IAggregator>();
+    const registry : IAggregatorRegistry = {
         register(aggregator) {
             if (aggregators.has(aggregator.kind)) {
                 throw new Error(`Aggregator already registered: ${aggregator.kind}`);

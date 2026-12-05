@@ -1,13 +1,13 @@
 import { fixtures } from './fixtures';
 import { describe, expect, it } from 'vitest';
-import { buildExplanationRequest, buildSearchRequest, similarityContract } from '../../../src';
+import { buildExplanationRequest, buildSearchRequest, contract } from '../../../src';
 
 function read(name: string) {
     return fixtures[name];
 }
 
-describe('explanation request form', () => {
-    it.each(['mtb', 'rd'])('reproduces the %s example byte for byte from the applied search profile', (uc) => {
+describe('buildExplanationRequest', () => {
+    it.each(['mtb', 'rd'])('should reproduce the %s example byte for byte from the applied search profile', (uc) => {
         const result = read(`${uc}-search-result`);
         const expected = read(`${uc}-explanation-request`);
         const config = read(`${uc}-config`);
@@ -25,7 +25,7 @@ describe('explanation request form', () => {
             afterPresetChange: true,
         };
 
-        expect(similarityContract).toBe('v0.3');
+        expect(contract).toBe('v0.3');
         expect(JSON.stringify(buildExplanationRequest(input))).toBe(JSON.stringify(expected));
         expect(buildExplanationRequest({ ...input, ranked: result.request }).rerank).toEqual({});
 
@@ -46,7 +46,7 @@ describe('explanation request form', () => {
 
         expect(equal.rerank).toEqual({});
     });
-    it('uses the applied profile for a toy result without a pool', () => {
+    it('should use the applied profile for a toy result without a pool', () => {
         const result = read('mtb-search-result-toy');
         const descriptor = read('mtb-config').metrics.find((metric: { id: string }) => metric.id === result.metric)!;
         const input = {

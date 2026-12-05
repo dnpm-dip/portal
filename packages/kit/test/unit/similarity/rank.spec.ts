@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    compareSimilarityIds,
+    compareIds,
     createAggregatorRegistry,
     rerank,
     sortKey,
@@ -36,8 +36,8 @@ const vectors: [string, number[], (number | null)[], number, number][] = [
     ['R9', [0, 2, 3, 1], [null, null, .7, .5], .444444, .666667],
 ];
 
-describe('WEIGHTED_SUM aggregate', () => {
-    it.each(vectors)('%s uses the spec score and coverage', (id, steps, values, S, C) => {
+describe('weightedSumAggregator.aggregate', () => {
+    it.each(vectors)('should calculate the expected score and coverage', (id, steps, values, S, C) => {
         const d = descriptor(id.startsWith('R') ? ['diagnosis', 'phenotype', 'genotype', 'clinical'] : undefined);
         const p = profile(steps, d);
         const candidate = row('P', values, 'HIGH', p, d);
@@ -46,7 +46,7 @@ describe('WEIGHTED_SUM aggregate', () => {
         expect(Math.abs(candidate.C! - C)).toBeLessThan(1e-6);
         expect(rerank(pool([candidate], d), p, d, weightedSumAggregator)[0]).toMatchObject({ S: candidate.S, C: candidate.C });
     });
-    it('uses descriptor modality order and custom step weights with one division', () => {
+    it('should use descriptor modality order and custom step weights with one division', () => {
         const d = descriptor(['z', 'a', 'middle']);
 
         d.aggregation.stepWeights = [0, 2, 7];
@@ -65,7 +65,7 @@ describe('WEIGHTED_SUM aggregate', () => {
         p.parameters = Object.fromEntries(Object.entries(p.parameters).reverse());
         expect(weightedSumAggregator.aggregate(candidate, p, d)).toEqual(scores);
     });
-    it('uses assessability for coverage and zero contribution for missing evidence', () => {
+    it('should use assessability for coverage and zero contribution for missing evidence', () => {
         const d = descriptor(['x']);
         const p = profile([1], d);
         const candidate = row('P', [null], 'HIGH', p, d);
@@ -77,7 +77,7 @@ describe('WEIGHTED_SUM aggregate', () => {
             perModality: [{ w: 1, contribution: 0 }],
         });
     });
-    it('aggregates evidence g independently of display score s', () => {
+    it('should aggregate evidence g independently of display score s', () => {
         const d = descriptor(['x', 'y']);
         const p = profile([1, 2], d);
         const candidate = row('P', [.9, .8], 'HIGH', p, d);
@@ -90,7 +90,7 @@ describe('WEIGHTED_SUM aggregate', () => {
             perModality: [{ w: 1, contribution: .2 / 4 }, { w: 3, contribution: 3 * .4 / 4 }],
         });
     });
-    it('rejects invalid steps and zero total weights', () => {
+    it('should reject invalid steps and zero total weights', () => {
         const d = descriptor();
         const candidate = row('P', [1, 1, 1, 1, 1]);
 
@@ -115,27 +115,27 @@ describe('rerank', () => {
         const ranked = rerank(pool([candidate], d), p, d, createAggregatorRegistry().get('FUTURE'));
 
         expect(ranked[0]!.modalities.map(({
-            modality, 
-            w, 
-            contribution, 
+            modality,
+            w,
+            contribution,
         }) => ({
-            modality, 
-            w, 
-            contribution, 
+            modality,
+            w,
+            contribution,
         }))).toEqual([
             {
-                modality: 'b', 
-                w: 3, 
-                contribution: .6, 
+                modality: 'b',
+                w: 3,
+                contribution: .6,
             },
             {
-                modality: 'a', 
-                w: 1, 
-                contribution: .05, 
+                modality: 'a',
+                w: 1,
+                contribution: .05,
             },
         ]);
     });
-    it('uses score keys, descriptor label ranks, code-point ties, minLabel and limit', () => {
+    it('should use score keys, descriptor label ranks, code-point ties, minLabel and limit', () => {
         const d = descriptor(['x']);
         const p = profile([1], d);
 
@@ -148,10 +148,10 @@ describe('rerank', () => {
         d.presets[0]!.sortMode = 'SCORE';
         expect(rerank(pool(entries, d), p, d, weightedSumAggregator).map((r) => r.patientId)).toEqual(['z', '\uE000']);
         expect(sortKey(.5000000005)).toBe(500000001);
-        expect(compareSimilarityIds('a', 'aa')).toBeLessThan(0);
-        expect(compareSimilarityIds('aa', 'a')).toBeGreaterThan(0);
+        expect(compareIds('a', 'aa')).toBeLessThan(0);
+        expect(compareIds('aa', 'a')).toBeGreaterThan(0);
     });
-    it('property: independent reference scores, order invariance, zero-step independence and no mutation', () => {
+    it('should match independent scores, preserve order invariance and ignore zero steps without mutation', () => {
         const random = randomGenerator(4242);
 
         for (const modalities of [['a', 'b', 'c', 'd', 'e'], ['a', 'b', 'c', 'd']]) {
@@ -161,7 +161,7 @@ describe('rerank', () => {
                 const steps = modalities.map(() => Math.floor(random() * 3) + 1);
                 const p = profile(steps, d);
                 const entries = Array.from({ length: 25 }, (_, i) => row(String(i), modalities.map(() => random() < .2 ? null : random()), ['HIGH', 'MEDIUM', 'LOW', 'NONE'][i % 4]!, p, d));
-                // Independent spec 3.8 computation; deliberately discard stored aggregate fields.
+                // Compute independent scores after discarding stored aggregate fields.
                 const W = steps.reduce((sum, step) => sum + [0, 1, 3, 5][step]!, 0);
                 const expected = entries.map((r) => ({
                     ...r,
@@ -190,7 +190,7 @@ describe('rerank', () => {
                             d.labels.find((l) => l.id === b.label)!.rank - d.labels.find((l) => l.id === a.label)!.rank : 0;
 
                         return label || Math.floor(b.S * 1e9 + .5) - Math.floor(a.S * 1e9 + .5) ||
-                            compareSimilarityIds(a.patientId, b.patientId);
+                            compareIds(a.patientId, b.patientId);
                     });
 
                     expect(ranked.map((r) => r.patientId)).toEqual(reference.map((r) => r.patientId));

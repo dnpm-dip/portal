@@ -1,10 +1,10 @@
-import { canonicalSimilarityFeatureStates, normalizeParameterValue } from './profile';
-import type { KitExplanationRequest, KitProfile, KitRequestInput } from './types';
+import { canonicalFeatureStates, normalizeParameterValue } from './profile';
+import type { SimilarityExplanationRequest, SimilarityProfile, SimilarityRequestInput } from './types';
 
-export const similarityContract = 'v0.3';
+export const contract = 'v0.3';
 
 /** JSON equality ignores object member order, retaining array order. */
-export function similarityJsonEqual(a: unknown, b: unknown): boolean {
+export function jsonEqual(a: unknown, b: unknown) : boolean {
     if (a === b) {
         return true;
     }
@@ -14,17 +14,17 @@ export function similarityJsonEqual(a: unknown, b: unknown): boolean {
     }
 
     if (Array.isArray(a) || Array.isArray(b)) {
-        return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((value, i) => similarityJsonEqual(value, b[i]));
+        return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((value, i) => jsonEqual(value, b[i]));
     }
 
     const left = a as Record<string, unknown>;
     const right = b as Record<string, unknown>;
 
     return Object.keys(left).length === Object.keys(right).length &&
-        Object.keys(left).every((key) => Object.hasOwn(right, key) && similarityJsonEqual(left[key], right[key]));
+        Object.keys(left).every((key) => Object.hasOwn(right, key) && jsonEqual(left[key], right[key]));
 }
 
-export function buildSearchRequest(input: KitRequestInput) {
+export function buildSearchRequest(input: SimilarityRequestInput) {
     const { descriptor, profile } = input;
     const preset = descriptor.presets.find(({ id }) => id === profile.preset);
 
@@ -32,7 +32,7 @@ export function buildSearchRequest(input: KitRequestInput) {
         throw new RangeError(`Unknown preset: ${profile.preset}`);
     }
 
-    const parameters: Record<string, unknown> = {};
+    const parameters : Record<string, unknown> = {};
 
     if (!input.afterPresetChange) {
         for (const spec of [...descriptor.parameters, ...(input.filters ?? [])]) {
@@ -40,20 +40,20 @@ export function buildSearchRequest(input: KitRequestInput) {
 
             const value = profile.parameters[spec.id];
 
-            if (spec.visibility !== 'HIDDEN' && typeof value !== 'undefined' && !similarityJsonEqual(value, baseline)) {
+            if (spec.visibility !== 'HIDDEN' && typeof value !== 'undefined' && !jsonEqual(value, baseline)) {
                 parameters[spec.id] = value;
             }
         }
     }
 
     return {
-        contract: input.contract ?? similarityContract,
+        contract: input.contract ?? contract,
         useCase: input.useCase,
         indexPatientId: input.indexPatientId,
         metric: profile.metric,
         preset: profile.preset,
         parameters,
-        ...(!input.afterPresetChange ? { featureStates: canonicalSimilarityFeatureStates(profile.featureStates, input.queryFeatures) } : {}),
+        ...(!input.afterPresetChange ? { featureStates: canonicalFeatureStates(profile.featureStates, input.queryFeatures) } : {}),
         minLabel: profile.minLabel,
         limit: profile.limit,
     };
@@ -63,11 +63,13 @@ export function buildSearchRequest(input: KitRequestInput) {
  * `ranked` is the profile the shown list was re-ranked with; it equals the applied
  * profile when no local re-ranking happened, in particular whenever `result.pool` is null.
  */
-export function buildExplanationRequest(input: KitRequestInput & { ranked: KitProfile, patientId: string }): KitExplanationRequest {
-    const rerank: Record<string, unknown> = {};
+export function buildExplanationRequest(
+    input: SimilarityRequestInput & { ranked : SimilarityProfile, patientId : string },
+) : SimilarityExplanationRequest {
+    const rerank : Record<string, unknown> = {};
 
     for (const parameter of input.descriptor.parameters) {
-        if (parameter.kind === 'WEIGHT_STEP' && !similarityJsonEqual(input.ranked.parameters[parameter.id], input.profile.parameters[parameter.id])) {
+        if (parameter.kind === 'WEIGHT_STEP' && !jsonEqual(input.ranked.parameters[parameter.id], input.profile.parameters[parameter.id])) {
             rerank[parameter.id] = input.ranked.parameters[parameter.id];
         }
     }

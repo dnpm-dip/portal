@@ -15,8 +15,8 @@ import {
     buildSearchRequest,
     effectiveProfile,
     rerank,
-    similarityContract,
-    similarityJsonEqual,
+    contract as similarityContract,
+    jsonEqual as similarityJsonEqual,
 } from '@dnpm-dip/kit';
 import {
     computed,
