@@ -5,7 +5,7 @@ import type { SimilarityWorkspaceStore, SimilarityWorkspaceStoreDefinition } fro
 
 const StoreSymbol = Symbol.for('SimilarityWorkspaceStore');
 
-export function useSimilarityWorkspaceStore(pinia?: Pinia, app?: App) : SimilarityWorkspaceStore {
+export function useSimilarityWorkspaceStore(pinia? : Pinia, app? : App) : SimilarityWorkspaceStore {
     const instance = injectSimilarityWorkspaceStore(app);
 
     if (!instance) {
@@ -15,7 +15,7 @@ export function useSimilarityWorkspaceStore(pinia?: Pinia, app?: App) : Similari
     return instance(pinia);
 }
 
-export function injectSimilarityWorkspaceStore(app?: App) : SimilarityWorkspaceStoreDefinition {
+export function injectSimilarityWorkspaceStore(app? : App) : SimilarityWorkspaceStoreDefinition {
     const instance = inject<SimilarityWorkspaceStoreDefinition>(StoreSymbol, app);
 
     if (!instance) {
@@ -25,13 +25,13 @@ export function injectSimilarityWorkspaceStore(app?: App) : SimilarityWorkspaceS
     return instance;
 }
 
-export function hasSimilarityWorkspaceStore(app?: App) : boolean {
+export function hasSimilarityWorkspaceStore(app? : App) : boolean {
     return !!inject(StoreSymbol, app);
 }
 
 export function provideSimilarityWorkspaceStore(
-    store: SimilarityWorkspaceStoreDefinition,
-    app?: App,
+    store : SimilarityWorkspaceStoreDefinition,
+    app? : App,
 ) {
     provide(StoreSymbol, store, app);
 }

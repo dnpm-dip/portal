@@ -130,7 +130,8 @@ export default defineComponent({
             <DSimilarityEntryButton
                 :api="similarity"
                 use-case="MTB"
-                :patient-id="record.patient.id"
+                :to="`/mtb/similarity/${encodeURIComponent(record.patient.id)}`"
+                :return-to="`/mtb/query/${entity.id}/patients/${encodeURIComponent(record.patient.id)}`"
                 :managing-site="record.patient.managingSite"
             />
         </header>

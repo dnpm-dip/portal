@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { computed, resolveComponent } from 'vue';
+import { VCButton } from '@vuecs/button';
+import { VCIcon } from '@vuecs/icon';
 import { DSimilarityWorkspace, PageMetaKey } from '@dnpm-dip/vue';
 import { definePageMeta, useRoute } from '#imports';
 import { injectHTTPClient } from '../../core/http-client';
@@ -14,26 +17,81 @@ definePageMeta({
 
 const api = injectHTTPClient().similarity;
 const route = useRoute();
+const origin = typeof window === 'undefined' ? 'http://portal.local' : window.location.origin;
+const NuxtLink = resolveComponent('NuxtLink');
+const backLink = computed(() => {
+    if (typeof route.query?.from === 'string') {
+        try {
+            const url = new URL(route.query?.from, origin);
+
+            if (url.origin === origin && url.pathname.startsWith('/mtb/query/')) {
+                return url.pathname + url.search + url.hash;
+            }
+        } catch {
+            return '/mtb';
+        }
+    }
+
+    return '/mtb';
+});
+const backLabel = computed(() => {
+    const path = backLink.value.split(/[?#]/)[0] ?? '';
+
+    if (/^\/mtb\/query\/[^/]+\/patients\/[^/]+$/.test(path)) {
+        return 'Zum Patienten';
+    }
+
+    return /^\/mtb\/query\/[^/]+\/patients$/.test(path) ? 'Zur Trefferliste' : 'Zur Suche';
+});
 </script>
 <template>
-    <DSimilarityWorkspace
-        :api="api"
-        use-case="MTB"
-        :patient-id="String(route.params.patientId)"
-        subtitle="Molekulares Tumorboard"
-        :from="route.query?.from"
-    >
-        <template #summary="{ summary, variant }">
-            <MSimilarityPatientSummary
-                :summary="summary"
-                :variant="variant"
-            />
-        </template>
-        <template #overview="{ overview, variant }">
-            <MSimilarityOverview
-                :overview="overview"
-                :variant="variant"
-            />
-        </template>
-    </DSimilarityWorkspace>
+    <main>
+        <header class="mb-4 flex items-center gap-4">
+            <span
+                class="flex size-12 shrink-0 items-center justify-center rounded-xl
+                         bg-gradient-to-br from-primary-500 to-primary-700 text-xl text-on-primary shadow-md"
+            >
+                <VCIcon name="fa6-solid:people-arrows" />
+            </span>
+            <div class="min-w-0">
+                <h1
+                    class="mb-0 text-2xl font-bold tracking-tight"
+                    tabindex="-1"
+                >
+                    Ähnliche Patienten
+                </h1>
+                <p class="mb-0 text-sm text-fg-muted">
+                    Molekulares Tumorboard · Indexpatient {{ route.params.patientId }}
+                </p>
+            </div>
+            <VCButton
+                :as="NuxtLink"
+                :to="backLink"
+                color="neutral"
+                variant="soft"
+                size="sm"
+                class="ms-auto"
+            >
+                <VCIcon name="fa6-solid:arrow-left" /> {{ backLabel }}
+            </VCButton>
+        </header>
+        <DSimilarityWorkspace
+            :api="api"
+            use-case="MTB"
+            :patient-id="String(route.params.patientId)"
+        >
+            <template #summary="{ summary, variant }">
+                <MSimilarityPatientSummary
+                    :summary="summary"
+                    :variant="variant"
+                />
+            </template>
+            <template #overview="{ overview, variant }">
+                <MSimilarityOverview
+                    :overview="overview"
+                    :variant="variant"
+                />
+            </template>
+        </DSimilarityWorkspace>
+    </main>
 </template>

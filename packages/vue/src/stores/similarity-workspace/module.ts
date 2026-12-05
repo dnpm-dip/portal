@@ -25,23 +25,23 @@ import {
     toRaw,
 } from 'vue';
 import type { Comparison } from './types';
-import type { SimilarityRegistry } from '../../components/similarity/types';
+import type { SimilarityRegistry } from '../../components/core/similarity/types';
 
-function statusCode(error: unknown): number | undefined {
+function statusCode(error : unknown) : number | undefined {
     const e = error as {
-        status?: number,
-        statusCode?: number,
-        response?: { status?: number }
+        status? : number,
+        statusCode? : number,
+        response? : { status? : number }
     };
 
     return e?.response?.status ?? e?.statusCode ?? e?.status;
 }
 
-function errorText(error: unknown, operation = 'Suche'): string {
-    const issues = (error as { response?: { data?: { issues?: Array<{ details?: string }> } } })?.response?.data?.issues;
+function errorText(error : unknown, operation = 'Suche') : string {
+    const issues = (error as { response? : { data? : { issues? : Array<{ details? : string }> } } })?.response?.data?.issues;
 
     if (Array.isArray(issues)) {
-        const prefixes: Record<number, string> = {
+        const prefixes : Record<number, string> = {
             400: 'Bad request: ',
             403: 'Forbidden: ',
             404: 'Not found: ',
@@ -76,7 +76,9 @@ function errorText(error: unknown, operation = 'Suche'): string {
     return 'Die Daten konnten nicht geladen werden.';
 }
 
-export function createSimilarityWorkspaceStore(options: { registry: SimilarityRegistry }) {
+export function createSimilarityWorkspaceStore(options : { registry : SimilarityRegistry }) {
+    // ---- State
+
     const config = shallowRef<SimilarityConfig | null>(null);
     const view = shallowRef<IndexPatientView | null>(null);
     const profile = ref<EffectiveProfile | null>(null);
@@ -89,8 +91,8 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
     const requeryReason = ref('');
     const message = ref('');
     const errorTitle = ref('');
-    let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
-    function feedback(text: string) {
+    let feedbackTimer : ReturnType<typeof setTimeout> | undefined;
+    function feedback(text : string) {
         clearTimeout(feedbackTimer);
         requeryReason.value = text;
 
@@ -105,21 +107,23 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
     const descriptor = computed(() => config.value?.metrics.find((m) => m.id === profile.value?.metric) ?? null);
     const availability = ref<Record<string, 'yes' | 'no' | 'error'>>({});
     const configs = new Map<UseCase, SimilarityConfig | null>();
-    const probes = new Map<UseCase, { token?: number, promise: Promise<SimilarityConfig | null> }>();
+    const probes = new Map<UseCase, { token? : number, promise : Promise<SimilarityConfig | null> }>();
     const sites = ref<Record<string, string>>({});
     const siteProbes = new Map<UseCase, Promise<void>>();
     const selected = new Map<UseCase, string>();
-    let api: ISimilarityAPI | undefined;
-    let useCase: UseCase;
+    let api : ISimilarityAPI | undefined;
+    let useCase : UseCase;
     let patientId = '';
     let generation = 0;
     let session = 0;
 
+    // ---- Availability
+
     async function probeConfig(
-        client: ISimilarityAPI,
-        uc: UseCase,
-        token?: number,
-    ): Promise<SimilarityConfig | null> {
+        client : ISimilarityAPI,
+        uc : UseCase,
+        token? : number,
+    ) : Promise<SimilarityConfig | null> {
         if (configs.has(uc) && !(typeof token === 'number' && availability.value[uc] === 'error')) {
             return configs.get(uc)!;
         }
@@ -135,7 +139,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         const probe = (async () => {
             try {
                 const body = await (typeof token === 'number' ? retry(() => client.getConfig(), () => token === generation) : client.getConfig());
-                let parsed: SimilarityConfig;
+                let parsed : SimilarityConfig;
 
                 try {
                     parsed = similaritySchemas.config.parse(body);
@@ -145,14 +149,16 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
                     }
                 } catch {
                     if (current()) {
-                        configs.set(uc, null); availability.value[uc] = 'no';
+                        configs.set(uc, null);
+                        availability.value[uc] = 'no';
                     }
 
                     return null;
                 }
 
                 if (current()) {
-                    configs.set(uc, parsed); availability.value[uc] = 'yes';
+                    configs.set(uc, parsed);
+                    availability.value[uc] = 'yes';
                 }
 
                 return parsed;
@@ -174,10 +180,10 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
 
         return probe;
     }
-    async function ensureConfig(client: ISimilarityAPI, inputUseCase: UseCase | Lowercase<UseCase>) {
+    async function ensureConfig(client : ISimilarityAPI, inputUseCase : UseCase | Lowercase<UseCase>) {
         return probeConfig(client, inputUseCase.toUpperCase() as UseCase);
     }
-    async function ensureLocalSite(client: ISiteAPI, inputUseCase: UseCase | Lowercase<UseCase>) {
+    async function ensureLocalSite(client : ISiteAPI, inputUseCase : UseCase | Lowercase<UseCase>) {
         const uc = inputUseCase.toUpperCase() as UseCase;
 
         if (sites.value[uc]) {
@@ -203,13 +209,15 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
 
         return probe;
     }
-    function isEntryVisible(inputUseCase: UseCase | Lowercase<UseCase>, managingSite?: string | { code: string } | null) {
+    function isEntryVisible(inputUseCase : UseCase | Lowercase<UseCase>, managingSite? : string | { code : string } | null) {
         const uc = inputUseCase.toUpperCase() as UseCase;
         const site = typeof managingSite === 'string' ? managingSite : managingSite?.code;
 
         return availability.value[uc] === 'yes' && (!site || site === sites.value[uc]);
     }
-    async function retry<T>(operation: () => Promise<T>, isCurrent: () => boolean): Promise<T> {
+    // ---- Requests
+
+    async function retry<T>(operation : () => Promise<T>, isCurrent : () => boolean) : Promise<T> {
         for (let attempt = 0; ; attempt++) {
             try {
                 return await operation();
@@ -237,7 +245,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             .filter((c) => c.kind === 'AT_LEAST_ONE_TRUE' && c.parameters.every((id) => !(profile.value!.parameters[id] === true)))
             .map((c) => c.text);
     }
-    function fail(error: unknown, operation = 'Suche') {
+    function fail(error : unknown, operation = 'Suche') {
         errorTitle.value = statusCode(error) ? `HTTP ${statusCode(error)}` : '';
         status.value = 'error';
         message.value = errorText(error, operation);
@@ -250,7 +258,8 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         const errors = constraints();
 
         if (errors.length) {
-            message.value = errors.join(' '); status.value = 'draft';
+            message.value = errors.join(' ');
+            status.value = 'draft';
 
             return;
         }
@@ -303,14 +312,19 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             }
         }
     }
-    async function loadMetric(id: string, token: number, retainedLimit?: number) {
+    // ---- Workspace loading
+
+    async function loadMetric(id : string, token : number, retainedLimit? : number) {
         closeComparison();
 
         if (!api || !config.value) {
             return;
         }
 
-        status.value = 'loading'; result.value = null; applied.value = null; ranked.value = null;
+        status.value = 'loading';
+        result.value = null;
+        applied.value = null;
+        ranked.value = null;
 
         try {
             const client = api;
@@ -348,17 +362,24 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             }
         }
     }
-    async function load(client: ISimilarityAPI, inputUseCase: UseCase | Lowercase<UseCase>, id: string) {
+    async function load(client : ISimilarityAPI, inputUseCase : UseCase | Lowercase<UseCase>, id : string) {
         closeComparison();
         feedback('');
 
         const uc = inputUseCase.toUpperCase() as UseCase;
         const token = ++generation;
 
-        ranked.value = null; applied.value = null;
+        ranked.value = null;
+        applied.value = null;
 
-        api = client; useCase = uc; patientId = id;
-        status.value = 'loading'; view.value = null; profile.value = null; result.value = null; message.value = '';
+        api = client;
+        useCase = uc;
+        patientId = id;
+        status.value = 'loading';
+        view.value = null;
+        profile.value = null;
+        result.value = null;
+        message.value = '';
 
         const cfg = await probeConfig(client, uc, token);
 
@@ -369,7 +390,8 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         config.value = cfg;
 
         if (!cfg) {
-            status.value = 'error'; message.value = availability.value[uc] === 'no' ? 'Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.' : 'Die Suche nach ähnlichen Patienten ist gerade nicht erreichbar.';
+            status.value = 'error';
+            message.value = availability.value[uc] === 'no' ? 'Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.' : 'Die Suche nach ähnlichen Patienten ist gerade nicht erreichbar.';
 
             return;
         }
@@ -380,7 +402,9 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
 
         await loadMetric(offered ? metric! : cfg.defaultMetric, token);
     }
-    async function setMetric(id: string) {
+    // ---- Profile actions
+
+    async function setMetric(id : string) {
         const exists = config.value?.metrics.some((m) => m.id === id);
 
         if (!exists) {
@@ -389,7 +413,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
 
         await loadMetric(id, ++generation, profile.value?.limit);
     }
-    async function setPreset(id: string) {
+    async function setPreset(id : string) {
         feedback('');
 
         const exists = descriptor.value?.presets.some((p) => p.id === id);
@@ -413,7 +437,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             message.value = `Ihre Festlegungen zu Merkmalen wurden durch die Vorgabe „${descriptor.value.presets.find((p) => p.id === id)?.label}“ ersetzt.`;
         }
     }
-    async function setParameter(id: string, value: unknown) {
+    async function setParameter(id : string, value : unknown) {
         const spec = [...(descriptor.value?.parameters ?? []), ...(config.value?.filters ?? [])].find((p) => p.id === id);
 
         if (!spec || spec.visibility === 'HIDDEN' || !profile.value || !descriptor.value) {
@@ -427,7 +451,8 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         const errors = constraints();
 
         if (errors.length) {
-            status.value = 'draft'; message.value = errors.join(' ');
+            status.value = 'draft';
+            message.value = errors.join(' ');
 
             return;
         }
@@ -447,7 +472,9 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
                 if (!needsRequery && result.value.pool) {
                     result.value = { ...result.value, results: rerank(result.value.pool, profile.value, descriptor.value, aggregator) };
                     ranked.value = structuredClone(toRaw(profile.value));
-                    status.value = 'current'; message.value = ''; feedback('Reihenfolge aktualisiert');
+                    status.value = 'current';
+                    message.value = '';
+                    feedback('Reihenfolge aktualisiert');
 
                     return;
                 }
@@ -460,7 +487,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
 
         await search(false, token);
     }
-    async function setFeatureState(id: string, state: FeatureState) {
+    async function setFeatureState(id : string, state : FeatureState) {
         feedback('');
 
         const settable = view.value?.queryFeatures.some((f) => f.id === id && f.settable);
@@ -492,27 +519,31 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         profile.value.featureStates = next;
         await search();
     }
-    async function setMinLabel(id: string) {
+    async function setMinLabel(id : string) {
         const exists = descriptor.value?.labels.some((label) => label.id === id);
 
         if (!profile.value || !exists) {
             return;
         }
 
-        profile.value.minLabel = id; await search();
+        profile.value.minLabel = id;
+        await search();
     }
-    async function setLimit(n: number) {
+    async function setLimit(n : number) {
         if (!profile.value || !config.value || !Number.isSafeInteger(n) || n < 1 || n > config.value.limits.maxLimit) {
             return;
         }
 
-        profile.value.limit = n; await search();
+        profile.value.limit = n;
+        await search();
     }
+    // ---- Comparison
+
     function closeComparison() {
         comparison.value = null;
         comparisonToken++;
     }
-    async function fetchComparison(captured: Comparison) {
+    async function fetchComparison(captured : Comparison) {
         const token = ++comparisonToken;
         const client = api!;
 
@@ -563,9 +594,9 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             }
         }
     }
-    async function openComparison(row: CompactRow) {
+    async function openComparison(row : CompactRow) {
         const token = ++comparisonToken;
-        const captured: Comparison = {
+        const captured : Comparison = {
             row: structuredClone(toRaw(row)),
             request: null,
             ranked: ranked.value ? structuredClone(ranked.value) : null,
@@ -613,23 +644,38 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             }
         }
     }
+    // ---- Lifecycle
+
     function clearResult() {
         closeComparison();
         feedback('');
         ranked.value = null;
-        generation++; api = undefined;
-        config.value = null; view.value = null; profile.value = null; applied.value = null; result.value = null;
-        status.value = 'idle'; message.value = ''; requeryReason.value = '';
-        errorTitle.value = ''; patientId = '';
+        generation++;
+        api = undefined;
+        config.value = null;
+        view.value = null;
+        profile.value = null;
+        applied.value = null;
+        result.value = null;
+        status.value = 'idle';
+        message.value = '';
+        requeryReason.value = '';
+        errorTitle.value = '';
+        patientId = '';
     }
     function reset() {
         clearResult();
         session++;
-        configs.clear(); probes.clear(); selected.clear(); siteProbes.clear(); sites.value = {}; availability.value = {};
+        configs.clear();
+        probes.clear();
+        selected.clear();
+        siteProbes.clear();
+        sites.value = {};
+        availability.value = {};
     }
 
-    function safe<Args extends unknown[]>(action: (...args: Args) => Promise<void>, operation = 'Suche') {
-        return async (...args: Args) => {
+    function safe<Args extends unknown[]>(action : (...args : Args) => Promise<void>, operation = 'Suche') {
+        return async (...args : Args) => {
             try {
                 await action(...args);
             } catch (error) {
@@ -637,6 +683,8 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             }
         };
     }
+
+    // ---- Public actions
 
     return {
         config,

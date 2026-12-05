@@ -1,0 +1,29 @@
+<script setup lang="ts">
+import type { Explanation, MetricDescriptor, Row } from '@dnpm-dip/http-kit';
+import { computed } from 'vue';
+import { injectSimilarityRegistry } from './registry';
+import DSimilarityGenericExplanation from './DSimilarityGenericExplanation.vue';
+
+const props = defineProps<{
+    explanation : Explanation,
+    descriptor : MetricDescriptor,
+    row : Row,
+    modality? : string | null,
+}>();
+const registry = injectSimilarityRegistry();
+const renderer = computed(() => registry.renderers.find(props.descriptor.id, props.descriptor.version, props.modality ?? null));
+</script>
+<template>
+    <component
+        :is="renderer"
+        v-if="renderer"
+        :explanation="explanation"
+        :descriptor="descriptor"
+        :row="row"
+        :modality="modality ?? null"
+    />
+    <DSimilarityGenericExplanation
+        v-else
+        :explanation="explanation"
+    />
+</template>

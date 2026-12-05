@@ -6,7 +6,7 @@ import {
     it,
     vi,
 } from 'vitest';
-import { enableAutoUnmount, flushPromises } from '@vue/test-utils';
+import { DOMWrapper, enableAutoUnmount, flushPromises } from '@vue/test-utils';
 import { DSimilarityWorkspace } from '@dnpm-dip/vue';
 import { fakeResponse } from '@dnpm-dip/http-kit/testing';
 import SimilarityPage from '../../../src/runtime/pages/similarity/[patientId].vue';
@@ -99,8 +99,11 @@ describe('MTB similarity page', () => {
         await wrapper.findAll('button').find((button) => button.text() === 'Vergleichen')!.trigger('click');
         await flushPromises();
         expect(client.requests.at(-1)?.url).toContain('/mtb/similarity/explanations');
-        expect(wrapper.find('[role="dialog"]').text()).toContain('Indexpatient');
-        expect(wrapper.find('[role="dialog"]').findAllComponents(MSimilarityPatientSummary)).toHaveLength(2);
+
+        const dialog = new DOMWrapper(document.body).get('[role="dialog"][aria-label="Patientenvergleich"]');
+
+        expect(dialog.text()).toContain('Indexpatient');
+        expect(dialog.findAll('[role="group"][aria-label="Patientenzusammenfassung"]')).toHaveLength(2);
     });
 
     it.each([403, 404])('shows unavailable for config %s without loading a patient', async (status) => {

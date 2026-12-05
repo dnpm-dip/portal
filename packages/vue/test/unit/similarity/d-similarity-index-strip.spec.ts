@@ -1,0 +1,192 @@
+import {
+    afterEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
+
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils';
+
+import { mountComponent } from '../../../src/testing';
+
+import {
+    cases,
+} from './helpers';
+
+import DSimilarityIndexStrip from '../../../src/components/core/similarity/DSimilarityIndexStrip.vue';
+
+afterEach(async () => {
+    await flushPromises();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+});
+enableAutoUnmount(afterEach);
+
+describe('DSimilarityIndexStrip', () => {
+    describe.each(cases)('DSimilarityIndexStrip', (fixture) => {
+        const {
+            descriptor,
+            view,
+
+        } = fixture;
+
+        it('should select feature states directly and disable read-only features', async () => {
+            const { wrapper } = mountComponent(DSimilarityIndexStrip, {
+                descriptor,
+                features: view.queryFeatures,
+                states: {},
+            });
+
+            await flushPromises();
+
+            const feature = view.queryFeatures.find((f) => f.settable);
+
+            if (feature && descriptor.featureStates.states.length) {
+                const button = wrapper.findAll('button').find((b) => b.text().includes(feature.display))!;
+
+                for (const [index, state] of descriptor.featureStates.states.entries()) {
+                    await button.trigger('click');
+                    expect(wrapper.emitted('update:state')?.length ?? 0).toBe(index);
+                    await wrapper.findAll('[role=menuitemradio]')[index + 1].trigger('click');
+                    expect(wrapper.emitted('update:state')!.at(-1)).toEqual([feature.id, state]);
+                    await wrapper.setProps({ states: { [feature.id]: state } });
+                    expect(button.attributes('aria-label')).toContain(state === 'MUST' ? 'muss übereinstimmen' : 'nicht berücksichtigt');
+                }
+            } else {
+                for (const button of wrapper.findAll('button')) {
+                    expect(button.attributes()).toHaveProperty('disabled');
+                }
+            }
+
+            await wrapper.setProps({ features: [] });
+            expect(wrapper.find('section').exists()).toBe(false);
+            wrapper.unmount();
+        });
+    });
+});
+
+describe('DSimilarityIndexStrip', () => {
+    it('should expand and collapse the disclosure without changing feature states', async () => {
+        const fixture = cases[0];
+        const { wrapper } = mountComponent(DSimilarityIndexStrip, {
+            descriptor: fixture.descriptor,
+            features: fixture.view.queryFeatures,
+            states: {},
+        });
+
+        await flushPromises();
+
+        const flow = wrapper.get('.feature-flow');
+
+        Object.defineProperty(flow.element, 'scrollHeight', { configurable: true, value: 120 });
+        await wrapper.setProps({ features: [...fixture.view.queryFeatures] });
+        await flushPromises();
+
+        const toggle = wrapper.get('button[aria-expanded]:not([aria-haspopup])');
+
+        expect(toggle.text()).toBe(`alle Merkmale (${fixture.view.queryFeatures.length})`);
+        expect(toggle.attributes('aria-expanded')).toBe('false');
+        await toggle.trigger('click');
+        expect(toggle.text()).toBe('weniger Merkmale');
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+        expect(wrapper.findAll('button[aria-label]')).toHaveLength(fixture.view.queryFeatures.length);
+        await toggle.trigger('click');
+        expect(wrapper.emitted('update:state')).toBeUndefined();
+        wrapper.unmount();
+    });
+});
+
+describe('DSimilarityIndexStrip', () => {
+    const sample = cases[0];
+
+    describe('DSimilarityIndexStrip', () => {
+        it('should offer expansion only when features exceed their measured container', async () => {
+            let height = 65;
+
+            vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => 65);
+            vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => height);
+
+            const { wrapper } = mountComponent(DSimilarityIndexStrip, {
+                descriptor: sample.descriptor,
+                features: sample.view.queryFeatures,
+                states: {},
+            });
+
+            await flushPromises();
+
+            await flushPromises();
+            expect(wrapper.findAll('button').some((button) => button.text().startsWith('alle Merkmale'))).toBe(false);
+            height = 90;
+            await wrapper.setProps({ features: [...sample.view.queryFeatures] });
+            await flushPromises();
+
+            const expand = wrapper.findAll('button').find((button) => button.text().startsWith('alle Merkmale'))!;
+
+            expect(expand.attributes('aria-expanded')).toBe('false');
+            await expand.trigger('click');
+            expect(expand.attributes('aria-expanded')).toBe('true');
+        });
+    });
+});
+
+describe('DSimilarityIndexStrip', () => {
+    const fixture = cases[0];
+
+    it('should give feature states German visible and accessible names', async () => {
+        const feature = fixture.view.queryFeatures.find((f) => f.settable)!;
+        const { wrapper } = mountComponent(DSimilarityIndexStrip, {
+            descriptor: fixture.descriptor,
+            features: [feature],
+            states: {},
+        });
+
+        await flushPromises();
+
+        for (const [state, label] of Object.entries({
+            ON: 'berücksichtigt',
+            MUST: 'muss übereinstimmen',
+            IGNORE: 'nicht berücksichtigt',
+        })) {
+            await wrapper.setProps({ states: { [feature.id]: state } });
+
+            if (state !== 'ON') {
+                expect(wrapper.get('button').text()).toContain(label);
+            }
+
+            expect(wrapper.get('button').attributes('aria-label')).toContain(label);
+        }
+
+        wrapper.unmount();
+    });
+});
+
+describe('DSimilarityIndexStrip', () => {
+    const sample = cases[0];
+
+    it('should select IGNORE without expansion and restore feature focus on Escape', async () => {
+        const feature = sample.view.queryFeatures.find((f) => f.settable)!;
+        const { wrapper } = mountComponent(DSimilarityIndexStrip, {
+            descriptor: sample.descriptor,
+            features: [feature],
+            states: {},
+        });
+
+        await flushPromises();
+
+        document.body.append(wrapper.element.parentElement ?? wrapper.element);
+
+        const button = wrapper.get('button[aria-label]');
+
+        await button.trigger('click');
+        await wrapper.findAll('[role=menuitemradio]')[2].trigger('click');
+        expect(wrapper.emitted('update:state')).toEqual([[feature.id, 'IGNORE']]);
+        await button.trigger('click');
+        await wrapper.get('[role=menu]').trigger('keydown', { key: 'Escape' });
+        expect(wrapper.find('[role=menu]').exists()).toBe(false);
+        expect(document.activeElement).toBe(button.element);
+        expect(wrapper.text()).not.toMatch(/· aktiv|· inaktiv/);
+        wrapper.unmount();
+    });
+});

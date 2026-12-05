@@ -17,13 +17,13 @@ import type { createSimilarityWorkspaceStore } from './module';
 
 export type ComparisonStatus = 'loading' | 'ready' | 'stale' | 'error';
 export type Comparison = {
-    row: CompactRow,
-    request: ExplanationRequest | null,
-    ranked: EffectiveProfile | null,
-    status: ComparisonStatus,
-    explained: Row | null,
-    message: string,
-    errorTitle?: string
+    row : CompactRow,
+    request : ExplanationRequest | null,
+    ranked : EffectiveProfile | null,
+    status : ComparisonStatus,
+    explained : Row | null,
+    message : string,
+    errorTitle? : string
 };
 
 type StoreData = ReturnType<typeof createSimilarityWorkspaceStore>;

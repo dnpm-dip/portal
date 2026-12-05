@@ -6,6 +6,8 @@ import type {
 } from '@dnpm-dip/http-kit';
 import { similaritySchemas } from '@dnpm-dip/http-kit';
 import { effectiveProfile } from '@dnpm-dip/kit';
+import { VCModalContent } from '@vuecs/overlays';
+import { config } from '@vue/test-utils';
 import { vi } from 'vitest';
 import { createFakeClient } from '@dnpm-dip/http-kit/testing';
 import mtbConfig from '@similarity-fixtures/mtb-config.json';
@@ -22,6 +24,14 @@ import mtbExplanation from '@similarity-fixtures/mtb-explanation-result.json';
 import rdExplanation from '@similarity-fixtures/rd-explanation-result.json';
 import totalExplanation from '@similarity-fixtures/unseen-total-explanation.json';
 import emptyExplained from '@similarity-fixtures/unseen-empty-explanation.json';
+
+config.global.stubs = {
+    ...config.global.stubs,
+    VCModalContent: {
+        ...VCModalContent,
+        props: { ...VCModalContent.props, inline: { type: Boolean, default: true } },
+    },
+};
 
 const toyView = {
     ...mtbView,

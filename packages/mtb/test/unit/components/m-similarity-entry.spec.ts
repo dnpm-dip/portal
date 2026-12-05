@@ -54,12 +54,12 @@ describe.each(['match row', 'record header'])('G1.10 %s', (location) => {
 
         await flushPromises();
 
-        const link = wrapper.findAll('[to]').find((node) => node.text() === 'Ähnliche Patienten');
+        const link = wrapper.findAll('a[href]').find((node) => node.text() === 'Ähnliche Patienten');
 
         expect(!!link).toBe(visible);
 
         if (visible) {
-            expect(link!.attributes('to')).toBe('/mtb/similarity/MTB-Q1');
+            expect(link!.attributes('href')).toBe(`/mtb/similarity/MTB-Q1?from=${encodeURIComponent('/mtb/query/query-1/patients/MTB-Q1')}`);
         }
 
         expect(client.requests.some((request) => request.url.includes('/mtb/similarity/config'))).toBe(true);

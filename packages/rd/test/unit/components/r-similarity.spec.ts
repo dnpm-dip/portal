@@ -4,7 +4,7 @@ import {
     h, 
     nextTick, 
 } from 'vue';
-import { flushPromises } from '@vue/test-utils';
+import { DOMWrapper, flushPromises } from '@vue/test-utils';
 import { 
     describe, 
     expect, 
@@ -316,7 +316,10 @@ describe.each(['match', 'record'])('G1.10 RD entry button in %s', (surface) => {
         }
 
         if (visible) {
-            expect(wrapper.find('a[href="/rd/similarity/RD-Q1"]').exists()).toBe(true);
+            const link = wrapper.findAll('a[href]').find((node) => node.text() === 'Ähnliche Patienten');
+
+            expect(link?.exists()).toBe(true);
+            expect(link!.attributes('href')).toBe(`/rd/similarity/RD-Q1?from=${encodeURIComponent('/rd/query/q-1/patients/RD-Q1')}`);
         }
 
         wrapper.unmount();
@@ -360,7 +363,10 @@ describe('RD similarity page', () => {
         await wrapper.findAll('button').filter((button) => button.text() === 'Vergleichen')[result.results.findIndex((row) => row.patientId === explanation.row.patientId)].trigger('click');
         await flushPromises();
         expect(client.requests.at(-1)?.url).toContain('/rd/similarity/explanations');
-        expect(wrapper.get('[role="dialog"] [aria-busy]').attributes('aria-busy')).toBe('false');
+
+        const dialog = new DOMWrapper(document.body).get('[role="dialog"][aria-label="Patientenvergleich"]');
+
+        expect(dialog.get('[aria-busy]').attributes('aria-busy')).toBe('false');
         wrapper.unmount();
     });
 

@@ -119,7 +119,8 @@ export default defineComponent({
                     size="xs"
                     :api="similarity"
                     use-case="RD"
-                    :patient-id="entity.id"
+                    :to="`/rd/similarity/${encodeURIComponent(entity.id)}`"
+                    :return-to="`/rd/query/${queryId}/patients/${encodeURIComponent(entity.id)}`"
                     :managing-site="entity.managingSite"
                 />
                 <VCButton
