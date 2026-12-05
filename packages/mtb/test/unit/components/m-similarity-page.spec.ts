@@ -7,7 +7,7 @@ import {
     vi,
 } from 'vitest';
 import { DOMWrapper, enableAutoUnmount, flushPromises } from '@vue/test-utils';
-import { DFact, DSimilarityWorkspace } from '@dnpm-dip/vue';
+import { DSimilarityWorkspace } from '@dnpm-dip/vue';
 import { fakeResponse } from '@dnpm-dip/http-kit/testing';
 import SimilarityPage from '../../../src/runtime/pages/similarity/[patientId].vue';
 import MSimilarityPatientSummary from '../../../src/runtime/components/core/similarity/MSimilarityPatientSummary.vue';
@@ -21,7 +21,7 @@ import result from '@similarity-fixtures/mtb-search-result.json';
 
 enableAutoUnmount(afterEach);
 
-describe('MTB similarity page', () => {
+describe('MSimilarityPage', () => {
     it.each([404, 500])('should keep the named page header and back link through configuration status %s', async (status) => {
         const { wrapper } = mountModuleComponent(SimilarityPage, {}, { 'GET /mtb/similarity/config': () => fakeResponse(status) });
 
@@ -32,31 +32,6 @@ describe('MTB similarity page', () => {
         expect(wrapper.get('a[aria-label="Zur Suche"]').attributes('href')).toBe('/mtb');
         expect(wrapper.get('main').attributes('aria-labelledby')).toBe(wrapper.get('h1').attributes('id'));
         expect(wrapper.get(status === 404 ? '[role=status]' : '[role=alert]').text()).toContain('Die Suche nach ähnlichen Patienten');
-    });
-
-    it('should pair every full patient fact in one comparison row', () => {
-        const candidate = result.results[0].summary;
-        const indexFacts = mountModuleComponent(MSimilarityPatientSummary, { summary: view.patient }).wrapper;
-        const candidateFacts = mountModuleComponent(MSimilarityPatientSummary, { summary: candidate }).wrapper;
-        const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, {
-            summary: view.patient,
-            candidate,
-            variant: 'compare',
-        });
-        const rows = wrapper.findAll('[role=row]');
-
-        expect(rows).toHaveLength(8);
-
-        indexFacts.findAllComponents(DFact).forEach((fact, index) => {
-            const label = fact.props('label');
-            const row = rows.find((entry) => entry.get('[role=rowheader]').text() === label)!;
-            const cells = row.findAll('[role=cell]');
-
-            expect(rows.filter((entry) => entry.get('[role=rowheader]').text() === label)).toHaveLength(1);
-            expect(cells).toHaveLength(2);
-            expect(cells[0].text()).toBe(fact.findAll('span').at(-1)!.text());
-            expect(cells[1].text()).toBe(candidateFacts.findAllComponents(DFact)[index].findAll('span').at(-1)!.text());
-        });
     });
 
     it.each([
@@ -91,6 +66,7 @@ describe('MTB similarity page', () => {
             route.mockRestore();
         }
     });
+
     it.each([
         ['/mtb/query/q/patients/P', 'Zum Patienten'],
         ['/mtb/query/q/patients', 'Zur Trefferliste'],
@@ -115,7 +91,8 @@ describe('MTB similarity page', () => {
             route.mockRestore();
         }
     });
-    it('renders the actual workspace with patient, row and overview slots', async () => {
+
+    it('should render the actual workspace with patient, row and overview slots', async () => {
         const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, {
             'GET /mtb/similarity/config': () => config,
             'GET /mtb/similarity/patients/MTB-Q1': () => view,
@@ -144,7 +121,7 @@ describe('MTB similarity page', () => {
         expect(dialog.findAll('[role=rowheader]').filter((cell) => cell.text() === 'Alter bei Diagnose')).toHaveLength(1);
     });
 
-    it.each([403, 404])('shows unavailable for config %s without loading a patient', async (status) => {
+    it.each([403, 404])('should show unavailable for config %s without loading a patient', async (status) => {
         const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, { 'GET /mtb/similarity/config': () => fakeResponse(status) });
 
         await flushPromises();

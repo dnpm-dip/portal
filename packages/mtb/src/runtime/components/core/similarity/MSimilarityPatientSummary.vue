@@ -4,9 +4,9 @@ import { DFact } from '@dnpm-dip/vue';
 import { computed } from 'vue';
 
 const props = withDefaults(defineProps<{
-    summary: unknown,
-    candidate?: unknown,
-    variant?: 'compact' | 'full' | 'compare'
+    summary : unknown,
+    candidate? : unknown,
+    variant? : 'compact' | 'full' | 'compare'
 }>(), { variant: 'full' });
 const patient = computed(() => {
     const parsed = mtbSimilaritySummarySchema.safeParse(props.summary);
@@ -51,9 +51,32 @@ const compact = computed(() => {
         return '';
     }
 
-    const date = p.bestResponse?.date;
+    const values = [p.mainDiagnosis?.code ?? '–'];
+    const recommendation = p.lastRecommendation;
 
-    return [p.mainDiagnosis?.code ?? '–', p.lastRecommendation ? `Empfehlung: ${p.lastRecommendation.medications.map((m) => m.display).join(', ')}${evidence.value ? ` (${evidence.value})` : ''}` : 'keine Empfehlung dokumentiert', p.bestResponse ? `Bestes Ansprechen: ${p.bestResponse.response.code || p.bestResponse.response.display} · ${date ?? '–'}` : 'Ansprechen: –', p.ageYears === null ? '–' : `${p.ageYears} J.`, (p.sex.display || p.sex.code).toLocaleLowerCase('de-DE'), (p.vitalStatus.display || p.vitalStatus.code).toLocaleLowerCase('de-DE'), p.managingSite ?? '–'].join(' · ');
+    if (recommendation) {
+        const medications = recommendation.medications.map((medication) => medication.display).join(', ');
+        const grade = evidence.value ? ` (${evidence.value})` : '';
+
+        values.push(`Empfehlung: ${medications}${grade}`);
+    } else {
+        values.push('keine Empfehlung dokumentiert');
+    }
+
+    if (p.bestResponse) {
+        const response = p.bestResponse.response.code || p.bestResponse.response.display;
+
+        values.push(`Bestes Ansprechen: ${response} · ${p.bestResponse.date ?? '–'}`);
+    } else {
+        values.push('Ansprechen: –');
+    }
+
+    values.push(p.ageYears === null ? '–' : `${p.ageYears} J.`);
+    values.push((p.sex.display || p.sex.code).toLocaleLowerCase('de-DE'));
+    values.push((p.vitalStatus.display || p.vitalStatus.code).toLocaleLowerCase('de-DE'));
+    values.push(p.managingSite ?? '–');
+
+    return values.join(' · ');
 });
 </script>
 <template>
@@ -99,7 +122,7 @@ const compact = computed(() => {
         </p>
         <div
             v-else
-            class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4"
+            class="entity-card grid gap-3 p-3 md:grid-cols-2 xl:grid-cols-4"
         >
             <DFact
                 v-for="[label, value] in fields"

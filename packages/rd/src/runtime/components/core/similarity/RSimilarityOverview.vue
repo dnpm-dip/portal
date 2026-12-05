@@ -4,9 +4,8 @@ import { DFact } from '@dnpm-dip/vue';
 import { computed } from 'vue';
 
 const props = withDefaults(defineProps<{
-    overview: unknown,
-
-    variant?: 'compact' | 'full'
+    overview : unknown,
+    variant? : 'compact' | 'full'
 }>(), { variant: 'full' });
 const data = computed(() => {
     const parsed = rdSimilarityOverviewSchema.safeParse(props.overview);
@@ -20,12 +19,32 @@ const compact = computed(() => {
         return '';
     }
 
-    return [
-        ['Treffer', d.hits],
-        ['Verifikationsstatus', d.byVerificationStatus ? `Bestätigt: ${d.byVerificationStatus.confirmed}, Teilweise bestätigt: ${d.byVerificationStatus.partial}, Vorläufig: ${d.byVerificationStatus.provisional}, Nicht bestätigt: ${d.byVerificationStatus.unconfirmed}` : null],
-        ['Häufigste Diagnosen', d.topDiagnoses?.map((i) => `${i.code.code} – ${i.code.display}: ${i.count}`).join(', ') || null],
-        ['Häufigste Gene', d.topGenes?.map((i) => `${i.gene}: ${i.count}`).join(', ') || null],
-    ].filter(([, value]) => value !== null).map(([label, value]) => `${label}: ${value ?? '–'}`).join(' · ');
+    const values = [`Treffer: ${d.hits}`];
+
+    if (d.byVerificationStatus) {
+        const status = d.byVerificationStatus;
+        const counts = [];
+
+        counts.push(`Bestätigt: ${status.confirmed}`);
+        counts.push(`Teilweise bestätigt: ${status.partial}`);
+        counts.push(`Vorläufig: ${status.provisional}`);
+        counts.push(`Nicht bestätigt: ${status.unconfirmed}`);
+        values.push(`Verifikationsstatus: ${counts.join(', ')}`);
+    }
+
+    if (d.topDiagnoses?.length) {
+        const diagnoses = d.topDiagnoses.map((item) => `${item.code.code} – ${item.code.display}: ${item.count}`);
+
+        values.push(`Häufigste Diagnosen: ${diagnoses.join(', ')}`);
+    }
+
+    if (d.topGenes?.length) {
+        const genes = d.topGenes.map((item) => `${item.gene}: ${item.count}`);
+
+        values.push(`Häufigste Gene: ${genes.join(', ')}`);
+    }
+
+    return values.join(' · ');
 });
 </script>
 <template>
@@ -55,14 +74,14 @@ const compact = computed(() => {
             {{ compact }}
         </p>
         <template v-else>
-            <DFact label="Treffer">
-                {{ data.hits }}
-            </DFact>
             <div
                 role="group"
-                class="grid gap-3 md:grid-cols-2"
-                aria-label="Trefferübersicht"
+                class="entity-card grid gap-3 p-3 md:grid-cols-2 xl:grid-cols-4"
+                aria-label="Ergebnisübersicht"
             >
+                <DFact label="Treffer">
+                    {{ data.hits }}
+                </DFact>
                 <DFact label="Verifikationsstatus">
                     <dl v-if="data.byVerificationStatus">
                         <dt>Bestätigt</dt><dd>{{ data.byVerificationStatus.confirmed }}</dd>

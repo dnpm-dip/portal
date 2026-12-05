@@ -10,7 +10,6 @@
  * @see https://github.com/KohlbacherLab/dnpm-dip-service-base/blob/a0ff56ddc44cd582392d84f37864d7965695520c/src/main/scala/de/dnpm/dip/service/query/QueryPermissions.scala#L19
  */
 export enum PermissionName {
-    SIMILARITY_SEARCH = 'rd_similarity_search',
     VALIDATION_INFO_READ = 'rd_validation_infos_read',
     VALIDATION_REPORT_READ = 'rd_validation_report_read',
     VALIDATION_PATIENT_RECORD_READ = 'rd_validation_patient_record_read',
@@ -19,4 +18,6 @@ export enum PermissionName {
     RESULT_SUMMARY_READ = 'rd_result_summary_read',
     PATIENT_MATCHES_READ = 'rd_patient_matches_read',
     PATIENT_RECORD_READ = 'rd_patient_record_read',
+
+    SIMILARITY_SEARCH = 'rd_similarity_search',
 }

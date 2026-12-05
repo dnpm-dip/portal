@@ -4,9 +4,9 @@ import { DFact } from '@dnpm-dip/vue';
 import { computed } from 'vue';
 
 const props = withDefaults(defineProps<{
-    summary: unknown,
-    candidate?: unknown,
-    variant?: 'compact' | 'full' | 'compare'
+    summary : unknown,
+    candidate? : unknown,
+    variant? : 'compact' | 'full' | 'compare'
 }>(), { variant: 'full' });
 const diagnosisSystems = {
     ORPHANET: 'Orphanet',
@@ -47,8 +47,25 @@ const compact = computed(() => {
     }
 
     const diagnosis = p.diagnoses?.find((d) => d.system === 'ORPHANET') ?? p.diagnoses?.[0];
+    const values = [];
 
-    return [diagnosis ? `${diagnosis.system === 'ORPHANET' && !diagnosis.code.startsWith('ORPHA:') ? `ORPHA:${diagnosis.code}` : diagnosis.code} ${diagnosis.display}` : '–', p.verificationStatus?.display || p.verificationStatus?.code || '–', `Gene: ${p.genes?.join(', ') || '–'}`, p.ageBand ?? '–', (p.sex.display || p.sex.code).toLocaleLowerCase('de-DE'), (p.vitalStatus.display || p.vitalStatus.code).toLocaleLowerCase('de-DE'), p.managingSite ?? '–'].join(' · ');
+    if (diagnosis) {
+        const code = diagnosis.system === 'ORPHANET' && !diagnosis.code.startsWith('ORPHA:') ?
+            `ORPHA:${diagnosis.code}` : diagnosis.code;
+
+        values.push(`${code} ${diagnosis.display}`);
+    } else {
+        values.push('–');
+    }
+
+    values.push(p.verificationStatus?.display || p.verificationStatus?.code || '–');
+    values.push(`Gene: ${p.genes?.join(', ') || '–'}`);
+    values.push(p.ageBand ?? '–');
+    values.push((p.sex.display || p.sex.code).toLocaleLowerCase('de-DE'));
+    values.push((p.vitalStatus.display || p.vitalStatus.code).toLocaleLowerCase('de-DE'));
+    values.push(p.managingSite ?? '–');
+
+    return values.join(' · ');
 });
 </script>
 <template>
@@ -92,7 +109,7 @@ const compact = computed(() => {
         </p>
         <div
             v-else
-            class="grid gap-3 md:grid-cols-2"
+            class="entity-card grid gap-3 p-3 md:grid-cols-2 xl:grid-cols-4"
         >
             <DFact label="Altersgruppe">
                 {{ patient.ageBand ?? '–' }}

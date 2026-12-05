@@ -14,8 +14,8 @@ import { injectHTTPClient } from '../../core';
 
 export default defineComponent({
     components: {
+        DFact,
         DSimilarityEntryButton,
-        DFact, 
         VCButton, 
         VCIcon, 
     },

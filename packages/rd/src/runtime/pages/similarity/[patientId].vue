@@ -20,9 +20,9 @@ const route = useRoute();
 const origin = typeof window === 'undefined' ? 'http://portal.local' : window.location.origin;
 const NuxtLink = resolveComponent('NuxtLink');
 const backLink = computed(() => {
-    if (typeof route.query?.from === 'string') {
+    if (typeof route.query.from === 'string') {
         try {
-            const url = new URL(route.query?.from, origin);
+            const url = new URL(route.query.from, origin);
 
             if (url.origin === origin && url.pathname.startsWith('/rd/query/')) {
                 return url.pathname + url.search + url.hash;

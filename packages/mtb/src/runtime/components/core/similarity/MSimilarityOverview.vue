@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { mtbSimilarityOverviewSchema } from '../../../domains/similarity/schemas';
+import { DFact } from '@dnpm-dip/vue';
 import { computed, useId } from 'vue';
 
 const responseHeading = useId();
 const props = withDefaults(defineProps<{
-    overview: unknown,
-
-    variant?: 'compact' | 'full'
+    overview : unknown,
+    variant? : 'compact' | 'full'
 }>(), { variant: 'full' });
 const data = computed(() => {
     const parsed = mtbSimilarityOverviewSchema.safeParse(props.overview);
@@ -20,25 +20,61 @@ const compact = computed(() => {
         return '';
     }
 
-    return [`${d.hits} Treffer`, d.withRecommendation === null ? null : `${d.withRecommendation} mit Empfehlung`, d.therapyStarted === null ? null : `${d.therapyStarted} mit begonnener Therapie`, d.evaluable === null ? null : `${d.evaluable} mit Verlaufsdaten`].filter((value) => value !== null).join(' · ');
+    const values = [`${d.hits} Treffer`];
+
+    if (d.withRecommendation !== null) {
+        values.push(`${d.withRecommendation} mit Empfehlung`);
+    }
+
+    if (d.therapyStarted !== null) {
+        values.push(`${d.therapyStarted} mit begonnener Therapie`);
+    }
+
+    if (d.evaluable !== null) {
+        values.push(`${d.evaluable} mit Verlaufsdaten`);
+    }
+
+    return values.join(' · ');
 });
 const responses = computed(() => {
     const d = data.value;
 
-    return [d?.bestResponse ? `Bestes Ansprechen: ${Object.entries(d.bestResponse).map(([code, count]) => `${code} ${count}`).join(' · ')}` : null, d?.responders == null ? null : `objektives Ansprechen (CR/PR): ${d.responders}`].filter((value) => value !== null).join(' · ');
+    if (!d) {
+        return '';
+    }
+
+    const values = [];
+
+    if (d.bestResponse) {
+        const distribution = Object.entries(d.bestResponse).map(([code, count]) => `${code} ${count}`).join(' · ');
+
+        values.push(`Bestes Ansprechen: ${distribution}`);
+    }
+
+    if (d.responders !== null) {
+        values.push(`objektives Ansprechen (CR/PR): ${d.responders}`);
+    }
+
+    return values.join(' · ');
 });
 </script>
 <template>
     <section
         v-if="overview !== null"
-        aria-label="Trefferübersicht"
+        aria-label="Ergebnisübersicht"
         data-testid="mtb-similarity-overview"
-        class="text-xs font-normal tabular-nums"
+        :class="variant === 'compact' ? 'min-w-0 text-xs font-normal tabular-nums' : 'space-y-3 text-sm tabular-nums'"
     >
-        <p v-if="!data">
+        <p
+            v-if="!data"
+            class="text-fg-muted"
+        >
             Übersicht nicht verfügbar
         </p>
-        <p v-else-if="data.hits === 0">
+        <p
+            v-else-if="data.hits === 0"
+            role="status"
+        >
             Kein Fall erreicht die Trefferschwelle.
         </p>
         <p
@@ -49,13 +85,23 @@ const responses = computed(() => {
             {{ compact }}<br>{{ responses }}
         </p>
         <template v-else>
-            <dl class="flex flex-wrap gap-4">
-                <div><dt>Treffer</dt><dd>{{ data.hits }}</dd></div>
-                <div><dt>Mit Empfehlung</dt><dd>{{ data.withRecommendation ?? '–' }}</dd></div>
-                <div><dt>Therapie begonnen</dt><dd>{{ data.therapyStarted ?? '–' }}</dd></div>
-                <div><dt>Auswertbar</dt><dd>{{ data.evaluable ?? '–' }}</dd></div>
-                <div><dt>Ansprechen</dt><dd>{{ data.responders ?? '–' }}</dd></div>
-            </dl>
+            <div class="entity-card grid gap-3 p-3 md:grid-cols-2 xl:grid-cols-4">
+                <DFact label="Treffer">
+                    {{ data.hits }}
+                </DFact>
+                <DFact label="Mit Empfehlung">
+                    {{ data.withRecommendation ?? '–' }}
+                </DFact>
+                <DFact label="Therapie begonnen">
+                    {{ data.therapyStarted ?? '–' }}
+                </DFact>
+                <DFact label="Auswertbar">
+                    {{ data.evaluable ?? '–' }}
+                </DFact>
+                <DFact label="Ansprechen">
+                    {{ data.responders ?? '–' }}
+                </DFact>
+            </div>
             <section
                 v-if="data.bestResponse"
                 :aria-labelledby="responseHeading"
@@ -66,16 +112,17 @@ const responses = computed(() => {
                 >
                     Bestes Ansprechen
                 </h2>
-                <dl
-                    class="flex flex-wrap gap-4"
+                <div
+                    class="entity-card grid gap-3 p-3 md:grid-cols-2 xl:grid-cols-4"
                 >
-                    <div
+                    <DFact
                         v-for="(count, response) in data.bestResponse"
                         :key="response"
+                        :label="response"
                     >
-                        <dt>{{ response }}</dt><dd>{{ count }}</dd>
-                    </div>
-                </dl>
+                        {{ count }}
+                    </DFact>
+                </div>
             </section>
         </template>
     </section>

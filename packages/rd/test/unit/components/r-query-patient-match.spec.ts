@@ -1,11 +1,20 @@
+import {
+    afterEach,
+    describe,
+    expect,
+    it,
+} from 'vitest';
+import { enableAutoUnmount } from '@vue/test-utils';
+import { fakeResponse } from '@dnpm-dip/http-kit/testing';
 import { type VueWrapper, flushPromises } from '@vue/test-utils';
 import { DSimilarityEntryButton } from '@dnpm-dip/vue';
 import { VCButton } from '@vuecs/button';
-import { describe, expect, it } from 'vitest';
 import RQueryPatientMatch from '../../../src/runtime/components/core/RQueryPatientMatch.vue';
 import type { PatientMatch } from '../../../src/runtime/domains';
 import { mountModuleComponent } from '../../utils';
 import config from '@similarity-fixtures/rd-config.json';
+
+enableAutoUnmount(afterEach);
 
 function createPatientMatch(extra: Partial<PatientMatch> = {}) : PatientMatch {
     return {
@@ -23,9 +32,9 @@ function createPatientMatch(extra: Partial<PatientMatch> = {}) : PatientMatch {
 
 function mountPatientMatch(entity: PatientMatch = createPatientMatch(), index = 0) {
     return mountModuleComponent(RQueryPatientMatch, {
-        entity, 
-        queryId: 'q-1', 
-        index, 
+        entity,
+        queryId: 'q-1',
+        index,
     });
 }
 
@@ -118,5 +127,67 @@ describe('RQueryPatientMatch', () => {
         const { wrapper } = mountPatientMatch();
 
         expect(wrapper.find('[title="Patient öffnen"]').attributes('to')).toBe('/rd/query/q-1/patients/p-1');
+    });
+
+    it.each([
+        {
+            site: 'site-a',
+            status: 200,
+            visible: true,
+        },
+        {
+            site: undefined,
+            status: 200,
+            visible: true,
+        },
+        {
+            site: 'site-b',
+            status: 200,
+            visible: false,
+        },
+        {
+            site: 'site-a',
+            status: 404,
+            visible: false,
+        },
+        {
+            site: 'site-a',
+            status: 403,
+            visible: false,
+        },
+    ])('should set entry visibility to $visible for site $site and config $status', async ({
+        site,
+        status,
+        visible,
+    }) => {
+        const matchProps = {
+            queryId: 'q-1',
+            index: 0,
+            entity: {
+                id: 'RD-Q1',
+                age: { value: 4, unit: 'Years' },
+                gender: { code: 'female', display: 'Weiblich' },
+                vitalStatus: { code: 'alive', display: 'Lebend' },
+                managingSite: site ? { code: site } : undefined,
+            },
+        };
+        const component = RQueryPatientMatch;
+        const { wrapper } = mountModuleComponent(component, matchProps, {
+            'GET /rd/queries/:id/patient-record/:patientId': () => ({ patient: matchProps.entity }),
+            'GET /rd/similarity/config': () => (status === 200 ? config : fakeResponse(status, {})),
+            'GET /rd/sites': () => ({ local: { code: 'site-a' }, others: [] }),
+        });
+
+        await flushPromises();
+        expect(wrapper.text().includes('Ähnliche Patienten')).toBe(visible);
+
+        if (visible) {
+            const link = wrapper.findAll('a[href]').find((node) => node.text() === 'Ähnliche Patienten');
+
+            expect(link?.exists()).toBe(true);
+            expect(link!.attributes('href')).toBe(`/rd/similarity/RD-Q1?from=${encodeURIComponent('/rd/query/q-1/patients/RD-Q1')}`);
+        }
+
+        wrapper.unmount();
     });
 });
