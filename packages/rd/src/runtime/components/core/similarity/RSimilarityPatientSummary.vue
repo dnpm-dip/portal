@@ -30,12 +30,12 @@ const compact = computed(() => {
     <div
         v-if="patient"
         role="group"
-        class="min-w-0"
+        class="min-w-0 text-sm font-light"
         aria-label="Patientenzusammenfassung"
     >
         <p
             v-if="variant === 'compact'"
-            class="truncate text-sm"
+            class="truncate text-sm font-light"
             :title="`${compact} · ${patient.diagnoses?.map((d) => `${diagnosisSystems[d.system]}: ${d.code} – ${d.display}`).join(', ') ?? '–'}`"
         >
             {{ compact }}

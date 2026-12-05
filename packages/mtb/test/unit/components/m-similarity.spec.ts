@@ -5,7 +5,8 @@ import {
     it,
 } from 'vitest';
 import { enableAutoUnmount } from '@vue/test-utils';
-import type { DOMWrapper } from '@vue/test-utils';
+import { DFact } from '@dnpm-dip/vue';
+import type { DOMWrapper, VueWrapper } from '@vue/test-utils';
 import DSimilarityStatusBar from '../../../../vue/src/components/similarity/DSimilarityStatusBar.vue';
 import MSimilarityPatientSummary from '../../../src/runtime/components/core/similarity/MSimilarityPatientSummary.vue';
 import MSimilarityOverview from '../../../src/runtime/components/core/similarity/MSimilarityOverview.vue';
@@ -24,12 +25,31 @@ function labelValues(group: DOMWrapper<Element>) {
     ]));
 }
 
+function summaryValues(wrapper: VueWrapper) {
+    return Object.fromEntries(wrapper.findAllComponents(DFact).map((fact) => [
+        fact.props('label'),
+        fact.text().slice(fact.props('label').length).trim(),
+    ]));
+}
+
 describe('MTB patient summaries', () => {
+    it.each(['compact', 'full'])('should show month precision and response codes in the %s summary', (variant) => {
+        const summary = {
+            ...view.patient,
+            bestResponse: { response: { code: 'SD', display: 'Stable Disease' }, date: '2026-07' },
+        };
+        const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, { summary, variant });
+
+        expect(wrapper.text()).toContain('SD · 2026-07');
+        expect(wrapper.text()).not.toContain('07/2026');
+        expect(wrapper.findAll('[title]').some((node) => node.attributes('title').includes('Stable Disease'))).toBe(true);
+    });
+
     it('should fall back to sex and vital status codes in compact and full summaries', () => {
         const summary = {
-            ...view.patient, 
-            sex: { code: 'female', display: '' }, 
-            vitalStatus: { code: 'alive', display: '' }, 
+            ...view.patient,
+            sex: { code: 'female', display: '' },
+            vitalStatus: { code: 'alive', display: '' },
         };
 
         for (const variant of ['compact', 'full']) {
@@ -39,7 +59,7 @@ describe('MTB patient summaries', () => {
             expect(wrapper.text()).toContain('alive');
         }
     });
-    it.each(['compact', 'full'] as const)('G3 treats the undefined evidence code as missing in %s summaries', (variant) => {
+    it.each(['compact', 'full'] as const)('treats the undefined evidence code as missing in %s summaries', (variant) => {
         const summary = {
             ...view.patient,
             lastRecommendation: {
@@ -57,7 +77,7 @@ describe('MTB patient summaries', () => {
             expect(wrapper.get('p').attributes('title')).toContain('Evidenzgrad: –');
             expect(wrapper.text()).toContain('Empfehlung: Eribulin ·');
         } else {
-            expect(labelValues(wrapper.get('[role="group"]')).Evidenzgrad).toBe('–');
+            expect(summaryValues(wrapper).Evidenzgrad).toBe('–');
         }
     });
 
@@ -74,7 +94,7 @@ describe('MTB patient summaries', () => {
     it.each([null, 'Musterlingen'])('maps every first-row contract field with site %s', (managingSite) => {
         const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, { summary: { ...result.results[0].summary, managingSite } });
 
-        expect(labelValues(wrapper.get('[role="group"]'))).toEqual({
+        expect(summaryValues(wrapper)).toEqual({
             'Alter bei Diagnose': '58 Jahre',
             Geschlecht: 'Weiblich',
             Vitalstatus: 'Lebend',
@@ -82,7 +102,7 @@ describe('MTB patient summaries', () => {
             Hauptdiagnose: 'C34.3 · Bösartige Neubildung: Unterlappen (-Bronchus)',
             'Letzte Empfehlung': '2025-03-10 · Sotorasib',
             Evidenzgrad: 'm1A',
-            'Bestes Ansprechen': 'Partial Response · 2025-07-02',
+            'Bestes Ansprechen': 'PR · 2025-07-02',
         });
     });
 
@@ -99,8 +119,9 @@ describe('MTB patient summaries', () => {
         const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, { summary });
 
         expect(wrapper.text()).toContain('2025-03-01 · Medikament A');
-        expect(wrapper.text()).toContain('Partielle Remission · 2025-04-02');
-        expect(wrapper.findAll('dd')[6].text()).toBe('–');
+        expect(wrapper.text()).toContain('PR · 2025-04-02');
+        expect(wrapper.find('[title="Partielle Remission"]').exists()).toBe(true);
+        expect(summaryValues(wrapper).Evidenzgrad).toBe('–');
     });
 
     it('shows dashes for nullable MTB fields', () => {
@@ -112,7 +133,7 @@ describe('MTB patient summaries', () => {
             },
         });
 
-        expect(wrapper.findAll('dd').map((field) => field.text())).toEqual([
+        expect(Object.values(summaryValues(wrapper))).toEqual([
             '–',
             'Weiblich',
             'Lebend',
@@ -132,7 +153,7 @@ describe('MTB patient summaries', () => {
     });
 });
 
-describe.each([['default', result], ['toy', toy]])('G1.9 MTB overview (%s)', (_name, fixture) => {
+describe.each([['default', result], ['toy', toy]])('MTB overview (%s)', (_name, fixture) => {
     it('maps distinct counts to every label, including the response distribution', () => {
         const { wrapper } = mountModuleComponent(MSimilarityOverview, {
             overview: {
@@ -190,14 +211,14 @@ describe.each([['default', result], ['toy', toy]])('G1.9 MTB overview (%s)', (_n
         ].map(String));
     });
 
-    it('P1-9 renders an empty state for zero hits', () => {
+    it('renders an empty state for zero hits', () => {
         const { wrapper } = mountModuleComponent(MSimilarityOverview, { overview: { ...fixture.overview, hits: 0 }, counts: fixture.counts });
 
         expect(wrapper.text()).toBe('Kein Fall erreicht die Trefferschwelle.');
         expect(wrapper.find('dl').exists()).toBe(false);
     });
 
-    it('hides a null overview and leaves unavailable counts as dashes', () => {
+    it('should hide a null overview and omit unavailable counts', () => {
         const counts = {
             ...fixture.counts,
             eligible: null,
@@ -212,11 +233,8 @@ describe.each([['default', result], ['toy', toy]])('G1.9 MTB overview (%s)', (_n
 
         expect(wrapper.text()).toBe('');
         expect(wrapper.find('dl').exists()).toBe(false);
-        expect(status.wrapper.text()).toContain('davon – vergleichbar');
-
-        for (const label of config.metrics.find((metric) => metric.id === fixture.metric)!.labels) {
-            expect(status.wrapper.text()).toContain(`${label.text}: –`);
-        }
+        expect(status.wrapper.text()).not.toContain('davon');
+        expect(status.wrapper.text()).not.toContain('–');
     });
 });
 
@@ -224,11 +242,11 @@ it.each([view.patient, ...result.results.map((row) => row.summary), {
     ...view.patient,
     ageYears: null,
     mainDiagnosis: null,
-}])('P1-10 compact MTB summary preserves every full fact %#', (summary) => {
+}])('compact MTB summary preserves every full fact %#', (summary) => {
     const full = mountModuleComponent(MSimilarityPatientSummary, { summary }).wrapper;
     const compact = mountModuleComponent(MSimilarityPatientSummary, { summary, variant: 'compact' }).wrapper;
 
-    for (const [label, value] of Object.entries(labelValues(full.get('[role="group"]')))) {
+    for (const [label, value] of Object.entries(summaryValues(full))) {
         expect(compact.get('p').attributes('title')).toContain(`${label}: ${value}`);
     }
 
@@ -244,7 +262,7 @@ it.each([result.overview, {
     therapyStarted: null,
     evaluable: null,
     responders: null,
-}])('P2-12 compact MTB overview preserves every full fact %#', (overview) => {
+}])('compact MTB overview preserves every full fact %#', (overview) => {
     const full = mountModuleComponent(MSimilarityOverview, { overview, counts: result.counts }).wrapper;
     const compact = mountModuleComponent(MSimilarityOverview, {
         overview,
@@ -252,8 +270,15 @@ it.each([result.overview, {
         variant: 'compact',
     }).wrapper;
 
-    expect(compact.text()).toContain(`${overview.hits} Treffer: ${overview.withRecommendation ?? '–'} mit Empfehlung`);
-    expect(compact.text()).toContain(`${overview.evaluable ?? '–'} mit Verlaufsdaten`);
-    expect(compact.text()).toContain(`objektives Ansprechen (CR/PR): ${overview.responders ?? '–'}`);
+    expect(compact.text()).toContain(`${overview.hits} Treffer`);
+
+    if (overview.withRecommendation !== null) {
+        expect(compact.text()).toContain(`${overview.withRecommendation} mit Empfehlung`);
+        expect(compact.text()).toContain(`${overview.evaluable} mit Verlaufsdaten`);
+        expect(compact.text()).toContain(`objektives Ansprechen (CR/PR): ${overview.responders}`);
+    } else {
+        expect(compact.text()).not.toContain('–');
+    }
+
     expect(full.findAll('dl[role]')).toHaveLength(0);
 });

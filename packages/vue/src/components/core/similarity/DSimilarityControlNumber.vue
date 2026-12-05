@@ -37,7 +37,7 @@ async function change(event : Event, spec : ParameterSpec) {
 </script>
 <template>
     <label
-        class="flex flex-col gap-1 text-sm"
+        class="flex flex-col gap-1 text-xs font-semibold"
         :title="spec.description ?? undefined"
     >
         {{ spec.label }} {{ spec.unit ?? '' }}

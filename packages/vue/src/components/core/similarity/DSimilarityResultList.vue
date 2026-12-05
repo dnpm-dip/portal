@@ -2,6 +2,9 @@
 import type { CompactRow, MetricDescriptor } from '@dnpm-dip/http-kit';
 import { VCAlert } from '@vuecs/elements';
 import { computed } from 'vue';
+import { VCIcon } from '@vuecs/icon';
+import { similarityIcon } from './icons';
+import DSimilarityLabel from './DSimilarityLabel.vue';
 import DSimilarityResultRow from './DSimilarityResultRow.vue';
 import type { SimilarityRowScope } from './types';
 
@@ -22,7 +25,14 @@ const divider = computed(() => {
 
     return props.rows.findIndex((r) => (props.descriptor.labels.find((l) => l.id === r.label)?.rank ?? 0) < props.descriptor.hitMinRank);
 });
-const threshold = computed(() => props.descriptor.labels.find((l) => l.rank === props.descriptor.hitMinRank));
+const labelColumn = computed(() => `max(6rem, calc(${Math.max(0, ...props.descriptor.labels.map((l) => `${l.symbol ? `${l.symbol} ` : ''}${l.text}`.length))}ch + 2rem))`);
+const heads = computed(() => props.descriptor.modalities.filter((m) => props.descriptor.aggregation.kind !== 'WEIGHTED_SUM' ||
+    props.rows.some((r) => r.modalities.some((s) => s.modality === m.id && (s.w ?? s.step ?? 0) > 0))));
+const unweighted = computed(() => props.descriptor.modalities.filter((m) => !heads.value.includes(m)).map((m) => m.label).join(', '));
+const notComparable = computed(() => props.rows.some((r) => r.modalities.some((s) => !s.assessable && heads.value.some((m) => m.id === s.modality))));
+function groupLabel(index : number) {
+    return props.descriptor.labels.find((l) => l.id === props.rows[index]?.label);
+}
 
 const emit = defineEmits<{ compare : [row : CompactRow] }>();
 </script>
@@ -30,7 +40,7 @@ const emit = defineEmits<{ compare : [row : CompactRow] }>();
     <section
         tabindex="-1"
         aria-label="Ähnliche Patienten"
-        class="space-y-1"
+        class="min-w-0"
     >
         <VCAlert
             v-if="!rows.length && !loading"
@@ -46,30 +56,72 @@ const emit = defineEmits<{ compare : [row : CompactRow] }>();
                 class="h-[120px] animate-pulse rounded bg-bg-muted"
             />
         </template>
-        <template
-            v-for="(row, index) in rows"
-            :key="row.patientId"
+        <ul
+            v-if="rows.length"
+            class="rounded-md border border-border bg-bg"
+            :style="{ '--label-col': labelColumn }"
+            :aria-busy="loading"
         >
-            <p
-                v-if="index === divider"
-                class="border-t border-border pt-2 text-xs text-fg-muted"
+            <li
+                v-if="descriptor.modalities.length && descriptor.modalityScale.kind !== 'NONE'"
+                class="sticky top-14 z-10 hidden grid-cols-[2rem_var(--label-col)_minmax(0,1fr)_auto]
+                       gap-x-2 border-b border-border bg-bg px-3 py-1 sm:grid"
             >
-                Weitere Fälle unterhalb der Trefferschwelle ({{ threshold?.symbol }} {{ threshold?.text }})
-            </p>
-            <DSimilarityResultRow
-                :descriptor="descriptor"
-                :row="row"
-                @compare="emit('compare', $event)"
+                <div class="col-span-3 col-start-2 flex flex-wrap items-center gap-x-3 text-xs">
+                    <span
+                        v-for="modality in heads"
+                        :key="modality.id"
+                        class="w-24 hyphens-auto font-semibold"
+                    ><VCIcon
+                        :name="similarityIcon(modality.icon)"
+                        aria-hidden="true"
+                    /> {{ modality.label }}</span>
+                    <span
+                        v-if="unweighted"
+                        class="text-fg-muted"
+                    >nicht gewichtet: {{ unweighted }}</span>
+                    <span
+                        v-if="notComparable"
+                        class="text-fg-muted"
+                    ><span
+                        class="inline-block h-2 w-3 bg-[repeating-linear-gradient(135deg,transparent_0_3px,var(--vc-color-fg-muted)_3px_5px)]"
+                        aria-hidden="true"
+                    /> nicht vergleichbar</span>
+                </div>
+            </li>
+            <template
+                v-for="(row, index) in rows"
+                :key="row.patientId"
             >
-                <template #summary="scope">
-                    <slot
-                        name="summary"
-                        v-bind="scope"
+                <li
+                    v-if="sortMode === 'LABEL' && index > 0 && row.label !== rows[index - 1]?.label"
+                    class="border-b border-border bg-bg-muted px-3 py-1 text-fg"
+                >
+                    <h3 class="section-label mb-0 text-fg">
+                        <DSimilarityLabel
+                            :label="groupLabel(index)"
+                            size="xs"
+                        />
+                        <span v-if="index === divider">Weitere Fälle unterhalb der Trefferschwelle</span>
+                    </h3>
+                </li>
+                <li class="last:[&_article]:border-b-0">
+                    <DSimilarityResultRow
+                        :descriptor="descriptor"
+                        :row="row"
+                        @compare="emit('compare', $event)"
                     >
-                        –
-                    </slot>
-                </template>
-            </DSimilarityResultRow>
-        </template>
+                        <template #summary="scope">
+                            <slot
+                                name="summary"
+                                v-bind="scope"
+                            >
+                                –
+                            </slot>
+                        </template>
+                    </DSimilarityResultRow>
+                </li>
+            </template>
+        </ul>
     </section>
 </template>

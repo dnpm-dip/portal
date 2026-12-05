@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { VCFormSelect } from '@vuecs/forms';
+import { VCFormGroup, VCFormSelect } from '@vuecs/forms';
 import type { MetricDescriptor } from '@dnpm-dip/http-kit';
 
 defineProps<{ metrics : MetricDescriptor[], value : string }>();
@@ -7,11 +7,12 @@ defineProps<{ metrics : MetricDescriptor[], value : string }>();
 const emit = defineEmits<{ 'update:value' : [id : string] }>();
 </script>
 <template>
-    <label
+    <VCFormGroup
         v-if="metrics.length > 1"
-        class="flex flex-col gap-1"
+        label-content="Metrik"
+        :theme-class="{ label: 'text-xs font-semibold' }"
+        class="flex flex-col gap-1 text-xs font-semibold"
     >
-        Metrik
         <VCFormSelect
             aria-label="Metrik"
             :model-value="value"
@@ -19,8 +20,8 @@ const emit = defineEmits<{ 'update:value' : [id : string] }>();
             @update:model-value="emit('update:value', String($event))"
         />
         <span
-            class="line-clamp-2 text-sm text-fg-muted"
+            class="line-clamp-2 text-xs font-normal text-fg-muted"
             :title="metrics.find(m => m.id === value)?.description ?? undefined"
         >{{ metrics.find(m => m.id === value)?.description }}</span>
-    </label>
+    </VCFormGroup>
 </template>

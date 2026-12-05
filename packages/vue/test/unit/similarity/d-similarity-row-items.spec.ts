@@ -64,11 +64,16 @@ describe('DSimilarityRowItems', () => {
         expect(wrapper.text()).toContain('+2');
         expect(wrapper.findAll('[data-chip][aria-hidden=true]')).toHaveLength(2);
         expect(wrapper.findAll('.sr-only').map((chip) => chip.text())).toEqual(['Vollständiger Hinweis 3', 'Vollständiger Hinweis 4']);
-        expect(wrapper.findAll('[title]')[0].attributes('title')).toBe('Vollständiger Hinweis 0');
+        expect(wrapper.findAll('[data-chip]')[0].attributes('title')).toBe('Vollständiger Hinweis 0');
         width = 440;
         resize();
         await flushPromises();
         expect(wrapper.findAll('[data-chip][aria-hidden=true]')).toHaveLength(1);
+        width = 10;
+        resize();
+        await flushPromises();
+        expect(wrapper.findAll('[data-chip]:not([aria-hidden=true])').map((chip) => chip.text())).toEqual(['Vollständiger Hinweis 0']);
+        expect(wrapper.text()).toContain('+4 weitere');
         width = 700;
         resize();
         await flushPromises();
@@ -114,14 +119,14 @@ describe('DSimilarityRowItems', () => {
         const chips = wrapper.findAll('[data-chip]');
 
         expect(chips.map((chip) => chip.text())).toEqual([
+            'Widerspruch: Gesamthinweis',
             'Indexmerkmal · Verwandt',
             '–',
             'Messwert: – / zwei',
-            'Widerspruch: Gesamthinweis',
             'Modalitätsmerkmal · Identisch',
             'Hinweis: Weitere Notiz',
         ]);
-        expect(chips.map((chip) => chip.attributes('data-tone'))).toEqual(['PARTIAL', 'NONE', 'NONE', 'CONFLICT', 'EXACT', 'WARN']);
+        expect(chips.map((chip) => chip.attributes('data-tone'))).toEqual(['CONFLICT', 'PARTIAL', 'NONE', 'NONE', 'EXACT', 'WARN']);
         expect(chips.map((chip) => chip.attributes('title'))).toEqual(chips.map((chip) => chip.text()));
         expect(wrapper.find('h4').exists()).toBe(false);
         wrapper.unmount();

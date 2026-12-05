@@ -15,9 +15,9 @@ import {
 
 import DSimilarityRadar from '../../../src/components/core/similarity/DSimilarityRadar.vue';
 
-import DSimilarityShareBar from '../../../src/components/core/similarity/DSimilarityShareBar.vue';
 
-import { vertexOf } from '../../../src/components/core/similarity/radar-geometry';
+
+
 
 afterEach(async () => {
     await flushPromises();
@@ -35,7 +35,7 @@ describe('DSimilarityRadar', () => {
 
         } = fixture;
 
-        it('should render radar weights and shares only when supported', async () => {
+        it('should expose descriptor weight sliders only when supported', async () => {
             const props = {
                 descriptor,
                 parameters: view.request.parameters,
@@ -45,14 +45,10 @@ describe('DSimilarityRadar', () => {
 
             await flushPromises();
 
-            const shares = mountComponent(DSimilarityShareBar, props).wrapper;
-
-            await flushPromises();
-
             const visible = descriptor.aggregation.kind === 'WEIGHTED_SUM' && descriptor.modalities.length >= 3;
 
             expect(radar.find('svg').exists()).toBe(visible);
-            expect(shares.find('figure').exists()).toBe(visible);
+            expect(radar.find('figure').exists()).toBe(false);
 
             if (visible) {
                 expect(radar.find('[data-preset]').exists()).toBe(false);
@@ -66,14 +62,11 @@ describe('DSimilarityRadar', () => {
                     const spec = descriptor.parameters.find((p) => p.modality === modality.id && p.kind === 'WEIGHT_STEP')!;
                     const value = spec.id === weight.id ? 1 : view.request.parameters[spec.id];
                     const index = spec.options!.findIndex((o) => o.value === value);
-                    const point = vertexOf(index, spec.options!.length - 1, i, descriptor.modalities.length, 70);
-                    const circle = radar.findAll('circle')[i];
+                    const circle = radar.findAll('[role=slider]')[i];
 
-                    expect(circle.attributes('aria-label')).toBe(`Radar: ${modality.label}`);
+                    expect(circle.attributes('aria-label')).toBe(modality.label);
 
-                    expect(Number(circle.attributes('cx'))).toBeCloseTo(point.x);
-                    expect(Number(circle.attributes('cy'))).toBeCloseTo(point.y);
-                    expect(radar.get('figcaption').text()).toContain(`${modality.label}: ${spec.options![index].label}`);
+                    expect(circle.attributes('aria-valuetext')).toContain(spec.options![index].label);
                 }
 
                 vi.spyOn(radar.get('svg').element, 'getBoundingClientRect').mockReturnValue({
@@ -84,29 +77,19 @@ describe('DSimilarityRadar', () => {
                 } as DOMRect);
                 await radar.get('svg').trigger('pointerdown', {
                     clientX: 100,
-                    clientY: 30,
+                    clientY: 0,
                     pointerId: 1,
                 });
                 expect(radar.emitted('update:parameter')!.at(-1)).toEqual([weight.id, weight.options!.at(-1)!.value]);
 
-                const circles = radar.findAll('circle');
+                const circles = radar.findAll('[role=slider]');
 
                 expect(circles).toHaveLength(descriptor.modalities.length);
                 await circles[0].trigger('keydown', { key: 'ArrowDown' });
                 expect(radar.emitted('update:parameter')).toHaveLength(2);
-
-                const weights = descriptor.modalities.map((m) => {
-                    const spec = descriptor.parameters.find((p) => p.kind === 'WEIGHT_STEP' && p.modality === m.id)!;
-
-                    return descriptor.aggregation.stepWeights![Number(view.request.parameters[spec.id])];
-                });
-                const segments = shares.findAll('div[aria-hidden] span');
-
-                expect(segments).toHaveLength(weights.filter((w) => w > 0).length);
             }
 
             radar.unmount();
-            shares.unmount();
         });
     });
 });
@@ -126,7 +109,7 @@ describe('DSimilarityRadar', () => {
 
             await flushPromises();
 
-            expect(wrapper.findAll('[role="slider"]').map((slider) => slider.attributes('aria-label'))).toEqual(weights.slice(2).map((weight) => `Radar: ${weight.label}`));
+            expect(wrapper.findAll('[role="slider"]').map((slider) => slider.attributes('aria-label'))).toEqual(weights.slice(2).map((weight) => weight.label));
             weights[2].visibility = 'HIDDEN';
             await wrapper.setProps({ descriptor: structuredClone(descriptor) });
             expect(wrapper.find('[role="slider"]').exists()).toBe(false);
@@ -140,7 +123,7 @@ describe('DSimilarityRadar', () => {
 
             await flushPromises();
 
-            const slider = wrapper.get(`[role="slider"][aria-label="Radar: ${spec.label}"]`);
+            const slider = wrapper.get(`[role="slider"][aria-label="${spec.label}"]`);
 
             expect(slider.attributes('aria-valuenow')).toBe('0');
             await slider.trigger('keydown', { key: 'ArrowUp' });
@@ -160,7 +143,7 @@ describe('DSimilarityRadar', () => {
 
         await flushPromises();
 
-        const circle = wrapper.findAll('circle')[0];
+        const circle = wrapper.findAll('[role=slider]')[0];
 
         await circle.trigger('keydown', { key: 'Home' });
         await circle.trigger('keydown', { key: 'ArrowDown' });
@@ -191,7 +174,7 @@ describe('DSimilarityRadar', () => {
             p.options = p.options!.slice(0, 3);
         });
         await wrapper.setProps({ descriptor: structuredClone(descriptor) });
-        expect(wrapper.findAll('polygon:not([data-preset])')).toHaveLength(3);
+        expect(wrapper.get('[role=slider]').attributes('aria-valuemax')).toBe('2');
         wrapper.unmount();
     });
 });

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DSimilarityLabel from './DSimilarityLabel.vue';
 import type {
     Counts,
     MetricDescriptor,
@@ -17,7 +18,7 @@ defineProps<{
 </script>
 <template>
     <section
-        class="grid grid-cols-1 items-center gap-x-3 gap-y-1 text-xs sm:grid-cols-[auto_minmax(0,1fr)]"
+        class="px-3 tabular-nums grid grid-cols-1 items-center gap-x-3 gap-y-1 text-xs sm:grid-cols-[auto_minmax(0,1fr)]"
     >
         <div
             aria-live="polite"
@@ -31,30 +32,34 @@ defineProps<{
                     Durchsucht: {{ filters.filter((f) => f.kind === 'BOOLEAN' && parameters?.[f.id] === true).map((f) => f.label).join(' und ') }}
                 </p>
                 <p v-if="counts">
-                    {{ counts.checked }} Fälle geprüft, davon {{ counts.eligible ?? '–' }} vergleichbar · {{ counts.returned }} angezeigt
+                    {{ counts.checked.toLocaleString('de-DE') }} Fälle geprüft<span v-if="counts.eligible !== null">, davon
+                        {{ counts.eligible.toLocaleString('de-DE') }} vergleichbar</span> · {{ counts.returned.toLocaleString('de-DE') }} angezeigt
                 </p>
                 <p
                     v-if="counts && descriptor"
                     class="flex flex-wrap gap-2"
                 >
                     <span
-                        v-for="label in descriptor.labels.filter((l) => counts?.byLabel?.[l.id] !== 0)"
+                        v-for="label in descriptor.labels.filter((l) => (counts?.byLabel?.[l.id] ?? 0) > 0)"
                         :key="label.id"
                     >
-                        {{ label.symbol }} {{ label.text }}: {{ counts.byLabel?.[label.id] ?? '–' }}
+                        <DSimilarityLabel
+                            :label="label"
+                            size="xs"
+                        /> {{ counts.byLabel?.[label.id]?.toLocaleString('de-DE') }}
                     </span>
                 </p>
             </div>
             <p
                 v-if="status === 'loading' || status === 'requerying'"
                 role="status"
-                class="col-start-1 row-start-3 h-4 min-w-0 overflow-hidden whitespace-nowrap sm:col-start-2 sm:row-start-2"
+                class="col-start-1 row-start-3 min-w-0 whitespace-normal sm:col-start-2 sm:row-start-2"
             >
                 {{ status === 'loading' ? 'Ähnliche Patienten werden gesucht …' : 'Ergebnis wird aktualisiert …' }}
             </p>
             <p
                 v-else
-                class="col-start-1 row-start-3 h-4 min-w-0 overflow-hidden whitespace-nowrap sm:col-start-2 sm:row-start-2"
+                class="col-start-1 row-start-3 min-w-0 whitespace-normal sm:col-start-2 sm:row-start-2"
                 :title="reason"
             >
                 {{ reason }}

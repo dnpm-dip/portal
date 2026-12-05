@@ -29,7 +29,7 @@ describe('DSimilarityEqualizerColumn', () => {
     const sample = cases[0];
 
     describe('DSimilarityEqualizerColumn', () => {
-        it('should show the preset text while announcing it through the slider', async () => {
+        it('should announce a differing preset without a repeated caption', async () => {
             const spec = sample.descriptor.parameters.find((parameter) => parameter.kind === 'WEIGHT_STEP')!;
             const column = mountComponent(DSimilarityEqualizerColumn, {
                 spec,
@@ -39,12 +39,9 @@ describe('DSimilarityEqualizerColumn', () => {
 
             await flushPromises();
 
-            expect(column.get('[role="slider"]').attributes('aria-valuetext')).toBe(`${spec.options![2].label}; Vorgabe: ${spec.options![1].label}`);
+            expect(column.get('[role="slider"]').attributes('aria-valuetext')).toBe(`${spec.options![2].label} (Vorgabe: ${spec.options![1].label})`);
 
-            const preset = column.findAll('span').find((node) => node.text() === `Vorgabe: ${spec.options![1].label}`)!;
-
-            expect(preset.exists()).toBe(true);
-            expect(preset.attributes('aria-hidden')).toBe('true');
+            expect(column.text()).not.toContain('Vorgabe:');
         });
     });
 });
@@ -87,7 +84,7 @@ describe('DSimilarityEqualizerColumn', () => {
 
         expect(wrapper.get('[role=slider]').attributes('aria-valuetext')).toContain(`Vorgabe: ${spec.options![1].label}`);
         await wrapper.setProps({ value: spec.options![1].value });
-        expect(wrapper.get('[role=slider]').attributes('aria-valuetext')).toBe(`${spec.options![1].label}; Vorgabe: ${spec.options![1].label}`);
+        expect(wrapper.get('[role=slider]').attributes('aria-valuetext')).toBe(spec.options![1].label);
         wrapper.unmount();
     });
 });

@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { featureStateText } from './utils';
 import type { FeatureState, MetricDescriptor, QueryFeature } from '@dnpm-dip/http-kit';
+import { similarityIcon } from './icons';
+import {
+    VCDropdownMenu,
+    VCDropdownMenuContent,
+    VCDropdownMenuRadioGroup,
+    VCDropdownMenuRadioItem,
+    VCDropdownMenuTrigger,
+} from '@vuecs/overlays';
 import { VCIcon } from '@vuecs/icon';
 import {
     computed,
@@ -19,59 +27,6 @@ const props = defineProps<{
 const expanded = ref(false);
 const overflow = ref(false);
 const flow = ref<HTMLElement>();
-const root = ref<HTMLElement>();
-const menu = ref<string | null>(null);
-const position = ref({ left: '0px', top: '0px' });
-let trigger : HTMLButtonElement | undefined;
-function close() {
-    if (!menu.value) {
-        return;
-    }
-
-    menu.value = null;
-    trigger?.focus({ preventScroll: true });
-}
-function outside(event : PointerEvent) {
-    const target = event.target as Node;
-
-    if (menu.value && !root.value?.querySelector('[role="menu"]')?.contains(target) && !trigger?.contains(target)) {
-        close();
-    }
-}
-function menuKey(event : KeyboardEvent) {
-    const items = [...(root.value?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])];
-    const index = items.indexOf(document.activeElement as HTMLButtonElement);
-    const next = {
-        ArrowDown: index + 1,
-        ArrowUp: index - 1,
-        Home: 0,
-        End: items.length - 1,
-    }[event.key];
-
-    if (next === undefined || !items.length) {
-        return;
-    }
-
-    event.preventDefault();
-    items[(next + items.length) % items.length]?.focus();
-}
-function open(feature : QueryFeature, event : MouseEvent) {
-    trigger = event.currentTarget as HTMLButtonElement;
-
-    const box = trigger.getBoundingClientRect();
-    const parent = root.value!.getBoundingClientRect();
-
-    position.value = { left: `${Math.min(box.left - parent.left, Math.max(0, parent.width - 230))}px`, top: `${box.bottom - parent.top}px` };
-    menu.value = menu.value === feature.id ? null : feature.id;
-    void nextTick(() => root.value?.querySelector<HTMLElement>('[role="menuitemradio"]')?.focus());
-}
-function select(state : FeatureState) {
-    if (menu.value) {
-        emit('update:state', menu.value, state);
-    }
-
-    close();
-}
 let observer : ResizeObserver | undefined;
 function measure() {
     if (!expanded.value) {
@@ -79,8 +34,6 @@ function measure() {
     }
 }
 onMounted(() => {
-    document.addEventListener('pointerdown', outside);
-
     if (typeof ResizeObserver !== 'undefined') {
         observer = new ResizeObserver(measure);
 
@@ -93,7 +46,6 @@ onMounted(() => {
 });
 onUnmounted(() => {
     observer?.disconnect();
-    document.removeEventListener('pointerdown', outside);
 });
 watch(() => props.features, async () => {
     await nextTick();
@@ -105,7 +57,15 @@ function stateText(id : string) {
     return featureStateText(props.states[id] ?? 'ON');
 }
 const groups = computed(() => {
-    const ordered = [...props.descriptor.modalities.map((m) => ({ id: m.id as string | null, label: m.label })), { id: null, label: '' }];
+    const ordered = [...props.descriptor.modalities.map((m) => ({
+        id: m.id as string | null,
+        label: m.label,
+        icon: m.icon,
+    })), {
+        id: null,
+        label: '',
+        icon: '',
+    }];
 
     return ordered.flatMap((modality) => {
         const features = props.features.filter((f) => f.modality === modality.id);
@@ -122,83 +82,103 @@ const groups = computed(() => {
 <template>
     <section
         v-if="features.length"
-        ref="root"
-        class="px-2 py-1.5 entity-card relative p-2"
         aria-label="Merkmale des Indexpatienten"
-        @keydown.esc.prevent="close"
+        class="mt-1 min-w-0 text-xs"
     >
-        <p class="text-xs text-fg-muted">
-            Merkmale des Indexpatienten – zum Festlegen anklicken
-        </p>
+        <div class="flex items-center justify-between gap-2 text-fg-muted">
+            <p>Merkmale des Indexpatienten – zum Festlegen anklicken</p>
+            <button
+                v-if="overflow"
+                type="button"
+                class="shrink-0 text-xs font-semibold text-fg hover:underline"
+                :aria-expanded="expanded"
+                @click="expanded = !expanded"
+            >
+                {{ expanded ? 'Weniger anzeigen' : `Alle ${features.length} Merkmale anzeigen` }}
+            </button>
+        </div>
         <div
             ref="flow"
-            class="feature-flow flex flex-wrap items-center gap-1"
-            :class="{ 'h-13 overflow-hidden': !expanded }"
+            class="feature-flow flex flex-wrap gap-x-3 gap-y-1"
+            :class="{ 'max-h-12 overflow-hidden': !expanded }"
         >
             <template
                 v-for="(group, index) in groups"
                 :key="index"
             >
-                <span class="text-xs font-semibold">
-                    {{ group.modality.label }} {{ group.group ?? '' }}
-                </span>
-                <button
-                    v-for="feature in group.features"
+                <span
+                    v-for="(feature, featureIndex) in group.features"
                     :key="feature.id"
-                    type="button"
-                    class="rounded-full border border-border bg-bg px-2 py-0.5 text-xs"
-                    :class="{
-                        'border-2 border-primary-500': states[feature.id] === 'MUST',
-                        'text-fg-muted line-through': states[feature.id] === 'IGNORE',
-                        'text-fg-muted': !feature.active,
-                        'cursor-pointer': feature.settable
-                    }"
-                    :title="!feature.active ? 'Wird mit den aktuellen Einstellungen nicht verglichen' : undefined"
-                    :disabled="!feature.settable || !descriptor.featureStates.states.length"
-                    :aria-label="`${feature.display}: ${stateText(feature.id)}`"
-                    aria-haspopup="menu"
-                    :aria-expanded="menu === feature.id"
-                    @click="open(feature, $event)"
+                    class="inline-flex max-w-full items-center gap-1 whitespace-nowrap"
                 >
-                    <VCIcon
-                        v-if="states[feature.id] === 'MUST'"
-                        name="fa6-solid:lock"
-                    />
-                    {{ feature.display }}<span v-if="states[feature.id] && states[feature.id] !== 'ON'"> · {{ stateText(feature.id) }}</span>
-                    <VCIcon
-                        v-if="feature.settable && descriptor.featureStates.states.length"
-                        name="fa6-solid:chevron-down"
-                    />
-                </button>
+                    <span
+                        v-if="featureIndex === 0"
+                        class="shrink-0 text-xs text-fg-muted"
+                    >
+                        <span
+                            v-if="index === 0 || groups[index - 1]?.modality.id !== group.modality.id"
+                            class="font-semibold"
+                        ><VCIcon
+                            v-if="group.modality.icon"
+                            :name="similarityIcon(group.modality.icon)"
+                            aria-hidden="true"
+                        /> {{ group.modality.label }}</span> {{ group.group ?? '' }}
+                    </span>
+                    <VCDropdownMenu :modal="false">
+                        <VCDropdownMenuTrigger as-child>
+                            <button
+                                type="button"
+                                class="inline-flex min-w-0 max-w-full items-center rounded-full border border-border bg-bg px-2 py-0.5 text-xs
+                                       hover:border-primary-500 hover:bg-bg-muted focus-visible:outline-2
+                                       focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+                                :class="{ 'border-2 border-primary-500 py-px': states[feature.id] === 'MUST',
+                                          'text-fg-muted': states[feature.id] === 'IGNORE' || !feature.active }"
+                                :title="`${feature.display}${!feature.active ? ' · Wird mit den aktuellen Einstellungen nicht verglichen' : ''}`"
+                                :disabled="!feature.settable || !descriptor.featureStates.states.length"
+                                :aria-label="`${feature.display}: ${stateText(feature.id)}`"
+                            >
+                                <VCIcon
+                                    v-if="states[feature.id] === 'MUST'"
+                                    name="fa6-solid:lock"
+                                    aria-hidden="true"
+                                />
+                                <span
+                                    class="truncate"
+                                    :class="{ 'line-through': states[feature.id] === 'IGNORE' }"
+                                    :title="feature.display"
+                                >{{ feature.display }}</span>
+                                <span v-if="states[feature.id] && states[feature.id] !== 'ON'"> · {{ stateText(feature.id) }}</span>
+                                <span v-if="!feature.active"> · nicht verglichen</span>
+                                <VCIcon
+                                    v-if="feature.settable && descriptor.featureStates.states.length"
+                                    class="ms-1 shrink-0"
+                                    name="fa6-solid:chevron-down"
+                                    aria-hidden="true"
+                                />
+                            </button>
+                        </VCDropdownMenuTrigger>
+                        <VCDropdownMenuContent>
+                            <VCDropdownMenuRadioGroup
+                                :model-value="states[feature.id] ?? 'ON'"
+                                @update:model-value="emit('update:state', feature.id, $event as FeatureState)"
+                            >
+                                <VCDropdownMenuRadioItem
+                                    v-for="state in (['ON', ...descriptor.featureStates.states] as FeatureState[])"
+                                    :key="state"
+                                    :value="state"
+                                    class="text-xs data-[highlighted]:bg-bg-muted"
+                                >
+                                    <VCIcon
+                                        v-if="(states[feature.id] ?? 'ON') === state"
+                                        name="fa6-solid:check"
+                                        aria-hidden="true"
+                                    /> {{ featureStateText(state, true) }}
+                                </VCDropdownMenuRadioItem>
+                            </VCDropdownMenuRadioGroup>
+                        </VCDropdownMenuContent>
+                    </VCDropdownMenu>
+                </span>
             </template>
         </div>
-        <div
-            v-if="menu"
-            role="menu"
-            class="absolute z-30 rounded border border-border bg-bg p-1 shadow-lg"
-            :style="position"
-            @keydown="menuKey"
-        >
-            <button
-                v-for="state in (['ON', ...descriptor.featureStates.states] as FeatureState[])"
-                :key="state"
-                role="menuitemradio"
-                type="button"
-                class="block w-full px-3 py-1 text-left text-sm"
-                :aria-checked="(states[menu] ?? 'ON') === state"
-                @click="select(state)"
-            >
-                {{ featureStateText(state, true) }}
-            </button>
-        </div>
-        <button
-            v-if="overflow"
-            type="button"
-            class="text-sm underline"
-            :aria-expanded="expanded"
-            @click="expanded = !expanded"
-        >
-            {{ expanded ? 'weniger Merkmale' : `alle Merkmale (${features.length})` }}
-        </button>
     </section>
 </template>

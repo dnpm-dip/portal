@@ -12,7 +12,12 @@ import {
 } from 'vue';
 
 const props = defineProps<{ items : RowItems[] }>();
-const collections = computed(() => props.items.flatMap((items) => [
+const collections = computed(() => props.items.flatMap((items, index) => [
+    index === 0 ? items.notes.map((n) => ({
+        tone: n.tone,
+        text: n.text,
+        note: true,
+    })) : [],
     items.matches.map((m) => ({
         tone: m.tone,
         text: `${m.display ?? '–'}${m.relation ? ` · ${m.relation}` : ''}`,
@@ -21,7 +26,11 @@ const collections = computed(() => props.items.flatMap((items) => [
         tone: 'NONE',
         text: `${f.label}: ${f.query ?? '–'} / ${f.candidate ?? '–'}`,
     })),
-    items.notes.map((n) => ({ tone: n.tone, text: n.text })),
+    index === 0 ? [] : items.notes.map((n) => ({
+        tone: n.tone,
+        text: n.text,
+        note: true,
+    })),
 ]));
 const container = ref<HTMLElement>();
 const visibleCount = ref(Infinity);
@@ -34,7 +43,7 @@ function measure() {
 
     const chips = [...container.value.querySelectorAll<HTMLElement>('[data-chip]')];
     const available = container.value.clientWidth;
-    const widths = chips.map((chip) => chip.getBoundingClientRect().width);
+    const widths = chips.map((chip) => Math.max(chip.scrollWidth, chip.getBoundingClientRect().width));
 
     const totalWidth = widths.reduce((sum, width) => sum + width, 0) + Math.max(0, widths.length - 1) * 4;
 
@@ -63,7 +72,7 @@ function measure() {
         }
     }
 
-    visibleCount.value = count;
+    visibleCount.value = Math.max(1, count);
 }
 onMounted(() => {
     if (typeof ResizeObserver !== 'undefined' && container.value) {
@@ -87,6 +96,7 @@ function hiddenInRow(collection : number, index : number) {
 <template>
     <div
         ref="container"
+        :title="collections.flat().map(item => `${marker(item.tone)}${item.text}`).join(' · ')"
         class="row-items relative flex min-h-5 gap-1 overflow-hidden text-xs whitespace-nowrap"
     >
         <template
@@ -96,8 +106,10 @@ function hiddenInRow(collection : number, index : number) {
             <span
                 v-for="(item, index) in items"
                 :key="index"
-                class="row-chip shrink-0 max-w-[min(22rem,100%)] truncate rounded-full border border-border px-1 text-xs"
-                :class="[toneClass(item.tone), { 'absolute invisible pointer-events-none': hiddenInRow(collection, index) }]"
+                class="row-chip min-w-0 max-w-[min(22rem,100%)] truncate text-xs"
+                :class="[item.tone === 'NONE' ? 'text-fg' : toneClass(item.tone),
+                         'note' in item ? 'max-w-[60%]' : 'rounded-full border border-border px-1',
+                         { 'absolute invisible pointer-events-none': hiddenInRow(collection, index) }]"
                 data-chip
                 :aria-hidden="hiddenInRow(collection, index) ? true : undefined"
                 :data-tone="item.tone"
@@ -106,6 +118,7 @@ function hiddenInRow(collection : number, index : number) {
                 <VCIcon
                     v-if="toneIcon(item.tone)"
                     :name="toneIcon(item.tone)!"
+                    :class="{ 'text-warning-700 dark:text-warning-300': item.tone === 'WARN' }"
                     aria-hidden="true"
                 />
                 {{ marker(item.tone) }}{{ item.text }}
@@ -123,6 +136,7 @@ function hiddenInRow(collection : number, index : number) {
                 <VCIcon
                     v-if="toneIcon(item.tone)"
                     :name="toneIcon(item.tone)!"
+                    :class="{ 'text-warning-700 dark:text-warning-300': item.tone === 'WARN' }"
                     aria-hidden="true"
                 />
                 {{ marker(item.tone) }}{{ item.text }}
@@ -135,7 +149,7 @@ function hiddenInRow(collection : number, index : number) {
         />
         <span
             v-if="collections.flat().length > visibleCount"
-            class="shrink-0"
-        >+{{ collections.flat().length - visibleCount }}</span>
+            class="shrink-0 font-semibold"
+        >+{{ collections.flat().length - visibleCount }} weitere</span>
     </div>
 </template>

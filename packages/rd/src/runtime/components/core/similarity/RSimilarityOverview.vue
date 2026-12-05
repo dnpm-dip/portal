@@ -5,7 +5,7 @@ import { computed } from 'vue';
 
 const props = withDefaults(defineProps<{
     overview: unknown,
-   
+
     variant?: 'compact' | 'full'
 }>(), { variant: 'full' });
 const data = computed(() => {
@@ -25,13 +25,13 @@ const compact = computed(() => {
         ['Verifikationsstatus', d.byVerificationStatus ? `Bestätigt: ${d.byVerificationStatus.confirmed}, Teilweise bestätigt: ${d.byVerificationStatus.partial}, Vorläufig: ${d.byVerificationStatus.provisional}, Nicht bestätigt: ${d.byVerificationStatus.unconfirmed}` : null],
         ['Häufigste Diagnosen', d.topDiagnoses?.map((i) => `${i.code.code} – ${i.code.display}: ${i.count}`).join(', ') || null],
         ['Häufigste Gene', d.topGenes?.map((i) => `${i.gene}: ${i.count}`).join(', ') || null],
-    ].map(([label, value]) => `${label}: ${value ?? '–'}`).join(' · ');
+    ].filter(([, value]) => value !== null).map(([label, value]) => `${label}: ${value ?? '–'}`).join(' · ');
 });
 </script>
 <template>
     <section
         v-if="overview !== null"
-        :class="variant === 'compact' ? 'min-w-0' : 'entity-card space-y-3 p-4'"
+        :class="variant === 'compact' ? 'min-w-0 text-xs font-normal tabular-nums' : 'space-y-3 text-sm tabular-nums'"
         aria-label="Ergebnisübersicht"
         data-testid="rd-similarity-overview"
     >
@@ -49,7 +49,7 @@ const compact = computed(() => {
         </p>
         <p
             v-else-if="variant === 'compact'"
-            class="truncate text-xs"
+            class="text-xs"
             :title="compact"
         >
             {{ compact }}

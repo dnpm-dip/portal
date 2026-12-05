@@ -88,8 +88,8 @@ describe('MTB similarity page', () => {
 
         await flushPromises();
 
-        expect(wrapper.findAllComponents(MSimilarityPatientSummary)).toHaveLength(result.results.length + 2);
-        expect(wrapper.findComponent(MSimilarityOverview).text()).toContain(`Treffer: ${result.overview.hits}`);
+        expect(wrapper.findAllComponents(MSimilarityPatientSummary)).toHaveLength(result.results.length + 1);
+        expect(wrapper.findComponent(MSimilarityOverview).text()).toContain(`${result.overview.hits} Treffer`);
         expect(wrapper.text()).toContain(view.patient.mainDiagnosis.display);
         expect(client.requests.map((request) => new URL(request.url).pathname)).toEqual([
             '/mtb/similarity/config',

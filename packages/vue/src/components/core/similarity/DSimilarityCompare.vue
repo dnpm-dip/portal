@@ -81,10 +81,10 @@ function retry() {
             aria-label="Patientenvergleich"
             aria-modal="true"
             :aria-describedby="undefined"
-            class="entity-card h-[90vh] w-full max-w-5xl space-y-4 overflow-auto bg-bg p-6"
+            class="rounded-md border border-border text-sm h-[90vh] w-full max-w-5xl space-y-4 overflow-auto bg-bg p-6"
         >
             <div class="flex items-center justify-between">
-                <VCModalTitle class="text-xl font-bold">
+                <VCModalTitle class="text-lg font-bold">
                     Patientenvergleich
                 </VCModalTitle>
                 <VCButton

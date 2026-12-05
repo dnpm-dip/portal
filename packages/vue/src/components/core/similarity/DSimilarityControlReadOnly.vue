@@ -10,7 +10,7 @@ defineProps<{
 <template>
     <div
         :data-parameter="spec.id"
-        class="text-sm text-fg-muted"
+        class="text-xs text-fg-muted"
     >
         {{ spec.label }}: {{ JSON.stringify(value) ?? '–' }} (nur lesbar)
     </div>

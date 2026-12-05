@@ -225,3 +225,42 @@ peer dependency, needed only for this entry point.
 ## License
 
 Published under [MIT License](../../LICENSE).
+
+## Similar patients workspace
+
+The descriptor supplies labels, symbols, modality icons, control options and their order. The workspace uses the following four type steps.
+
+| Step | Utility | Size / line height | Weight | Use |
+| --- | --- | --- | --- | --- |
+| Title | `text-2xl font-bold tracking-tight` | 24 / 32 px | Asap 700 | Page title |
+| Dialog title | `text-lg` | 18 / 28 px | Asap 700 | Comparison title |
+| Body | `text-sm` | 14 / 20 px | Nunito 300; pills 600 | Summaries, values, md form controls |
+| Small | `text-xs`, `section-label` | 12 / 16 px | Nunito 400; captions and counts 600 | Secondary text, headings, sm buttons |
+
+Compared numbers use `tabular-nums`, decimal commas, two decimals for unit scores, one decimal plus ` %` for percentiles and integer percentages for shares. The root sets `lang="de"` and an explicit body size.
+
+| Role | Light | Dark | Second cue |
+| --- | --- | --- | --- |
+| Page / panels | `bg-bg`, `border-border` | Same tokens | Panel border |
+| HIGH label | `bg-primary-600 text-on-primary` | `bg-primary-500 text-bg` | Descriptor symbol and word, solid pill |
+| MEDIUM label | `bg-primary-500/10 border-primary-500 text-fg` | Same tokens | Symbol and word, border |
+| LOW label | `text-fg font-semibold` | Same tokens | Symbol and word, plain |
+| NONE / unknown label | `text-fg-muted font-normal` | Same tokens | Symbol and word, regular |
+| EXACT / PARTIAL | `border-border bg-bg text-fg` | Same tokens | Equals / approximation marker |
+| Conflict | `bg-error-500/10 text-error-800` | `bg-error-500/12 text-error-200` | Warning icon and “Widerspruch:” |
+| WARN note | `text-fg`, icon `text-warning-700` | Icon `text-warning-300` | Icon and “Hinweis:” |
+| Graphics | `primary-400` | `primary-500` | Values, icon, label and stable order |
+| Score track / end | `bg-fg/10`, `bg-fg-muted` | Same tokens | Printed value and end tick |
+| Not comparable | Hatch using `--vc-color-fg-muted` | Same token | “–”, header key, accessible state |
+| Weight off | No result cell | Same | Header note, “aus” tower, “–” share |
+| Not scored | Empty track | Same | “–” and accessible “nicht bewertet” |
+| Fact not counted | `text-fg-muted` | Same | “(nicht gewertet)” when supplied |
+| MUST feature | `border-2 border-primary-500` | Same token | Lock and state words |
+| IGNORE / inactive feature | `text-fg-muted` | Same token | Strike through feature only / “nicht verglichen” |
+| Selected preset / rule | Primary solid / primary tinted border | Same tokens | Check and pressed / checked state |
+| Focus | `outline-2 outline-offset-2 outline-primary-500` | Same token | Keyboard outline |
+| Hover / group strip | `bg-bg-muted`, primary border | Same tokens | Border or segment preview |
+| Rank flash | `bg-primary-500/10` | Same token | Live feedback |
+| Error / warning / info | vuecs semantic alert tokens | Theme mapping | Icon and message |
+
+The 10 rem radar sits below the towers, with a dashed preset outline only when customised; there is no share bar and no modality colour palette.

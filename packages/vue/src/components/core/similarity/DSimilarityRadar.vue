@@ -2,8 +2,9 @@
 import type { MetricDescriptor } from '@dnpm-dip/http-kit';
 import { computed } from 'vue';
 import { jsonEqual as similarityJsonEqual } from '@dnpm-dip/kit';
-import { stepFromPoint, vertexOf } from './radar-geometry';
-import { similarityColor } from './icons';
+import { vertexOf } from './radar-geometry';
+import { VCIcon } from '@vuecs/icon';
+import { similarityIcon } from './icons';
 import { weightMinimum } from './weight-minimum';
 
 const props = defineProps<{
@@ -32,8 +33,23 @@ function minimum(index : number) {
 function step(index : number, values : Record<string, unknown>) {
     return Math.max(0, axes.value[index]!.spec.options?.findIndex((o) => similarityJsonEqual(o.value, values[axes.value[index]!.spec.id])) ?? 0);
 }
+function radius(level : number) {
+    const weights = props.descriptor.aggregation.stepWeights;
+    const max = weights?.[maxStep.value] ?? maxStep.value;
+
+    return 10 + (max ? 60 * (weights?.[level] ?? level) / max : 0);
+}
+function point(level : number, index : number) {
+    return vertexOf(1, 1, index, axes.value.length, radius(level));
+}
 function vertex(index : number, values : Record<string, unknown>) {
-    return vertexOf(step(index, values), (axes.value[index]!.spec.options?.length ?? 1) - 1, index, axes.value.length, 70);
+    return point(step(index, values), index);
+}
+function valueText(index : number) {
+    const axis = axes.value[index]!;
+    const current = axis.spec.options?.[step(index, props.parameters)]?.label ?? '';
+
+    return `${current}${props.preset && step(index, props.parameters) !== step(index, props.preset) ? ` (Vorgabe: ${axis.spec.options?.[step(index, props.preset)]?.label ?? ''})` : ''}`;
 }
 function polygon(values : Record<string, unknown>) {
     return axes.value.map((_, i) => {
@@ -44,9 +60,9 @@ function polygon(values : Record<string, unknown>) {
 }
 function ringPoints(ring : number) {
     return axes.value.map((_, index) => {
-        const point = vertexOf(ring, maxStep.value, index, axes.value.length, 70);
+        const position = point(ring, index);
 
-        return `${point.x},${point.y}`;
+        return `${position.x},${position.y}`;
     }).join(' ');
 }
 const customised = computed(() =>
@@ -60,8 +76,8 @@ function pointer(event : PointerEvent) {
         return;
     }
 
-    const x = ((event.clientX - rect.left) / rect.width) * 200 - 100;
-    const y = ((event.clientY - rect.top) / rect.height) * 200 - 100;
+    const x = ((event.clientX - rect.left) / rect.width) * 220 - 110;
+    const y = ((event.clientY - rect.top) / rect.height) * 220 - 110;
     const angle = (Math.atan2(y, x) + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI);
     const index = Math.round((angle * axes.value.length) / (2 * Math.PI)) % axes.value.length;
     const axis = axes.value[index];
@@ -71,7 +87,11 @@ function pointer(event : PointerEvent) {
     }
 
     const { spec } = axis;
-    const next = Math.max(minimum(index), stepFromPoint(x, y, (spec.options?.length ?? 1) - 1, index, axes.value.length, 70));
+    const axisAngle = -Math.PI / 2 + 2 * Math.PI * index / axes.value.length;
+    const distance = x * Math.cos(axisAngle) + y * Math.sin(axisAngle);
+    const nearest = (spec.options ?? []).reduce((best, _, level) =>
+        Math.abs(radius(level) - distance) < Math.abs(radius(best) - distance) ? level : best, 0);
+    const next = Math.max(minimum(index), nearest);
 
     if (spec.options?.[next] && spec.options[next].value !== props.parameters[spec.id]) {
         emit('update:parameter', spec.id, spec.options[next].value);
@@ -117,68 +137,90 @@ function key(event : KeyboardEvent, index : number) {
 }
 </script>
 <template>
-    <figure
+    <div
         v-if="visible"
-        class="entity-card p-4"
-        aria-label="Gewichte"
+        class="text-xs"
     >
         <svg
-            viewBox="-100 -100 200 200"
-            class="mx-auto max-h-48 w-full touch-none"
+            viewBox="-110 -110 220 220"
+            class="mx-auto size-40 touch-none"
             role="group"
             aria-label="Gewichte ändern"
             @pointerdown="pointer"
             @pointermove="$event.buttons && pointer($event)"
         >
             <polygon
-                v-for="ring in maxStep"
+                v-for="ring in maxStep + 1"
                 :key="ring"
-                :points="ringPoints(ring)"
+                :points="ringPoints(ring - 1)"
                 fill="none"
-                stroke="var(--vc-color-border)"
+                :class="ring === maxStep + 1 ? 'stroke-fg-muted' : 'stroke-border'"
             />
             <polygon
                 v-if="customised && preset"
                 :points="polygon(preset)"
                 fill="none"
-                stroke="currentColor"
+                class="stroke-fg-muted"
                 stroke-dasharray="4 3"
                 data-preset
             />
             <polygon
                 :points="polygon(parameters)"
-                fill="var(--vc-color-primary-500)"
-                fill-opacity="0.15"
-                stroke="currentColor"
+                class="fill-primary-400/15 stroke-primary-400 dark:fill-primary-500/15 dark:stroke-primary-500"
+                stroke-width="1.5"
             />
             <g
                 v-for="(axis, index) in axes"
                 :key="axis.id"
             >
+                <line
+                    :x1="vertexOf(1, 1, index, axes.length, 10).x"
+                    :y1="vertexOf(1, 1, index, axes.length, 10).y"
+                    :x2="vertexOf(1, 1, index, axes.length, 70).x"
+                    :y2="vertexOf(1, 1, index, axes.length, 70).y"
+                    class="stroke-border"
+                />
                 <circle
-                    class="focus-visible:stroke-current focus-visible:stroke-3"
+                    class="fill-primary-400 stroke-primary-400 dark:fill-primary-500 dark:stroke-primary-500"
+                    :class="{ 'fill-bg dark:fill-bg': step(index, parameters) === 0 }"
                     :cx="vertex(index, parameters).x"
                     :cy="vertex(index, parameters).y"
-                    r="5"
-                    :fill="similarityColor(axis.i)"
+                    r="6"
+                />
+                <circle
+                    class="fill-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+                    :cx="vertex(index, parameters).x"
+                    :cy="vertex(index, parameters).y"
+                    r="17"
                     :tabindex="disabled(index) ? -1 : 0"
                     :aria-disabled="disabled(index)"
                     role="slider"
-                    :aria-label="`Radar: ${axis.label}`"
+                    :aria-label="axis.label"
                     :aria-valuemin="minimum(index)"
                     :aria-valuemax="(axis.spec.options?.length ?? 1) - 1"
                     :aria-valuenow="step(index, parameters)"
-                    :aria-valuetext="axis.spec.options?.[step(index, parameters)]?.label"
+                    :aria-valuetext="valueText(index)"
                     @keydown="key($event, index)"
                 />
+                <foreignObject
+                    :x="vertexOf(1, 1, index, axes.length, 92).x - 10"
+                    :y="vertexOf(1, 1, index, axes.length, 92).y - 10"
+                    width="20"
+                    height="20"
+                    class="text-sm text-fg-muted"
+                >
+                    <title>{{ axis.label }}</title><VCIcon
+                        :name="similarityIcon(axis.icon)"
+                        aria-hidden="true"
+                    />
+                </foreignObject>
             </g>
         </svg>
-        <figcaption class="text-sm">
-            <span
-                v-for="(axis, index) in axes"
-                :key="axis.id"
-                class="inline-block me-2"
-            >{{ axis.label }}: {{ axis.spec.options?.[step(index, parameters)]?.label }}</span>
-        </figcaption>
-    </figure>
+        <p
+            v-if="customised"
+            class="text-center text-xs text-fg-muted"
+        >
+            gestrichelt: Vorgabe
+        </p>
+    </div>
 </template>

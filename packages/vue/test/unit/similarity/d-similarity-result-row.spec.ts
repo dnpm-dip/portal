@@ -45,7 +45,11 @@ describe('DSimilarityResultRow', () => {
             expect(wrapper.text()).toContain(`${label.symbol ? `${label.symbol} ` : ''}${label.text}`);
 
             for (const modality of descriptor.modalities) {
-                expect(wrapper.text()).toContain(modality.label);
+                const score = row.modalities.find((entry) => entry.modality === modality.id);
+
+                if (descriptor.modalityScale.kind !== 'NONE' && (descriptor.aggregation.kind !== 'WEIGHTED_SUM' || (score?.w ?? score?.step ?? 0) > 0)) {
+                    expect(wrapper.text()).toContain(modality.label);
+                }
             }
 
             for (const score of row.modalities) {
@@ -54,12 +58,12 @@ describe('DSimilarityResultRow', () => {
                 }
             }
 
-            if (row.modalities.length) {
+            if (row.modalities.length && descriptor.modalityScale.kind !== 'NONE') {
                 row.modalities[0].w = 1;
                 row.modalities[0].step = 1;
                 row.modalities[0].assessable = false;
                 await wrapper.setProps({ row: structuredClone(row) });
-                expect(wrapper.get('.similarity-hatched').text()).toBe('–');
+                expect(wrapper.text()).toContain(`${descriptor.modalities[0].label}: nicht vergleichbar`);
                 row.modalities[0].assessable = true;
                 row.modalities[0].s = null;
                 await wrapper.setProps({ row: structuredClone(row) });
@@ -97,6 +101,7 @@ describe('DSimilarityResultRow', () => {
 
         expect(wrapper.text().indexOf('Zuerst')).toBeLessThan(wrapper.text().indexOf('Danach'));
         expect(wrapper.text()).not.toContain('Verborgen');
+        expect(wrapper.text()).toContain('73,0 %');
         await wrapper.setProps({ descriptor: { ...descriptor, modalityScale: { kind: 'NONE', text: null } } });
         expect(wrapper.text()).not.toContain('73.0');
         wrapper.unmount();
@@ -107,36 +112,25 @@ describe('DSimilarityResultRow', () => {
     const sample = cases[0];
 
     describe('DSimilarityResultRow', () => {
-        it.each(['score', 'reason', 'contribution'])('should render the %s fact in accessible text', async (kind) => {
+        it('should expose rank and score to assistive technology and contribution through the cell title', async () => {
             const row = structuredClone(sample.result.results[0]);
 
+            row.S = 0.63;
             row.modalities[0].assessable = false;
             row.modalities[0].step = 1;
             row.modalities[0].w = 1;
+            row.modalities[0].contribution = null;
 
-            const rendered = mountComponent(DSimilarityResultRow, { row, descriptor: sample.descriptor }).wrapper;
+            const { wrapper } = mountComponent(DSimilarityResultRow, { row, descriptor: sample.descriptor });
 
             await flushPromises();
-
-            expect(rendered.text()).toContain(`Rangwert ${row.S.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-
-            const scoreText = `Rangwert ${row.S.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-            expect(rendered.text().split(scoreText)).toHaveLength(2);
-
-            const reasonText = 'nicht vergleichbar: Angaben fehlen bei einem der beiden Patienten';
-            const text = rendered.findAll('span').find((node) => {
-                if (kind === 'score') {
-                    return node.text() === scoreText;
-                }
-
-                return kind === 'reason' ? node.text() === reasonText : node.text().startsWith('Beitrag zur Reihenfolge:');
-            })!;
-
-            expect(text.exists()).toBe(true);
-            expect(rendered.text().indexOf(sample.descriptor.modalities[0].label)).toBeLessThan(rendered.text().indexOf(reasonText));
+            expect(wrapper.get('article').text()).toContain('Rang 1');
+            expect(wrapper.text()).toContain('Rangwert 0,63');
+            expect(wrapper.text()).toContain(`${sample.descriptor.modalities[0].label}: nicht vergleichbar`);
+            expect(wrapper.text()).not.toContain('Beitrag zur Reihenfolge');
+            expect(wrapper.findAll('[title]').some((node) => node.attributes('title').includes('Beitrag zur Reihenfolge –'))).toBe(false);
         });
-        it('should state the weight-off fact once in the modality cell accessible text', async () => {
+        it('should omit a weight-off cell', async () => {
             const row = structuredClone(sample.result.results[0]);
 
             row.modalities[0].w = 0;
@@ -145,12 +139,9 @@ describe('DSimilarityResultRow', () => {
             const { wrapper } = mountComponent(DSimilarityResultRow, { row, descriptor: sample.descriptor });
 
             await flushPromises();
-
-            const badge = wrapper.findAll('span').find((node) => node.text() === 'nicht gewichtet')!;
-            const cell = badge.element.parentElement!.parentElement!;
-
-            expect(cell.textContent).toContain(sample.descriptor.modalities[0].label);
-            expect(cell.textContent.match(/nicht gewichtet|Gewicht „aus“: zählt nicht für die Reihenfolge/g)).toEqual(['nicht gewichtet']);
+            expect(wrapper.text()).not.toContain(`${sample.descriptor.modalities[0].label}:`);
+            expect(wrapper.text()).not.toContain('nicht gewichtet');
+            expect(wrapper.text()).not.toContain('Gewicht „aus“');
         });
     });
 });
@@ -189,9 +180,9 @@ describe('DSimilarityResultRow', () => {
         expect(wrapper.text()).toContain('Rangwert 0,58');
         expect(wrapper.text()).not.toMatch(/Gesamt:|Abdeckung:|Treffer/);
         expect(wrapper.text()).toContain('vergleichbar in');
-        expect(wrapper.text()).toContain('nicht gewichtet');
+        expect(wrapper.text()).not.toContain('nicht gewichtet');
         expect(wrapper.findAll('[role=img]')).toHaveLength(0);
-        expect(wrapper.get('.similarity-hatched').text()).toBe('–');
+        expect(wrapper.text()).toContain(`${sample.descriptor.modalities[1].label}: nicht vergleichbar`);
         await wrapper.setProps({ row: { ...row, C: 1 } });
         expect(wrapper.text()).not.toContain('vergleichbar in');
         wrapper.unmount();

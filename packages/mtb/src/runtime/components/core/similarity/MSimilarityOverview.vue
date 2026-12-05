@@ -5,7 +5,7 @@ import { computed, useId } from 'vue';
 const responseHeading = useId();
 const props = withDefaults(defineProps<{
     overview: unknown,
-   
+
     variant?: 'compact' | 'full'
 }>(), { variant: 'full' });
 const data = computed(() => {
@@ -20,12 +20,12 @@ const compact = computed(() => {
         return '';
     }
 
-    return `${d.hits} Treffer: ${d.withRecommendation ?? '–'} mit Empfehlung · ${d.therapyStarted ?? '–'} mit begonnener Therapie · ${d.evaluable ?? '–'} mit Verlaufsdaten`;
+    return [`${d.hits} Treffer`, d.withRecommendation === null ? null : `${d.withRecommendation} mit Empfehlung`, d.therapyStarted === null ? null : `${d.therapyStarted} mit begonnener Therapie`, d.evaluable === null ? null : `${d.evaluable} mit Verlaufsdaten`].filter((value) => value !== null).join(' · ');
 });
 const responses = computed(() => {
     const d = data.value;
 
-    return `Bestes Ansprechen: ${Object.entries(d?.bestResponse ?? {}).map(([code, count]) => `${code} ${count}`).join(' · ')} · objektives Ansprechen (CR/PR): ${d?.responders ?? '–'}`;
+    return [d?.bestResponse ? `Bestes Ansprechen: ${Object.entries(d.bestResponse).map(([code, count]) => `${code} ${count}`).join(' · ')}` : null, d?.responders == null ? null : `objektives Ansprechen (CR/PR): ${d.responders}`].filter((value) => value !== null).join(' · ');
 });
 </script>
 <template>
@@ -33,6 +33,7 @@ const responses = computed(() => {
         v-if="overview !== null"
         aria-label="Trefferübersicht"
         data-testid="mtb-similarity-overview"
+        class="text-xs font-normal tabular-nums"
     >
         <p v-if="!data">
             Übersicht nicht verfügbar
@@ -61,7 +62,7 @@ const responses = computed(() => {
             >
                 <h2
                     :id="responseHeading"
-                    class="mt-2 text-sm text-fg-muted"
+                    class="section-label mt-2"
                 >
                     Bestes Ansprechen
                 </h2>

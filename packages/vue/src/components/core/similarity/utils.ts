@@ -1,17 +1,21 @@
 export function toneClass(tone : string) {
-    if (tone === 'EXACT' || tone === 'HIGH') {
-        return 'bg-success-500/10 text-success-600';
+    if (tone === 'HIGH') {
+        return 'bg-primary-600 text-on-primary dark:bg-primary-500 dark:text-bg';
     }
 
-    if (tone === 'PARTIAL' || tone === 'WARN' || tone === 'MEDIUM') {
-        return 'bg-warning-500/10 text-warning-600';
+    if (tone === 'MEDIUM') {
+        return 'border border-primary-500 bg-primary-500/10 text-fg';
     }
 
     if (tone === 'CONFLICT') {
-        return 'bg-error-500/10 text-error-600';
+        return 'bg-error-500/10 text-error-800 dark:bg-error-500/12 dark:text-error-200';
     }
 
-    return tone === 'LOW' ? 'text-fg-muted' : '';
+    if (tone === 'LOW') {
+        return 'text-fg font-semibold';
+    }
+
+    return ['EXACT', 'PARTIAL', 'WARN', 'INFO'].includes(tone) ? 'text-fg' : 'text-fg-muted font-normal';
 }
 
 export function toneIcon(tone : string) {

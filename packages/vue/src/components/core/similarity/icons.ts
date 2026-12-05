@@ -9,6 +9,3 @@ const icons : Readonly<Record<string, string>> = Object.freeze({
 export function similarityIcon(key : string) : string {
     return icons[key] ?? 'fa6-solid:circle';
 }
-export function similarityColor(index : number) : string {
-    return `var(--dnpm-sim-modality-${(index % 6) + 1})`;
-}

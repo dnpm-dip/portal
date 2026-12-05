@@ -24,6 +24,33 @@ afterEach(async () => {
 enableAutoUnmount(afterEach);
 
 describe('DSimilarityStatusBar', () => {
+    it('should omit unavailable counts and keep the complete feedback in the live region', async () => {
+        const fixture = cases[0];
+        const reason = 'Ergebnis aktualisiert – die vollständige Rückmeldung bleibt auch bei langen Beschreibungen erhalten.';
+        const { wrapper } = mountComponent(DSimilarityStatusBar, {
+            descriptor: fixture.descriptor,
+            counts: {
+                ...fixture.result.counts,
+                eligible: null,
+                byLabel: null,
+            },
+            reason,
+        });
+
+        await flushPromises();
+        expect(wrapper.text()).not.toContain('davon');
+        expect(wrapper.text().replace(reason, '')).not.toContain('–');
+        expect(wrapper.get('[aria-live=polite]').text()).toContain(reason);
+        expect(wrapper.findAll('[data-tone]')).toHaveLength(0);
+        await wrapper.setProps({
+            counts: {
+                ...fixture.result.counts,
+                byLabel: Object.fromEntries(fixture.descriptor.labels.map((label, index) => [label.id, index])),
+            },
+        });
+        expect(wrapper.findAll('[data-tone]')).toHaveLength(fixture.descriptor.labels.length - 1);
+    });
+
     it('should distinguish loading configuration from recalculating results', async () => {
         const { wrapper } = mountComponent(DSimilarityStatusBar, { warnings: [], status: 'loading' });
 

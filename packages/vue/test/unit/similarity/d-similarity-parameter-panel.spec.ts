@@ -47,6 +47,31 @@ afterEach(async () => {
 enableAutoUnmount(afterEach);
 
 describe('DSimilarityParameterPanel', () => {
+    it('should emit identical keyboard changes from a tower and its radar vertex', async () => {
+        const fixture = cases[0];
+        const { wrapper } = mountComponent(DSimilarityParameterPanel, {
+            descriptor: fixture.descriptor,
+            parameters: fixture.view.request.parameters,
+            preset: fixture.view.request.parameters,
+        });
+
+        await flushPromises();
+
+        const tower = wrapper.findAllComponents(DSimilarityEqualizerColumn)[0];
+        const spec = tower.props('spec');
+        const vertex = wrapper.get(`svg [role=slider][aria-label="${spec.label}"]`);
+
+        await tower.get('[role=slider]').trigger('keydown', { key: 'ArrowDown' });
+        await vertex.trigger('keydown', { key: 'ArrowDown' });
+
+        const changes = wrapper.emitted('update:parameter')!;
+
+        expect(changes).toHaveLength(2);
+        expect(changes[0]).toEqual(changes[1]);
+        expect(vertex.attributes('aria-valuetext')).toBe(tower.get('[role=slider]').attributes('aria-valuetext'));
+        expect(wrapper.text()).toContain('42 %');
+    });
+
     describe.each(cases)('DSimilarityParameterPanel', (fixture) => {
         const {
             descriptor,
@@ -120,7 +145,7 @@ describe('DSimilarityParameterPanel', () => {
             for (const spec of specs) {
                 if (spec.visibility === 'HIDDEN') {
                     expect(wrapper.text()).not.toContain(spec.label);
-                } else {
+                } else if (spec.kind !== 'WEIGHT_STEP') {
                     expect(wrapper.text()).toContain(spec.label);
                 }
             }
@@ -130,28 +155,19 @@ describe('DSimilarityParameterPanel', () => {
 
                 expect(control, spec.id).toBeDefined();
 
-                const details = control!.element.closest('details');
+                const disclosures = wrapper.findAll('button[aria-controls]');
+                const container = disclosures.find((button) => control!.element.closest(`[id="${CSS.escape(button.attributes('aria-controls'))}"]`));
                 const tower = descriptor.parameters.some((p) => p.kind === 'WEIGHT_STEP' && p.visibility === 'USER' && p.modality === spec.modality);
-
                 const filter = config.filters.some((p) => p.id === spec.id);
 
                 if (spec.kind === 'STRING_LIST' || filter || (spec.visibility === 'USER' && !tower)) {
-                    expect(details?.querySelector('summary')?.textContent?.trim()).toBe(filter ? 'Fallauswahl' : 'Weitere Einstellungen');
+                    expect(container?.attributes('aria-label')).toBe(filter ? 'Fallauswahl' : 'Weitere Einstellungen');
                 } else if (spec.visibility === 'ADVANCED') {
-                    expect(details?.querySelector('summary')?.textContent?.trim()).toBe('Erweitert');
+                    expect(container?.attributes('aria-label')).toBe('Erweitert');
+                    expect(container?.attributes('aria-expanded')).toBe('false');
                 } else {
-                    expect(!!details).toBe(spec.kind !== 'WEIGHT_STEP');
-
-                    const column = control!.element.closest(spec.kind === 'WEIGHT_STEP' ? '.equalizer-modality' : 'section');
-
-                    expect(column?.querySelector(spec.kind === 'WEIGHT_STEP' ? 'h2' : 'h3')?.textContent).toContain(descriptor.modalities.find((m) => m.id === spec.modality)!.label);
+                    expect(container?.attributes('aria-label')).toBe(spec.kind === 'WEIGHT_STEP' ? undefined : 'Vergleichsregeln');
                 }
-            }
-
-            const advanced = specs.filter((p) => p.visibility === 'ADVANCED' && p.kind !== 'STRING_LIST');
-
-            if (advanced.length) {
-                expect(wrapper.findAll('details').find((d) => d.get('summary').text() === 'Erweitert')!.attributes('open')).toBeUndefined();
             }
 
             const unknown = specs.filter((p) => p.visibility !== 'HIDDEN' && ['SLIDER_2D', 'STRING_LIST'].includes(p.kind));
@@ -244,12 +260,11 @@ describe('DSimilarityParameterPanel', () => {
 
         await flushPromises();
 
-        const diagnosis = wrapper.findAll('.equalizer-modality').find((column) => column.get('h2').text().includes('Diagnose'))!;
+        const diagnosis = wrapper.findAllComponents(DSimilarityEqualizerColumn).find((column) => column.props('spec').modality === 'diagnosis')!;
 
-        expect(fixture.descriptor.id).toBe('dip-rd-v0');
-        expect(diagnosis.find('[role="slider"]').exists()).toBe(true);
-        expect(diagnosis.find('details').exists()).toBe(false);
-        expect(wrapper.findAll('details').length).toBeGreaterThan(0);
+        expect(diagnosis.get('[role="slider"]').exists()).toBe(true);
+        expect(diagnosis.find('button[aria-expanded]').exists()).toBe(false);
+        expect(wrapper.findAll('button[aria-expanded]').length).toBeGreaterThan(0);
         wrapper.unmount();
     });
     it('should omit a repeated weight label while retaining the slider name and distinct labels', async () => {
@@ -269,7 +284,7 @@ describe('DSimilarityParameterPanel', () => {
         expect(column.findAll('span').filter((el) => el.text() === modality.label)).toHaveLength(0);
         spec.label = 'Eigenständige Gewichtsbeschriftung';
         await wrapper.setProps({ descriptor: structuredClone(descriptor) });
-        expect(column.text()).toContain(spec.label);
+        expect(column.get('[role=slider]').attributes('aria-label')).toBe(spec.label);
         wrapper.unmount();
     });
     it.each(cases)('should place missing-data hints below all towers for $name', async (fixture) => {
@@ -282,15 +297,12 @@ describe('DSimilarityParameterPanel', () => {
 
         await flushPromises();
 
-        const grid = wrapper.get('.equalizer-grid');
-        const notes = wrapper.findAll('.query-hint');
+        const labels = fixture.descriptor.modalities.map((m) => m.label).join(', ');
 
-        expect(notes.map((note) => note.text())).toEqual(fixture.descriptor.modalities.map((m) => `${m.label}: keine vergleichbaren Angaben beim Indexpatienten`));
-
-        for (const note of notes) {
-            expect(note.element.closest('.equalizer-modality, .equalizer-grid')).toBeNull();
-            expect(grid.element.compareDocumentPosition(note.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-            expect(note.element.parentElement).toBe(grid.element.parentElement);
+        if (labels && fixture.descriptor.aggregation.kind === 'WEIGHTED_SUM') {
+            expect(wrapper.text()).toContain(`Keine vergleichbaren Angaben beim Indexpatienten: ${labels}`);
+        } else {
+            expect(wrapper.text()).not.toContain('Keine vergleichbaren Angaben');
         }
 
         wrapper.unmount();
@@ -307,7 +319,7 @@ describe('DSimilarityParameterPanel', () => {
 
         const columns = wrapper.findAll('.equalizer-modality');
 
-        expect(wrapper.get('.query-hint').text()).toBe('Diagnose: keine vergleichbaren Angaben beim Indexpatienten');
+        expect(wrapper.text()).toContain('Keine vergleichbaren Angaben beim Indexpatienten: Diagnose');
         expect(columns).toHaveLength(4);
 
         for (const column of columns) {
@@ -388,7 +400,7 @@ describe('DSimilarityParameterPanel', () => {
 
         await flushPromises();
 
-        expect(wrapper.findAll('summary').some((s) => s.text() === 'Fallauswahl' && s.element.parentElement?.hasAttribute('open'))).toBe(true);
+        expect(wrapper.get('button[aria-label=Fallauswahl]').attributes('aria-expanded')).toBe('true');
 
         for (const filter of fixture.config.filters) {
             if (filter.description) {
@@ -403,9 +415,10 @@ describe('DSimilarityParameterPanel', () => {
         expect(wrapper.text()).toContain('bestimmt die Reihenfolge der Liste');
         expect(wrapper.text()).toContain('Klicken oder Pfeiltasten : Gewicht ändern');
         expect(wrapper.text()).toContain('%');
-        expect(wrapper.findAll('summary').filter((s) => s.text() === 'Vergleichsregeln: wie Vorgabe')).toHaveLength(1);
+        expect(wrapper.get('button[aria-label=Vergleichsregeln]').attributes('aria-expanded')).toBe('false');
+        expect(wrapper.text()).toContain('wie Vorgabe');
         expect(wrapper.text()).toContain('Erweitert');
-        expect(wrapper.text()).toContain('Diagnose: keine vergleichbaren Angaben beim Indexpatienten');
+        expect(wrapper.text()).toContain('Keine vergleichbaren Angaben beim Indexpatienten: Diagnose');
         wrapper.unmount();
     });
 });

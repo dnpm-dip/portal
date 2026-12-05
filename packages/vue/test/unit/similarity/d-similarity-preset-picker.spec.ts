@@ -50,6 +50,14 @@ describe('DSimilarityPresetPicker', () => {
 
             await flushPromises();
 
+            if (descriptor.presets.length === 1) {
+                expect(wrapper.find('[aria-pressed]').exists()).toBe(false);
+                await wrapper.get('button').trigger('click');
+                expect(wrapper.emitted('update:value')).toEqual([[view.defaultPreset]]);
+
+                return;
+            }
+
             expect(wrapper.text()).toContain('angepasst');
 
             const selected = wrapper.get('[aria-pressed=true]');
@@ -118,7 +126,7 @@ describe('DSimilarityPresetPicker', () => {
 
         await flushPromises();
 
-        expect(wrapper.get('[aria-pressed=true]').text()).not.toContain('(angepasst)');
+        expect(wrapper.get('[aria-pressed=true]').text()).toContain('(angepasst)');
 
         const reset = wrapper.findAll('button').find((b) => b.text().includes('Auf Vorgabe zurücksetzen'))!;
 

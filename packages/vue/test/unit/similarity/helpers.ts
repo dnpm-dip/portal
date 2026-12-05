@@ -6,7 +6,7 @@ import type {
 } from '@dnpm-dip/http-kit';
 import { similaritySchemas } from '@dnpm-dip/http-kit';
 import { effectiveProfile } from '@dnpm-dip/kit';
-import { VCModalContent } from '@vuecs/overlays';
+import { VCDropdownMenuContent, VCModalContent } from '@vuecs/overlays';
 import { config } from '@vue/test-utils';
 import { vi } from 'vitest';
 import { createFakeClient } from '@dnpm-dip/http-kit/testing';
@@ -27,6 +27,10 @@ import emptyExplained from '@similarity-fixtures/unseen-empty-explanation.json';
 
 config.global.stubs = {
     ...config.global.stubs,
+    VCDropdownMenuContent: {
+        ...VCDropdownMenuContent,
+        props: { ...VCDropdownMenuContent.props, inline: { type: Boolean, default: true } },
+    },
     VCModalContent: {
         ...VCModalContent,
         props: { ...VCModalContent.props, inline: { type: Boolean, default: true } },

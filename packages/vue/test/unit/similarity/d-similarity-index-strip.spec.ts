@@ -25,6 +25,37 @@ afterEach(async () => {
 enableAutoUnmount(afterEach);
 
 describe('DSimilarityIndexStrip', () => {
+    it('should name inactive features without changing the chip name or collapse state', async () => {
+        const fixture = cases[0];
+        const feature = { ...fixture.view.queryFeatures.find((item) => item.settable)!, active: false };
+        const { wrapper } = mountComponent(DSimilarityIndexStrip, {
+            descriptor: fixture.descriptor,
+            features: [feature],
+            states: {},
+        });
+
+        await flushPromises();
+
+        const flow = wrapper.get('.feature-flow');
+
+        Object.defineProperty(flow.element, 'scrollHeight', { configurable: true, value: 120 });
+        await wrapper.setProps({ features: [{ ...feature }] });
+        await flushPromises();
+
+        const toggle = wrapper.get('button[aria-expanded]:not([aria-haspopup])');
+        const chip = wrapper.get('button[aria-label]');
+
+        expect(chip.attributes('aria-label')).toBe(`${feature.display}: berücksichtigt`);
+        expect(chip.text()).toContain('nicht verglichen');
+        await toggle.trigger('click');
+        await chip.trigger('click');
+        await flushPromises();
+        expect(wrapper.findAll('[role=menuitemradio][aria-checked=true]')).toHaveLength(1);
+        await wrapper.findAll('[role=menuitemradio]')[1].trigger('click');
+        await wrapper.setProps({ states: { [feature.id]: 'MUST' } });
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+    });
+
     describe.each(cases)('DSimilarityIndexStrip', (fixture) => {
         const {
             descriptor,
@@ -48,8 +79,11 @@ describe('DSimilarityIndexStrip', () => {
 
                 for (const [index, state] of descriptor.featureStates.states.entries()) {
                     await button.trigger('click');
+                    await flushPromises();
+                    expect(wrapper.findAll('[role=menuitemradio][aria-checked=true]')).toHaveLength(1);
                     expect(wrapper.emitted('update:state')?.length ?? 0).toBe(index);
                     await wrapper.findAll('[role=menuitemradio]')[index + 1].trigger('click');
+                    await flushPromises();
                     expect(wrapper.emitted('update:state')!.at(-1)).toEqual([feature.id, state]);
                     await wrapper.setProps({ states: { [feature.id]: state } });
                     expect(button.attributes('aria-label')).toContain(state === 'MUST' ? 'muss übereinstimmen' : 'nicht berücksichtigt');
@@ -86,10 +120,10 @@ describe('DSimilarityIndexStrip', () => {
 
         const toggle = wrapper.get('button[aria-expanded]:not([aria-haspopup])');
 
-        expect(toggle.text()).toBe(`alle Merkmale (${fixture.view.queryFeatures.length})`);
+        expect(toggle.text()).toBe(`Alle ${fixture.view.queryFeatures.length} Merkmale anzeigen`);
         expect(toggle.attributes('aria-expanded')).toBe('false');
         await toggle.trigger('click');
-        expect(toggle.text()).toBe('weniger Merkmale');
+        expect(toggle.text()).toBe('Weniger anzeigen');
         expect(toggle.attributes('aria-expanded')).toBe('true');
         expect(wrapper.findAll('button[aria-label]')).toHaveLength(fixture.view.queryFeatures.length);
         await toggle.trigger('click');
@@ -117,12 +151,12 @@ describe('DSimilarityIndexStrip', () => {
             await flushPromises();
 
             await flushPromises();
-            expect(wrapper.findAll('button').some((button) => button.text().startsWith('alle Merkmale'))).toBe(false);
+            expect(wrapper.findAll('button').some((button) => button.text().startsWith('Alle '))).toBe(false);
             height = 90;
             await wrapper.setProps({ features: [...sample.view.queryFeatures] });
             await flushPromises();
 
-            const expand = wrapper.findAll('button').find((button) => button.text().startsWith('alle Merkmale'))!;
+            const expand = wrapper.findAll('button').find((button) => button.text().startsWith('Alle '))!;
 
             expect(expand.attributes('aria-expanded')).toBe('false');
             await expand.trigger('click');
@@ -180,12 +214,16 @@ describe('DSimilarityIndexStrip', () => {
         const button = wrapper.get('button[aria-label]');
 
         await button.trigger('click');
+        await flushPromises();
         await wrapper.findAll('[role=menuitemradio]')[2].trigger('click');
+        await flushPromises();
         expect(wrapper.emitted('update:state')).toEqual([[feature.id, 'IGNORE']]);
         await button.trigger('click');
+        await flushPromises();
         await wrapper.get('[role=menu]').trigger('keydown', { key: 'Escape' });
+        await flushPromises();
         expect(wrapper.find('[role=menu]').exists()).toBe(false);
-        expect(document.activeElement).toBe(button.element);
+        await vi.waitFor(() => expect(document.activeElement).toBe(button.element));
         expect(wrapper.text()).not.toMatch(/· aktiv|· inaktiv/);
         wrapper.unmount();
     });

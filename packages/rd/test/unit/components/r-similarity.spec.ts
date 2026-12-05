@@ -1,15 +1,15 @@
-import { 
-    Suspense, 
-    defineComponent, 
-    h, 
-    nextTick, 
+import {
+    Suspense,
+    defineComponent,
+    h,
+    nextTick,
 } from 'vue';
 import { DOMWrapper, flushPromises } from '@vue/test-utils';
-import { 
-    describe, 
-    expect, 
-    it, 
-    vi, 
+import {
+    describe,
+    expect,
+    it,
+    vi,
 } from 'vitest';
 import { fakeResponse } from '@dnpm-dip/http-kit/testing';
 import { DFact } from '@dnpm-dip/vue';
@@ -31,10 +31,10 @@ describe('RD patient summaries', () => {
         const summary = {
             ...patient.patient,
             diagnoses: [{
-                system: 'ICD10GM', 
-                code: 'G40.9', 
-                display: 'Epilepsie', 
-            }], 
+                system: 'ICD10GM',
+                code: 'G40.9',
+                display: 'Epilepsie',
+            }],
         };
         const { wrapper } = mountModuleComponent(RSimilarityPatientSummary, { summary, variant: 'compact' });
 
@@ -248,11 +248,8 @@ describe.each([result])('G1.9 RD overview', (fixture) => {
 
         expect(wrapper.text()).toBe('');
         expect(wrapper.find('[role="group"][aria-label="Trefferübersicht"]').exists()).toBe(false);
-        expect(status.wrapper.text()).toContain('davon – vergleichbar');
-
-        for (const label of config.metrics[0].labels) {
-            expect(status.wrapper.text()).toContain(`${label.text}: –`);
-        }
+        expect(status.wrapper.text()).not.toContain('davon');
+        expect(status.wrapper.text()).not.toContain('–');
     });
 });
 
@@ -354,7 +351,7 @@ describe('RD similarity page', () => {
         });
 
         await flushPromises();
-        expect(wrapper.findAll('[role="group"][aria-label="Patientenzusammenfassung"]')).toHaveLength(2 + result.results.length);
+        expect(wrapper.findAll('[role="group"][aria-label="Patientenzusammenfassung"]')).toHaveLength(1 + result.results.length);
         expect(wrapper.find('[data-testid="rd-similarity-overview"]').text()).toContain('Dravet-Syndrom');
         expect(wrapper.text()).toContain('SCN1A');
         expect(client.requests.filter((request) => request.method === 'POST')).toHaveLength(1);
@@ -460,7 +457,9 @@ it.each([result.overview, {
     }).wrapper;
 
     for (const fact of full.findAllComponents(DFact)) {
-        expect(compact.text()).toContain(`${fact.props('label')}:`);
+        if (fact.findAll('dd, li').length || fact.props('label') === 'Treffer') {
+            expect(compact.text()).toContain(`${fact.props('label')}:`);
+        }
 
         for (const value of fact.findAll('dd, li')) {
             expect(compact.text()).toContain(value.text());
@@ -468,15 +467,15 @@ it.each([result.overview, {
     }
 
     if (!overview.byVerificationStatus) {
-        expect(compact.text()).toContain('Verifikationsstatus: –');
+        expect(compact.text()).not.toContain('Verifikationsstatus:');
     }
 
     if (!overview.topDiagnoses) {
-        expect(compact.text()).toContain('Häufigste Diagnosen: –');
+        expect(compact.text()).not.toContain('Häufigste Diagnosen:');
     }
 
     if (!overview.topGenes) {
-        expect(compact.text()).toContain('Häufigste Gene: –');
+        expect(compact.text()).not.toContain('Häufigste Gene:');
     }
 });
 

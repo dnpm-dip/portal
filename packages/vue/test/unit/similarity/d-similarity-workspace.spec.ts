@@ -69,6 +69,111 @@ afterEach(async () => {
 enableAutoUnmount(afterEach);
 
 describe('DSimilarityWorkspace', () => {
+    it.each([
+        [8, 10, '8 von 10 vergleichbaren Fällen angezeigt. Mehr Fälle über „Anzahl“.'],
+        [8, 8, '8 von 8 vergleichbaren Fällen angezeigt.'],
+        [8, null, '8 Fälle angezeigt.'],
+    ])('should explain the list end for %s returned and %s eligible cases', async (returned, eligible, text) => {
+        const fixture = cases[4];
+        const { api, result } = apiFor(fixture);
+
+        result.counts.returned = returned as number;
+        result.counts.eligible = eligible as number | null;
+
+        const { wrapper } = mountComponent(DSimilarityWorkspace, {
+            api,
+            useCase: fixture.config.useCase,
+            patientId: fixture.view.patientId,
+        });
+
+        await flushPromises();
+        expect(wrapper.text().replace(/\s+/g, ' ')).toContain(text);
+    });
+
+    it('should hide the overview when the result contains no rows', async () => {
+        const fixture = cases[4];
+        const { api, result } = apiFor(fixture);
+
+        result.results = [];
+        result.counts.returned = 0;
+
+        const overview = vi.fn(() => h('p', 'Zusätzliche Übersicht'));
+        const host = defineComponent({
+            setup: () => () => h(DSimilarityWorkspace, {
+                api,
+                useCase: fixture.config.useCase,
+                patientId: fixture.view.patientId,
+            }, { overview }),
+        });
+        const { wrapper } = mountComponent(host);
+
+        await flushPromises();
+        expect(overview).not.toHaveBeenCalled();
+        expect(wrapper.find('article').exists()).toBe(false);
+        expect(wrapper.text()).toContain('Kein Fall erfüllt die aktuellen Bedingungen.');
+        expect(wrapper.text()).toContain('0 Fälle angezeigt.');
+    });
+
+    it.each(cases)('should render only populated controls and keep all sliders in their named group for $name', async (fixture) => {
+        const { api } = apiFor(fixture);
+        const { wrapper } = mountComponent(DSimilarityWorkspace, {
+            api,
+            useCase: fixture.config.useCase,
+            patientId: fixture.view.patientId,
+        });
+
+        await flushPromises();
+
+        const group = wrapper.get('[role=group][aria-label=Einstellungen]');
+
+        for (const slider of wrapper.findAll('[role=slider]')) {
+            expect(group.element.contains(slider.element)).toBe(true);
+            expect(slider.attributes('aria-valuetext')).toBeTruthy();
+        }
+
+        expect(wrapper.find('figure').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('Gewichtsanteile');
+
+        const weighted = fixture.descriptor.parameters.some((spec) => spec.kind === 'WEIGHT_STEP' && spec.visibility === 'USER');
+
+        if (!weighted) {
+            expect(group.text()).not.toContain('Gewichtung');
+            expect(group.find('[aria-label="Gewichte ändern"]').exists()).toBe(false);
+        }
+
+        if (!fixture.descriptor.parameters.length && !fixture.config.filters.length) {
+            expect(wrapper.find('section[aria-label=Einstellungen]').exists()).toBe(false);
+        }
+
+        if (fixture.descriptor.presets.length === 1) {
+            expect(wrapper.getComponent(DSimilarityPresetPicker).find('[aria-pressed]').exists()).toBe(false);
+        }
+    });
+
+    it.each([
+        [0, 'LABEL', 'Sortiert nach Einstufung, innerhalb einer Stufe nach der Gewichtung.'],
+        [0, 'SCORE', 'Sortiert nach der Gewichtung. Die Einstufung folgt festen Regeln und ändert sich mit der Gewichtung nicht.'],
+        [3, 'LABEL', 'Sortiert nach Einstufung, innerhalb einer Stufe nach dem Rangwert.'],
+        [4, 'SCORE', 'Sortiert nach dem Rangwert.'],
+    ] as const)('should explain sorting for descriptor %s in mode %s', async (index, sortMode, sentence) => {
+        const fixture = cases[index];
+        const { api, cfg } = apiFor(fixture);
+        const descriptor = cfg.metrics.find((metric) => metric.id === fixture.descriptor.id)!;
+
+        descriptor.presets.forEach((preset) => {
+            preset.sortMode = sortMode;
+        });
+
+        const { wrapper } = mountComponent(DSimilarityWorkspace, {
+            api,
+            useCase: fixture.config.useCase,
+            patientId: fixture.view.patientId,
+        });
+
+        await flushPromises();
+        expect(wrapper.text()).toContain(sentence);
+    });
+
     const stale = 'Die Daten haben sich seit der Suche geändert. Bitte neu suchen.';
 
     describe.each(cases)('DSimilarityWorkspace', (fixture) => {
@@ -106,7 +211,7 @@ describe('DSimilarityWorkspace', () => {
             await retry.trigger('click');
             await flushPromises();
             expect(wrapper.get('[role=dialog]').attributes('aria-label')).toBe('Patientenvergleich');
-            expect(wrapper.get('[aria-busy]').attributes('aria-busy')).toBe('true');
+            expect(wrapper.get('[role=dialog] [aria-busy]').attributes('aria-busy')).toBe('true');
             await wrapper.get('[role=dialog]').trigger('keydown', { key: 'Escape' });
             expect(wrapper.find('[role=dialog]').exists()).toBe(false);
 
@@ -309,7 +414,7 @@ describe('DSimilarityWorkspace', () => {
             }
 
             if (fixture.name.startsWith('unseen')) {
-                expect(wrapper.findComponent({ name: 'DSimilarityRadar' }).find('svg').exists()).toBe(false);
+                expect(wrapper.find('[role=slider]').exists()).toBe(false);
                 expect(wrapper.findAllComponents(DSimilarityEqualizerColumn)).toHaveLength(0);
             }
 
@@ -341,7 +446,7 @@ describe('DSimilarityWorkspace', () => {
         expect(api.getIndexPatient).toHaveBeenCalledTimes(2);
         expect(api.search).toHaveBeenCalledTimes(2);
         expect(wrapper.findAllComponents(DSimilarityEqualizerColumn)).toHaveLength(0);
-        expect(wrapper.findComponent({ name: 'DSimilarityRadar' }).find('svg').exists()).toBe(false);
+        expect(wrapper.find('[role=slider]').exists()).toBe(false);
         wrapper.unmount();
     });
     it('should use the installed custom aggregator in the mounted workspace store', async () => {
@@ -466,7 +571,7 @@ describe('DSimilarityWorkspace', () => {
             await flushPromises();
 
             await flushPromises();
-            expect(wrapper.find('[aria-label="Hinweise zur Suche"]').exists()).toBe(false);
+            expect(wrapper.get('[aria-label="Hinweise zur Suche"]').text()).toBe('');
         });
         it('should announce the store constraint message once and clear patient data on leaving', async () => {
             const rd = cases[1];
@@ -636,7 +741,7 @@ describe('DSimilarityWorkspace', () => {
         expect(api.getIndexPatient).toHaveBeenCalledTimes(1);
         expect(api.search).toHaveBeenCalledTimes(1);
         expect(summary.mock.calls.some(([scope]) => scope.variant === 'compact')).toBe(true);
-        expect(summary.mock.calls.some(([scope]) => scope.variant === 'full')).toBe(true);
+        expect(summary.mock.calls.some(([scope]) => scope.variant === 'full')).toBe(false);
         expect(overview).toHaveBeenCalledWith(expect.objectContaining({ variant: 'compact' }));
 
         const button = wrapper.findAll('button').find((b) => b.text() === 'Vergleichen')!;
@@ -754,13 +859,16 @@ describe('DSimilarityWorkspace', () => {
 describe('DSimilarityWorkspace', () => {
     const sample = cases[0];
 
-    it('should show the legend and close patient details outside', async () => {
+    it('should show the legend and disclose the full patient summary inline', async () => {
         const { api } = apiFor(sample);
-        const { wrapper } = mountComponent(DSimilarityWorkspace, {
-            api,
-            useCase: 'MTB',
-            patientId: sample.view.patientId,
+        const host = defineComponent({
+            setup: () => () => h(DSimilarityWorkspace, {
+                api,
+                useCase: 'MTB',
+                patientId: sample.view.patientId,
+            }, { summary: ({ variant }: { variant: string }) => h('p', variant === 'full' ? 'Ausführliche Patientendaten' : 'Kurze Patientendaten') }),
         });
+        const { wrapper } = mountComponent(host);
 
         await flushPromises();
 
@@ -770,13 +878,18 @@ describe('DSimilarityWorkspace', () => {
 
         const { sortMode } = (sample.descriptor.presets.find((p) => p.id === sample.result.request.preset)!);
 
-        expect(wrapper.text()).toContain(sortMode === 'LABEL' ? 'Sortiert nach Einstufung, innerhalb einer Stufe nach der Gewichtung links.' : 'Sortiert nach der Gewichtung links. Die Einstufung folgt festen Regeln und ändert sich mit der Gewichtung nicht.');
+        expect(wrapper.text()).toContain(sortMode === 'LABEL' ? 'Sortiert nach Einstufung, innerhalb einer Stufe nach der Gewichtung.' : 'Sortiert nach der Gewichtung. Die Einstufung folgt festen Regeln und ändert sich mit der Gewichtung nicht.');
 
-        const details = wrapper.findAll('details').find((d) => d.get('summary').text() === 'Details')!;
+        const panel = wrapper.get('section[aria-label=Indexpatient]');
+        const details = panel.findAll('button').find((button) => button.text().includes('Details'))!;
 
-        (details.element as HTMLDetailsElement).open = true;
-        document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-        expect((details.element as HTMLDetailsElement).open).toBe(false);
+        expect(panel.text()).not.toContain('Ausführliche Patientendaten');
+        expect(details.attributes('aria-expanded')).toBe('false');
+        await details.trigger('click');
+        expect(details.attributes('aria-expanded')).toBe('true');
+        expect(panel.text()).toContain('Ausführliche Patientendaten');
+        await details.trigger('click');
+        expect(details.attributes('aria-expanded')).toBe('false');
         wrapper.unmount();
     });
     it('should offer retry on search failure and disables status controls with three skeletons on first search', async () => {
@@ -839,7 +952,7 @@ describe('DSimilarityWorkspace', () => {
 
         await flushPromises();
 
-        const sentence = 'Sortiert nach der Gewichtung links. Die Einstufung folgt festen Regeln und ändert sich mit der Gewichtung nicht.';
+        const sentence = 'Sortiert nach der Gewichtung. Die Einstufung folgt festen Regeln und ändert sich mit der Gewichtung nicht.';
 
         expect(wrapper.text()).toContain(sentence);
         expect(wrapper.text()).not.toContain('So wird eingestuft:');

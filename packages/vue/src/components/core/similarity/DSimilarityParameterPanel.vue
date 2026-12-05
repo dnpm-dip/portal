@@ -1,10 +1,18 @@
 <script setup lang="ts">
 import type { MetricDescriptor, ParameterSpec } from '@dnpm-dip/http-kit';
 import { jsonEqual as similarityJsonEqual } from '@dnpm-dip/kit';
-import { computed, defineComponent, h } from 'vue';
+import {
+    computed,
+    defineComponent,
+    h,
+    ref,
+    useId,
+} from 'vue';
+import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
 import { injectSimilarityRegistry } from './registry';
-import { similarityColor, similarityIcon } from './icons';
+import DSimilarityRadar from './DSimilarityRadar.vue';
+import { similarityIcon } from './icons';
 import { weightMinimum } from './weight-minimum';
 
 const props = defineProps<{
@@ -14,11 +22,12 @@ const props = defineProps<{
     filters? : ParameterSpec[],
     queryAssessable? : Record<string, boolean>
 }>();
+const prefix = useId();
+const opened = ref<Record<string, boolean>>({ filters: true, rest: true });
 const emit = defineEmits<{ 'update:parameter' : [id : string, value : unknown] }>();
 const registry = injectSimilarityRegistry();
-const towers = computed(() => props.descriptor.modalities.map((m, index) => ({
+const towers = computed(() => props.descriptor.aggregation.kind !== 'WEIGHTED_SUM' ? [] : props.descriptor.modalities.map((m) => ({
     ...m,
-    index,
     weight: props.descriptor.parameters.find((p) => p.modality === m.id && p.kind === 'WEIGHT_STEP' && p.visibility === 'USER'),
 })).filter((m) => m.weight));
 const rest = computed(() => [
@@ -68,136 +77,243 @@ const ParameterControl = defineComponent({
 </script>
 <template>
     <section
-        class="entity-card p-2"
+        v-if="towers.length || rest.length || advanced.length || rules.length || filters?.some(f => f.visibility !== 'HIDDEN')"
+        class="rounded-md border border-border bg-bg px-3 py-2 text-xs"
         aria-label="Einstellungen"
     >
-        <details
+        <section
             v-if="filters?.some((f) => f.visibility !== 'HIDDEN')"
-            open
-            class="mb-3"
+            class="mt-3 border-t border-border pt-3 first:mt-0 first:border-0 first:pt-0"
         >
-            <summary class="section-label cursor-pointer">
-                Fallauswahl
-            </summary>
-            <div
-                v-for="spec in filters?.filter((f) => f.visibility !== 'HIDDEN')"
-                :key="spec.id"
-                class="py-1"
-            >
-                <ParameterControl :spec="spec" />
-            </div>
-        </details>
-        <h2
-            v-if="towers.length"
-            class="text-sm font-semibold"
-        >
-            Gewichtung
-        </h2>
-        <p
-            v-if="towers.length"
-            class="text-xs text-fg-muted"
-        >
-            bestimmt die Reihenfolge der Liste
-        </p>
-        <div class="equalizer-grid grid auto-cols-fr grid-flow-col grid-rows-[auto_auto_auto_auto_auto] gap-1">
-            <div
-                v-for="modality in towers"
-                :key="modality.id"
-                :style="{ '--similarity-color': similarityColor(modality.index) }"
-                class="equalizer-modality row-span-5 grid min-w-0 grid-rows-subgrid [&>p]:row-start-5"
-            >
-                <h2 class="text-xs break-words">
-                    <VCIcon :name="similarityIcon(modality.icon)" /> {{ modality.label }}
-                </h2>
-                <component
-                    :is="registry.controls.get(modality.weight!.kind)"
-                    :spec="modality.weight"
-                    :value="parameters[modality.weight!.id]"
-                    :disabled="disabled(modality.weight!)"
-                    :hide-label="modality.weight!.label === modality.label"
-                    class="row-span-3 row-start-2 grid grid-rows-subgrid [&_[role=slider]]:row-start-2 [&_[role=slider]+span]:row-start-3"
-                    :preset="preset?.[modality.weight!.id]"
-                    :minimum="weightMinimum(descriptor, parameters, modality.weight!)"
-                    @update:value="update(modality.weight!, $event)"
-                />
-                <p
-                    v-if="share(modality.weight!.id)"
-                    class="text-xs"
-                >
-                    {{ share(modality.weight!.id) }}
-                </p>
-            </div>
-        </div>
-        <p
-            v-for="modality in descriptor.modalities.filter((m) => queryAssessable?.[m.id] === false)"
-            :key="modality.id"
-            class="query-hint text-sm text-fg-muted"
-        >
-            {{ modality.label }}: keine vergleichbaren Angaben beim Indexpatienten
-        </p>
-        <p
-            v-if="towers.length"
-            class="text-xs text-fg-muted"
-        >
-            Klicken oder Pfeiltasten <VCIcon name="fa6-solid:arrow-up" /><VCIcon name="fa6-solid:arrow-down" />: Gewicht ändern
-        </p>
-        <details
-            v-if="rules.length"
-            class="mt-2"
-        >
-            <summary class="cursor-pointer text-sm">
-                Vergleichsregeln: {{ changedRules ? `${changedRules} geändert` : 'wie Vorgabe' }}
-            </summary>
-            <section
-                v-for="modality in towers.filter((m) => modalityControls(m.id).length)"
-                :key="modality.id"
-                class="py-2"
-            >
-                <h3 class="text-sm font-semibold">
-                    <VCIcon :name="similarityIcon(modality.icon)" /> {{ modality.label }}
+            <div class="flex items-center gap-2">
+                <h3 class="section-label mb-0">
+                    Fallauswahl
                 </h3>
-                <div class="flex flex-wrap gap-3">
+                <VCButton
+                    size="xs"
+                    color="neutral"
+                    variant="ghost"
+                    type="button"
+                    class="ms-auto text-xs"
+                    :aria-label="'Fallauswahl'"
+                    :aria-expanded="!!opened.filters"
+                    :aria-controls="`${prefix}-filters`"
+                    @click="opened.filters = !opened.filters"
+                >
+                    <VCIcon
+                        :name="opened.filters ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'"
+                        aria-hidden="true"
+                    />
+                </VCButton>
+            </div>
+            <div
+                v-show="opened.filters"
+                :id="`${prefix}-filters`"
+            >
+                <div
+                    v-for="spec in filters?.filter((f) => f.visibility !== 'HIDDEN')"
+                    :key="spec.id"
+                    class="py-1"
+                >
+                    <ParameterControl :spec="spec" />
+                </div>
+            </div>
+        </section>
+        <section
+            v-if="towers.length"
+            class="mt-3 border-t border-border pt-3 first:mt-0 first:border-0 first:pt-0"
+        >
+            <h3
+                v-if="towers.length"
+                class="section-label"
+            >
+                Gewichtung
+            </h3>
+            <p
+                v-if="towers.length"
+                class="text-xs text-fg-muted"
+            >
+                bestimmt die Reihenfolge der Liste
+            </p>
+            <div
+                v-if="towers.length"
+                class="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-x-2 gap-y-1"
+                :style="{ '--cols': towers.length <= 6 ? towers.length : Math.ceil(towers.length / 2) }"
+            >
+                <div
+                    v-for="modality in towers"
+                    :key="modality.id"
+
+                    class="equalizer-modality row-span-4 grid min-w-0 grid-rows-subgrid [&>p]:row-start-4"
+                >
+                    <span class="text-xs font-semibold hyphens-auto">
+                        <VCIcon :name="similarityIcon(modality.icon)" /> {{ modality.label }}
+                    </span>
+                    <component
+                        :is="registry.controls.get(modality.weight!.kind)"
+                        :spec="modality.weight"
+                        :value="parameters[modality.weight!.id]"
+                        :disabled="disabled(modality.weight!)"
+                        :hide-label="true"
+                        :step-weights="descriptor.aggregation.stepWeights ?? undefined"
+                        class="row-span-2 row-start-2 grid grid-rows-subgrid"
+                        :preset="preset?.[modality.weight!.id]"
+                        :minimum="weightMinimum(descriptor, parameters, modality.weight!)"
+                        @update:value="update(modality.weight!, $event)"
+                    />
+                    <p
+                        v-if="share(modality.weight!.id)"
+                        class="text-right text-xs tabular-nums text-fg-muted"
+                    >
+                        {{ share(modality.weight!.id) }}
+                    </p>
+                </div>
+            </div>
+            <p
+                v-if="descriptor.modalities.some(m => queryAssessable?.[m.id] === false)"
+                class="text-xs text-fg-muted"
+            >
+                Keine vergleichbaren Angaben beim Indexpatienten: {{ descriptor.modalities.filter(m => queryAssessable?.[m.id] === false)
+                    .map(m => m.label).join(', ') }}
+            </p>
+            <p
+                v-if="towers.length"
+                class="text-xs text-fg-muted"
+            >
+                Klicken oder Pfeiltasten <VCIcon name="fa6-solid:arrow-up" /><VCIcon name="fa6-solid:arrow-down" />: Gewicht ändern
+            </p>
+            <DSimilarityRadar
+                :descriptor="descriptor"
+                :parameters="parameters"
+                :preset="preset"
+                @update:parameter="(id, value) => emit('update:parameter', id, value)"
+            />
+        </section>
+        <section
+            v-if="rules.length"
+            class="mt-3 border-t border-border pt-3 first:mt-0 first:border-0 first:pt-0"
+        >
+            <div class="flex items-center gap-2">
+                <h3 class="section-label mb-0">
+                    Vergleichsregeln
+                </h3><span class="text-xs text-fg-muted">{{ changedRules ? `${changedRules} geändert` : 'wie Vorgabe' }}</span>
+                <VCButton
+                    size="xs"
+                    color="neutral"
+                    variant="ghost"
+                    type="button"
+                    class="ms-auto text-xs"
+                    :aria-label="'Vergleichsregeln'"
+                    :aria-expanded="!!opened.rules"
+                    :aria-controls="`${prefix}-rules`"
+                    @click="opened.rules = !opened.rules"
+                >
+                    <VCIcon
+                        :name="opened.rules ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'"
+                        aria-hidden="true"
+                    />
+                </VCButton>
+            </div>
+            <div
+                v-show="opened.rules"
+                :id="`${prefix}-rules`"
+            >
+                <section
+                    v-for="modality in towers.filter((m) => modalityControls(m.id).length)"
+                    :key="modality.id"
+                    class="py-2"
+                >
+                    <span class="text-xs font-semibold">
+                        <VCIcon :name="similarityIcon(modality.icon)" /> {{ modality.label }}
+                    </span>
+                    <div class="flex flex-wrap gap-3">
+                        <div
+                            v-for="spec in modalityControls(modality.id)"
+                            :key="spec.id"
+                        >
+                            <ParameterControl :spec="spec" />
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </section>
+        <section
+            v-if="rest.length"
+            class="mt-3 border-t border-border pt-3 first:mt-0 first:border-0 first:pt-0"
+        >
+            <div class="flex items-center gap-2">
+                <h3 class="section-label mb-0">
+                    Weitere Einstellungen
+                </h3>
+                <VCButton
+                    size="xs"
+                    color="neutral"
+                    variant="ghost"
+                    type="button"
+                    class="ms-auto text-xs"
+                    :aria-label="'Weitere Einstellungen'"
+                    :aria-expanded="!!opened.rest"
+                    :aria-controls="`${prefix}-rest`"
+                    @click="opened.rest = !opened.rest"
+                >
+                    <VCIcon
+                        :name="opened.rest ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'"
+                        aria-hidden="true"
+                    />
+                </VCButton>
+            </div>
+            <div
+                v-show="opened.rest"
+                :id="`${prefix}-rest`"
+            >
+                <div class="flex flex-wrap gap-4 py-3">
                     <div
-                        v-for="spec in modalityControls(modality.id)"
+                        v-for="spec in rest"
                         :key="spec.id"
                     >
                         <ParameterControl :spec="spec" />
                     </div>
                 </div>
-            </section>
-        </details>
-        <details
-            v-if="rest.length"
-            open
-            class="mt-4"
-        >
-            <summary class="section-label cursor-pointer">
-                Weitere Einstellungen
-            </summary>
-            <div class="flex flex-wrap gap-4 py-3">
-                <div
-                    v-for="spec in rest"
-                    :key="spec.id"
-                >
-                    <ParameterControl :spec="spec" />
-                </div>
             </div>
-        </details>
-        <details
+        </section>
+        <section
             v-if="advanced.length"
-            class="mt-4"
+            class="mt-3 border-t border-border pt-3 first:mt-0 first:border-0 first:pt-0"
         >
-            <summary class="section-label cursor-pointer">
-                Erweitert
-            </summary>
-            <div class="flex flex-wrap gap-4 py-3">
-                <div
-                    v-for="spec in advanced"
-                    :key="spec.id"
+            <div class="flex items-center gap-2">
+                <h3 class="section-label mb-0">
+                    Erweitert
+                </h3>
+                <VCButton
+                    size="xs"
+                    color="neutral"
+                    variant="ghost"
+                    type="button"
+                    class="ms-auto text-xs"
+                    :aria-label="'Erweitert'"
+                    :aria-expanded="!!opened.advanced"
+                    :aria-controls="`${prefix}-advanced`"
+                    @click="opened.advanced = !opened.advanced"
                 >
-                    <ParameterControl :spec="spec" />
+                    <VCIcon
+                        :name="opened.advanced ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'"
+                        aria-hidden="true"
+                    />
+                </VCButton>
+            </div>
+            <div
+                v-show="opened.advanced"
+                :id="`${prefix}-advanced`"
+            >
+                <div class="flex flex-wrap gap-4 py-3">
+                    <div
+                        v-for="spec in advanced"
+                        :key="spec.id"
+                    >
+                        <ParameterControl :spec="spec" />
+                    </div>
                 </div>
             </div>
-        </details>
+        </section>
     </section>
 </template>
