@@ -75,7 +75,8 @@ export function buildExplanationRequest(
     }
 
     return {
-        ...buildSearchRequest({ ...input, afterPresetChange: false }),
+        // The narrowing holds because afterPresetChange is false.
+        ...(buildSearchRequest({ ...input, afterPresetChange: false }) as Omit<SimilarityExplanationRequest, 'rerank' | 'patientId'>),
         rerank,
         patientId: input.patientId,
     };
