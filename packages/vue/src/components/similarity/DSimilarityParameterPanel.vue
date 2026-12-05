@@ -10,6 +10,7 @@ import { weightMinimum } from './weight-minimum';
 const props = defineProps<{
     descriptor: MetricDescriptor,
     parameters: Record<string, unknown>,
+    preset?: Record<string, unknown>,
     filters?: ParameterSpec[],
     filterConstraints?: Constraint[],
     queryAssessable?: Record<string, boolean>,
@@ -26,9 +27,9 @@ const rest = computed(() => [
     ...props.descriptor.parameters.filter((p) =>
         p.visibility !== 'HIDDEN' && (p.kind === 'STRING_LIST' || (p.visibility === 'USER' && towers.value.every((m) =>
             !(m.id === p.modality))))),
-    ...(props.filters ?? []).filter((p) => p.visibility !== 'HIDDEN' && (p.visibility === 'USER' || p.kind === 'STRING_LIST')),
+
 ]);
-const advanced = computed(() => [...props.descriptor.parameters, ...(props.filters ?? [])].filter((p) => p.visibility === 'ADVANCED' && p.kind !== 'STRING_LIST'));
+const advanced = computed(() => props.descriptor.parameters.filter((p) => p.visibility === 'ADVANCED' && p.kind !== 'STRING_LIST'));
 function update(spec: ParameterSpec, value: unknown) {
     const weights = props.descriptor.aggregation.stepWeights;
 
@@ -46,11 +47,19 @@ function update(spec: ParameterSpec, value: unknown) {
 function modalityControls(id: string) {
     return props.descriptor.parameters.filter((p) => p.modality === id && p.kind !== 'WEIGHT_STEP' && p.kind !== 'STRING_LIST' && p.visibility === 'USER');
 }
-function modalityChoice(id: string) {
-    return modalityControls(id)
-        .map((p) => p.kind === 'BOOLEAN' ? `${p.label}: ${props.parameters[p.id] ? 'an' : 'aus'}` :
-            p.options?.find((o) => similarityJsonEqual(o.value, props.parameters[p.id]))?.label ?? String(props.parameters[p.id]))
-        .join(', ');
+const rules = computed(() => towers.value.flatMap((m) => modalityControls(m.id)));
+const changedRules = computed(() => rules.value.filter((p) => !similarityJsonEqual(props.parameters[p.id], props.preset?.[p.id])).length);
+function share(id: string) {
+    const weights = props.descriptor.aggregation.stepWeights;
+
+    if (props.descriptor.aggregation.kind !== 'WEIGHTED_SUM' || !weights) {
+        return '';
+    }
+
+    const total = towers.value.reduce((sum, m) => sum + (weights[Number(props.parameters[m.weight!.id])] ?? 0), 0);
+    const weight = weights[Number(props.parameters[id])] ?? 0;
+
+    return weight && total ? `${Math.round(weight / total * 100)} %` : '–';
 }
 function disabled(spec: ParameterSpec) {
     return !!spec.enabledWhen && similarityJsonEqual(props.parameters[spec.enabledWhen.parameter], spec.enabledWhen.notEquals);
@@ -66,6 +75,46 @@ const violations = computed(() =>
         class="entity-card p-2"
         aria-label="Einstellungen"
     >
+        <details
+            v-if="filters?.some((f) => f.visibility !== 'HIDDEN')"
+            open
+            class="mb-3"
+        >
+            <summary class="section-label cursor-pointer">
+                Fallauswahl
+            </summary>
+            <div
+                v-for="spec in filters?.filter((f) => f.visibility !== 'HIDDEN')"
+                :key="spec.id"
+                class="py-1"
+            >
+                <component
+                    :is="registry.controls.get(spec.kind)"
+                    :spec="spec"
+                    :value="parameters[spec.id]"
+                    :disabled="disabled(spec)"
+                    @update:value="update(spec, $event)"
+                />
+                <p
+                    v-if="spec.description"
+                    class="text-xs text-fg-muted"
+                >
+                    {{ spec.description }}
+                </p>
+            </div>
+        </details>
+        <h2
+            v-if="towers.length"
+            class="text-sm font-semibold"
+        >
+            Gewichtung
+        </h2>
+        <p
+            v-if="towers.length"
+            class="text-xs text-fg-muted"
+        >
+            bestimmt die Reihenfolge der Liste
+        </p>
         <div class="equalizer-grid">
             <div
                 v-for="modality in towers"
@@ -83,37 +132,67 @@ const violations = computed(() =>
                     :disabled="disabled(modality.weight!)"
                     :hide-label="modality.weight!.label === modality.label"
                     class="equalizer-control"
+                    :preset="preset?.[modality.weight!.id]"
                     :minimum="weightMinimum(descriptor, parameters, modality.weight!)"
                     @update:value="update(modality.weight!, $event)"
                 />
                 <p
                     v-if="queryAssessable?.[modality.id] === false"
-                    class="text-sm text-fg-muted"
+                    class="query-hint text-sm text-fg-muted"
                 >
-                    Keine aktiven Merkmale
+                    Keine vergleichbaren Angaben beim Indexpatienten
                 </p>
-                <details
-                    v-if="modalityControls(modality.id).length"
-                    class="equalizer-disclosure"
+                <p
+                    v-if="share(modality.weight!.id)"
+                    class="text-xs"
                 >
-                    <summary
-                        class="cursor-pointer text-xs break-words"
-                        :title="modalityChoice(modality.id)"
-                    >
-                        {{ modality.label }}: {{ modalityChoice(modality.id) }}
-                    </summary>
-                    <component
-                        :is="registry.controls.get(spec.kind)"
-                        v-for="spec in modalityControls(modality.id)"
-                        :key="spec.id"
-                        :spec="spec"
-                        :value="parameters[spec.id]"
-                        :disabled="disabled(spec)"
-                        @update:value="update(spec, $event)"
-                    />
-                </details>
+                    {{ share(modality.weight!.id) }}
+                </p>
             </div>
         </div>
+        <p
+            v-if="towers.length"
+            class="text-xs text-fg-muted"
+        >
+            Klicken oder Pfeiltasten ↑ ↓: Gewicht ändern
+        </p>
+        <details
+            v-if="rules.length"
+            class="mt-2"
+        >
+            <summary class="cursor-pointer text-sm">
+                Vergleichsregeln: {{ changedRules ? `${changedRules} geändert` : 'wie Vorgabe' }}
+            </summary>
+            <section
+                v-for="modality in towers.filter((m) => modalityControls(m.id).length)"
+                :key="modality.id"
+                class="py-2"
+            >
+                <h3 class="text-sm font-semibold">
+                    <VCIcon :name="similarityIcon(modality.icon)" /> {{ modality.label }}
+                </h3>
+                <div class="flex flex-wrap gap-3">
+                    <div
+                        v-for="spec in modalityControls(modality.id)"
+                        :key="spec.id"
+                    >
+                        <component
+                            :is="registry.controls.get(spec.kind)"
+                            :spec="spec"
+                            :value="parameters[spec.id]"
+                            :disabled="disabled(spec)"
+                            @update:value="update(spec, $event)"
+                        />
+                        <p
+                            v-if="spec.description"
+                            class="text-xs text-fg-muted"
+                        >
+                            {{ spec.description }}
+                        </p>
+                    </div>
+                </div>
+            </section>
+        </details>
         <details
             v-if="rest.length"
             open
@@ -123,15 +202,24 @@ const violations = computed(() =>
                 Weitere Einstellungen
             </summary>
             <div class="flex flex-wrap gap-4 py-3">
-                <component
-                    :is="registry.controls.get(spec.kind)"
+                <div
                     v-for="spec in rest"
                     :key="spec.id"
-                    :spec="spec"
-                    :value="parameters[spec.id]"
-                    :disabled="disabled(spec)"
-                    @update:value="update(spec, $event)"
-                />
+                >
+                    <component
+                        :is="registry.controls.get(spec.kind)"
+                        :spec="spec"
+                        :value="parameters[spec.id]"
+                        :disabled="disabled(spec)"
+                        @update:value="update(spec, $event)"
+                    />
+                    <p
+                        v-if="spec.description"
+                        class="text-xs text-fg-muted"
+                    >
+                        {{ spec.description }}
+                    </p>
+                </div>
             </div>
         </details>
         <details
@@ -139,18 +227,27 @@ const violations = computed(() =>
             class="mt-4"
         >
             <summary class="section-label cursor-pointer">
-                Experten
+                Erweitert
             </summary>
             <div class="flex flex-wrap gap-4 py-3">
-                <component
-                    :is="registry.controls.get(spec.kind)"
+                <div
                     v-for="spec in advanced"
                     :key="spec.id"
-                    :spec="spec"
-                    :value="parameters[spec.id]"
-                    :disabled="disabled(spec)"
-                    @update:value="update(spec, $event)"
-                />
+                >
+                    <component
+                        :is="registry.controls.get(spec.kind)"
+                        :spec="spec"
+                        :value="parameters[spec.id]"
+                        :disabled="disabled(spec)"
+                        @update:value="update(spec, $event)"
+                    />
+                    <p
+                        v-if="spec.description"
+                        class="text-xs text-fg-muted"
+                    >
+                        {{ spec.description }}
+                    </p>
+                </div>
             </div>
         </details>
         <p
@@ -173,5 +270,5 @@ const violations = computed(() =>
 .equalizer-control :deep([role="slider"]) { grid-row: 2; }
 .equalizer-control :deep([role="slider"] + span) { grid-row: 3; }
 .equalizer-modality > p { grid-row: 5; }
-.equalizer-disclosure { grid-row: 6; }
+.equalizer-modality > .query-hint { grid-row: 6; }
 </style>

@@ -21,18 +21,17 @@ const compact = computed(() => {
         return '';
     }
 
-    return [
-        ['Treffer', d.hits],
-        ['Mit Empfehlung', d.withRecommendation],
-        ['Therapie begonnen', d.therapyStarted],
-        ['Auswertbar', d.evaluable],
-        ['Ansprechen', d.responders],
-        ['Bestes Ansprechen', d.bestResponse ? Object.entries(d.bestResponse).map(([label, value]) => `${label}: ${value}`).join(', ') : null],
-    ].map(([label, value]) => `${label}: ${value ?? '–'}`).join(' · ');
+    return `${d.hits} Treffer: ${d.withRecommendation ?? '–'} mit Empfehlung · ${d.therapyStarted ?? '–'} mit begonnener Therapie · ${d.evaluable ?? '–'} mit Verlaufsdaten`;
+});
+const responses = computed(() => {
+    const d = data.value;
+
+    return `Bestes Ansprechen: ${['CR', 'PR', 'MR', 'SD', 'PD'].map((code) => `${code} ${d?.bestResponse?.[code as keyof typeof d.bestResponse] ?? '–'}`).join(' · ')} · objektives Ansprechen (CR/PR): ${d?.responders ?? '–'}`;
 });
 </script>
 <template>
     <section
+        v-if="overview !== null"
         aria-label="Trefferübersicht"
         data-testid="mtb-similarity-overview"
     >
@@ -40,14 +39,14 @@ const compact = computed(() => {
             Übersicht nicht verfügbar
         </p>
         <p v-else-if="data.hits === 0">
-            Keine Treffer
+            Kein Fall erreicht die Trefferschwelle.
         </p>
         <p
             v-else-if="variant === 'compact'"
-            class="truncate text-xs"
+            class="text-xs"
             :title="compact"
         >
-            {{ compact }}
+            {{ compact }}<br>{{ responses }}
         </p>
         <template v-else>
             <dl class="flex flex-wrap gap-4">

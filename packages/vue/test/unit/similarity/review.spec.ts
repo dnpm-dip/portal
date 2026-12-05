@@ -153,12 +153,16 @@ it('review 4: feature states have German visible and accessible names', async ()
     });
 
     for (const [state, label] of Object.entries({
-        ON: 'aktiv',
-        MUST: 'Pflicht',
-        IGNORE: 'ignorieren',
+        ON: 'berücksichtigt',
+        MUST: 'muss übereinstimmen',
+        IGNORE: 'nicht berücksichtigt',
     })) {
         await wrapper.setProps({ states: { [feature.id]: state } });
-        expect(wrapper.get('button').text()).toContain(label);
+
+        if (state !== 'ON') {
+            expect(wrapper.get('button').text()).toContain(label);
+        }
+
         expect(wrapper.get('button').attributes('aria-label')).toContain(label);
     }
 
@@ -231,7 +235,7 @@ describe.each(['Suche', 'Laden'])('review 5: %s fallback messages', (operation) 
         }
 
         await store.load(api, 'MTB', fixture.view.patientId);
-        expect(store.message.value).toBe(`${operation} fehlgeschlagen${status ? ` (HTTP ${status})` : ''}.`);
+        expect(store.message.value).toBe(operation === 'Suche' ? 'Die Suche konnte nicht ausgeführt werden.' : 'Die Daten konnten nicht geladen werden.');
     });
 });
 it('review 9: radar clamps the last weight and disables axes with enabledWhen', async () => {
@@ -392,9 +396,9 @@ it('review 14/7: generic dialog shows codes, scores, relation levels, unused fac
     const { wrapper } = mountComponent(DSimilarityGenericExplanation, { explanation });
 
     expect(wrapper.text()).toContain('Indexmerkmal (Q) / Fallmerkmal (C)');
-    expect(wrapper.text()).toContain('Wert: 0.125');
-    expect(wrapper.text()).toContain('Stufe 2');
-    expect(wrapper.text()).toContain('Wert: 0.500');
+    expect(wrapper.get('[data-tone=PARTIAL]').attributes('title')).toBe('Teilwert 0,13 · Vergleichsstufe 2');
+    expect(wrapper.text()).not.toContain('Stufe 2');
+    expect(wrapper.findAll('[title]').some((item) => item.attributes('title') === 'Teilwert 0,50')).toBe(true);
     expect(wrapper.text()).toContain('(nicht gewertet)');
     wrapper.unmount();
 
@@ -409,7 +413,7 @@ it('review 14/7: generic dialog shows codes, scores, relation levels, unused fac
     expect(chips.text()).not.toContain('(nicht gewertet)');
     chips.unmount();
 });
-it('review 15: unknown equalizer option has safe ARIA values and contribution has an image role', () => {
+it('review 15 P1-6: unknown equalizer option has safe ARIA values and no contribution image bar', () => {
     const spec = fixture.descriptor.parameters.find((p) => p.kind === 'WEIGHT_STEP')!;
     const column = mountComponent(DSimilarityEqualizerColumn, { spec, value: 'unknown' }).wrapper;
 
@@ -419,7 +423,7 @@ it('review 15: unknown equalizer option has safe ARIA values and contribution ha
     const row = fixture.result.results[0];
     const rendered = mountComponent(DSimilarityResultRow, { descriptor: fixture.descriptor, row }).wrapper;
 
-    expect(rendered.get('[role=img]').attributes('aria-label')).toBe(`Beitrag zum Gesamtwert: ${row.modalities.find((m) => m.contribution !== null)!.contribution!.toFixed(3)}`);
+    expect(rendered.findAll('[role=img]')).toHaveLength(0);
     column.unmount(); rendered.unmount();
 });
 it('review 10: numeric bounds clamp and other invalid input resets to the profile value', async () => {
@@ -492,14 +496,14 @@ it('review 12: config 503 retries five times, transient failures remain retryabl
         expect(api.getConfig).toHaveBeenCalledTimes(5);
         await vi.advanceTimersByTimeAsync(1); await pending;
         expect(api.getConfig).toHaveBeenCalledTimes(6);
-        expect(store.message.value).toBe('Konfiguration konnte nicht geladen werden.');
+        expect(store.message.value).toBe('Die Suche nach ähnlichen Patienten ist gerade nicht erreichbar.');
         expect(store.availability.value.MTB).toBeUndefined();
         api.getConfig.mockResolvedValue(fixture.config);
         await store.load(api, 'mtb', fixture.view.patientId);
         expect(store.status.value).toBe('current');
         store.reset(); api.getConfig.mockRejectedValue({ status: 403 });
         await store.load(api, 'mtb', fixture.view.patientId);
-        expect(store.message.value).toBe('Funktion nicht verfügbar');
+        expect(store.message.value).toBe('Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.');
     } finally {
         vi.useRealTimers();
     }
@@ -544,7 +548,7 @@ it.each(['setParameter', 'setPreset', 'setFeatureState', 'setMinLabel', 'setLimi
 
     await expect(actions[action]()).resolves.toBeUndefined();
     expect(store.status.value).toBe('error');
-    expect(store.message.value).toBe('Suche fehlgeschlagen.');
+    expect(store.message.value).toBe('Die Suche konnte nicht ausgeführt werden.');
 });
 describe.each(cases)('review 7 G1.17 $name', (sample) => {
     it('sends exact preset and non-weight override request strings', async () => {

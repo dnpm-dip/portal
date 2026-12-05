@@ -7,7 +7,8 @@ const props = defineProps<{
     value: unknown,
     disabled?: boolean,
     hideLabel?: boolean,
-    minimum?: unknown
+    minimum?: unknown,
+    preset?: unknown
 }>();
 const emit = defineEmits<{ 'update:value': [value: unknown] }>();
 const index = computed(() => Math.max(0, props.spec.options?.findIndex((o) => o.value === props.value) ?? 0));
@@ -72,10 +73,16 @@ function pointer(event: MouseEvent) {
             :aria-valuenow="index"
             :aria-valuetext="spec.options?.find((o) => o.value === value)?.label ?? ''"
             :aria-disabled="disabled"
-            class="flex flex-col-reverse gap-1 rounded border border-border p-2 focus:outline-2"
+            class="relative flex cursor-pointer flex-col-reverse gap-1 rounded border border-border p-2 focus:outline-2"
+            :title="`Vorgabe: ${spec.options?.find((o) => o.value === preset)?.label ?? '–'}`"
             @keydown="key"
             @click="pointer"
         >
+            <span
+                v-if="preset !== undefined && preset !== value"
+                class="pointer-events-none absolute inset-x-0 border-t-2 border-border-strong"
+                :style="{ bottom: `${8 + Math.max(0, (spec.options?.findIndex((o) => o.value === preset) ?? 0) - 0.5) * 24}px` }"
+            />
             <span
                 v-for="segment in (spec.options?.length ?? 1) - 1"
                 :key="segment"

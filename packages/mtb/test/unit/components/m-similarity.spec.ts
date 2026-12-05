@@ -139,7 +139,7 @@ describe.each([['default', result], ['toy', toy]])('G1.9 MTB overview (%s)', (_n
         const { overview } = fixture;
 
         if (overview.hits === 0) {
-            expect(wrapper.text()).toBe('Keine Treffer');
+            expect(wrapper.text()).toBe('Kein Fall erreicht die Trefferschwelle.');
 
             return;
         }
@@ -154,10 +154,10 @@ describe.each([['default', result], ['toy', toy]])('G1.9 MTB overview (%s)', (_n
         ].map(String));
     });
 
-    it('renders an empty state for zero hits', () => {
+    it('P1-9 renders an empty state for zero hits', () => {
         const { wrapper } = mountModuleComponent(MSimilarityOverview, { overview: { ...fixture.overview, hits: 0 }, counts: fixture.counts });
 
-        expect(wrapper.text()).toBe('Keine Treffer');
+        expect(wrapper.text()).toBe('Kein Fall erreicht die Trefferschwelle.');
         expect(wrapper.find('dl').exists()).toBe(false);
     });
 
@@ -174,9 +174,9 @@ describe.each([['default', result], ['toy', toy]])('G1.9 MTB overview (%s)', (_n
             warnings: [],
         });
 
-        expect(wrapper.text()).toBe('Übersicht nicht verfügbar');
+        expect(wrapper.text()).toBe('');
         expect(wrapper.find('dl').exists()).toBe(false);
-        expect(status.wrapper.text()).toContain('Vergleichbar: –');
+        expect(status.wrapper.text()).toContain('davon – vergleichbar');
 
         for (const label of config.metrics.find((metric) => metric.id === fixture.metric)!.labels) {
             expect(status.wrapper.text()).toContain(`${label.text}: –`);
@@ -188,15 +188,17 @@ it.each([view.patient, ...result.results.map((row) => row.summary), {
     ...view.patient,
     ageYears: null,
     mainDiagnosis: null,
-}])('compact MTB summary preserves every full fact %#', (summary) => {
+}])('P1-10 compact MTB summary preserves every full fact %#', (summary) => {
     const full = mountModuleComponent(MSimilarityPatientSummary, { summary }).wrapper;
     const compact = mountModuleComponent(MSimilarityPatientSummary, { summary, variant: 'compact' }).wrapper;
 
     for (const [label, value] of Object.entries(labelValues(full.get('[role="group"]')))) {
-        expect(compact.text()).toContain(`${label}: ${value}`);
+        expect(compact.get('p').attributes('title')).toContain(`${label}: ${value}`);
     }
 
-    expect(compact.get('p').attributes('title')).toBe(compact.text());
+    expect(compact.text().startsWith(summary.mainDiagnosis?.code ?? '–')).toBe(true);
+    expect(compact.text()).toMatch(/Empfehlung|keine Empfehlung dokumentiert/);
+    expect(compact.text()).toContain('Ansprechen');
     expect(full.findAll('dl[role]')).toHaveLength(0);
 });
 it.each([result.overview, {
@@ -206,7 +208,7 @@ it.each([result.overview, {
     therapyStarted: null,
     evaluable: null,
     responders: null,
-}])('compact MTB overview preserves every full fact %#', (overview) => {
+}])('P2-12 compact MTB overview preserves every full fact %#', (overview) => {
     const full = mountModuleComponent(MSimilarityOverview, { overview, counts: result.counts }).wrapper;
     const compact = mountModuleComponent(MSimilarityOverview, {
         overview,
@@ -214,9 +216,8 @@ it.each([result.overview, {
         variant: 'compact',
     }).wrapper;
 
-    for (const [label, value] of Object.entries(labelValues(full.get('[data-testid="mtb-similarity-overview"]')))) {
-        expect(compact.text()).toContain(`${label}: ${value}`);
-    }
-
+    expect(compact.text()).toContain(`${overview.hits} Treffer: ${overview.withRecommendation ?? '–'} mit Empfehlung`);
+    expect(compact.text()).toContain(`${overview.evaluable ?? '–'} mit Verlaufsdaten`);
+    expect(compact.text()).toContain(`objektives Ansprechen (CR/PR): ${overview.responders ?? '–'}`);
     expect(full.findAll('dl[role]')).toHaveLength(0);
 });

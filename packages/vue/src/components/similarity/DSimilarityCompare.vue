@@ -9,8 +9,10 @@ import {
     watch,
 } from 'vue';
 import { VCButton } from '@vuecs/button';
+import { VCAlert } from '@vuecs/elements';
 import { VCIcon } from '@vuecs/icon';
 import type { Comparison } from '../../stores/similarity-workspace/types';
+import DSimilarityLabel from './DSimilarityLabel.vue';
 import DSimilarityExplanation from './DSimilarityExplanation.vue';
 import { similarityIcon } from './icons';
 import type { SimilarityPatientScope, SimilarityRowScope } from './types';
@@ -123,7 +125,7 @@ function keyboard(event: KeyboardEvent) {
             aria-modal="true"
             aria-label="Patientenvergleich"
             tabindex="-1"
-            class="entity-card max-h-[90vh] w-full max-w-5xl space-y-4 overflow-auto bg-bg p-6"
+            class="entity-card h-[90vh] w-full max-w-5xl space-y-4 overflow-auto bg-bg p-6"
             @keydown="keyboard"
         >
             <div class="flex items-center justify-between">
@@ -137,6 +139,21 @@ function keyboard(event: KeyboardEvent) {
                     Schließen
                 </VCButton>
             </div>
+            <p class="flex flex-wrap items-center gap-1 text-sm">
+                <DSimilarityLabel :label="descriptor.labels.find((l) => l.id === comparison.row.label)" />
+                · Rang {{ comparison.row.rank }} · Rangwert
+                {{ comparison.row.S.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+            </p>
+            <section v-if="comparison.status === 'ready' && comparison.explained?.explanation">
+                <h3 class="section-label">
+                    Einstufung
+                </h3><DSimilarityExplanation
+                    :explanation="comparison.explained.explanation"
+                    :descriptor="descriptor"
+                    :row="comparison.explained"
+                    :modality="null"
+                />
+            </section>
             <div class="comparison-patients">
                 <section>
                     <h3 class="section-label">
@@ -174,22 +191,15 @@ function keyboard(event: KeyboardEvent) {
                 :aria-busy="comparison.status === 'loading'"
             >
                 <p
-                    v-if="comparison.status === 'loading' || comparison.status === 'ready'"
+                    v-if="comparison.status === 'loading'"
                     aria-hidden="true"
                 >
-                    {{ comparison.status === 'loading' ? 'Vergleich wird geladen …' : 'Vergleich geladen' }}
+                    <VCIcon
+                        name="fa6-solid:spinner"
+                        class="animate-spin"
+                    /> Vergleich wird geladen …
                 </p>
                 <template v-if="comparison.status === 'ready' && comparison.explained">
-                    <section v-if="comparison.explained.explanation">
-                        <h3 class="section-label">
-                            Gesamt
-                        </h3><DSimilarityExplanation
-                            :explanation="comparison.explained.explanation"
-                            :descriptor="descriptor"
-                            :row="comparison.explained"
-                            :modality="null"
-                        />
-                    </section>
                     <section
                         v-for="section in sections"
                         :key="section.modality"
@@ -207,7 +217,12 @@ function keyboard(event: KeyboardEvent) {
                     </section>
                 </template>
                 <template v-else-if="comparison.status === 'error' || comparison.status === 'stale'">
-                    <p>{{ comparison.message }}</p>
+                    <VCAlert
+                        role="presentation"
+                        :title="comparison.errorTitle"
+                    >
+                        <p>{{ comparison.message }}</p>
+                    </VCAlert>
                     <VCButton
                         v-if="comparison.status === 'error'"
                         color="neutral"

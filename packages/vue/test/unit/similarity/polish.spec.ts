@@ -36,16 +36,16 @@ it.each(cases)('G1 status controls stay outside the live region for $name', asyn
 
     expect(status.findAll('select')).toHaveLength(1);
     expect(status.findAll('input[type="number"]')).toHaveLength(1);
-    expect(status.findAll('details')).toHaveLength(1);
+    expect(status.findAll('details')).toHaveLength(0);
 
     for (const control of status.findAll('select, input, details')) {
         expect(control.element.closest('[aria-live]')).toBeNull();
     }
 
-    expect(status.get('[aria-live="polite"]').text()).toContain(`Geprüft: ${fixture.result.counts.checked}`);
+    expect(status.get('[aria-live="polite"]').text()).toContain(`${fixture.result.counts.checked} Fälle geprüft`);
     store.status = 'requerying';
     await flushPromises();
-    expect(status.get('[aria-live="polite"]').text()).toContain('Wird berechnet …');
+    expect(status.get('[aria-live="polite"]').text()).toContain('Ergebnis wird aktualisiert …');
     wrapper.unmount();
 });
 
@@ -60,7 +60,7 @@ it('G1 RD diagnosis tower has no empty parameter disclosure', () => {
     expect(fixture.descriptor.id).toBe('dip-rd-v0');
     expect(diagnosis.find('[role="slider"]').exists()).toBe(true);
     expect(diagnosis.find('details').exists()).toBe(false);
-    expect(wrapper.findAll('.equalizer-disclosure').length).toBeGreaterThan(0);
+    expect(wrapper.findAll('details').length).toBeGreaterThan(0);
     wrapper.unmount();
 });
 
@@ -82,7 +82,7 @@ it('omits a repeated weight label while retaining the slider name and distinct l
     wrapper.unmount();
 });
 
-it('places the inactive note after the tower value and before its disclosure', () => {
+it('P2-15 places the missing-data hint after the tower value', () => {
     const spec = sample.descriptor.parameters.find((p) => p.kind === 'WEIGHT_STEP')!;
     const { wrapper } = mountComponent(DSimilarityParameterPanel, {
         descriptor: sample.descriptor,
@@ -90,10 +90,10 @@ it('places the inactive note after the tower value and before its disclosure', (
         queryAssessable: { [spec.modality!]: false },
     });
     const column = wrapper.findAllComponents(DSimilarityEqualizerColumn).find((c) => c.props('spec').id === spec.id)!;
-    const note = wrapper.findAll('p').find((el) => el.text() === 'Keine aktiven Merkmale')!;
+    const note = wrapper.findAll('p').find((el) => el.text() === 'Keine vergleichbaren Angaben beim Indexpatienten')!;
 
     expect(column.element.compareDocumentPosition(note.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(note.element.nextElementSibling?.tagName).toBe('DETAILS');
+    expect(note.element.closest('.equalizer-modality')?.textContent).toContain('Keine vergleichbaren Angaben beim Indexpatienten');
     wrapper.unmount();
 });
 
@@ -176,7 +176,7 @@ it('renders informational notes without an unsupported Unicode marker', () => {
     wrapper.unmount();
 });
 
-it('keeps matched pairs first and one-sided items closed in response order', () => {
+it('G1.7 P2-4 keeps matched pairs first and separates one-sided items in response order', () => {
     const feature = (display: string) => ({
         display,
         code: null,
@@ -205,19 +205,13 @@ it('keeps matched pairs first and one-sided items closed in response order', () 
             extra: null,
         },
     });
-    const details = wrapper.get('details');
+    const details = wrapper.findAll('details');
 
-    expect(details.attributes('open')).toBeUndefined();
-    expect(details.get('summary').text()).toBe('nur bei einem Patienten: 2');
-    expect(wrapper.findAll('h4').map((heading) => heading.text())).toEqual(['Shared group', 'Shared group']);
-    expect(details.findAll('[data-tone]').map((el) => el.text())).toEqual(['– / Zuerst', 'Danach / –']);
-    expect(wrapper.findAll('[data-tone]').map((el) => el.text())).toEqual([
-        'Paar A / Paar B',
-        'Paar C / Paar D',
-        '– / Zuerst',
-        'Danach / –',
-        'Notiz nach den Matches',
-    ]);
+    expect(details).toHaveLength(2);
+    expect(details.every((d) => d.attributes('open') !== undefined)).toBe(true);
+    expect(details.map((d) => d.get('summary').text())).toEqual(['Nur beim Indexpatienten (1)', 'Nur beim Vergleichsfall (1)']);
+    expect(details.map((d) => d.get('p').text())).toEqual(['Danach', 'Zuerst']);
+    expect(wrapper.findAll('[data-tone]').map((el) => el.text())).toEqual(['Paar A / Paar B', 'Paar C / Paar D', 'Notiz nach den Matches']);
     wrapper.unmount();
 });
 

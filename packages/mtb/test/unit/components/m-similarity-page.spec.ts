@@ -56,7 +56,7 @@ describe('MTB similarity page', () => {
 
         await flushPromises();
 
-        expect(wrapper.text()).toBe('Funktion nicht verfügbar');
+        expect(wrapper.text()).toContain('Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.');
         expect(client.requests).toHaveLength(1);
     });
 
@@ -66,8 +66,8 @@ describe('MTB similarity page', () => {
         await flushPromises();
 
         expect(wrapper.findComponent(DSimilarityWorkspace).exists()).toBe(true);
-        expect(wrapper.text()).toContain('Konfiguration konnte nicht geladen werden.');
-        expect(wrapper.text()).not.toContain('Funktion nicht verfügbar');
+        expect(wrapper.text()).toContain('Die Suche nach ähnlichen Patienten ist gerade nicht erreichbar.');
+        expect(wrapper.text()).not.toContain('Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.');
         expect(client.requests.map((request) => new URL(request.url).pathname)).toEqual([
             '/mtb/similarity/config',
             '/mtb/similarity/config',
@@ -78,14 +78,14 @@ describe('MTB similarity page', () => {
         const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, { 'GET /mtb/similarity/config': () => fakeResponse(403) });
         const status = wrapper.get('[role="status"]');
 
-        expect(status.text()).toContain('Wird geladen …');
+        expect(status.text()).toContain('Ähnliche Patienten werden gesucht …');
         expect(status.get('h1').text()).toBe('Ähnliche Patienten');
         expect(wrapper.findAll('main')).toHaveLength(1);
         await flushPromises();
 
         expect(wrapper.findAll('[role="status"]')).toHaveLength(1);
         expect(wrapper.get('[role="status"]').element).toBe(status.element);
-        expect(status.get('h1').text()).toBe('Funktion nicht verfügbar');
+        expect(status.get('h1').text()).toBe('Ähnliche Patienten');
         expect(wrapper.findComponent(DSimilarityWorkspace).exists()).toBe(false);
         expect(client.requests).toHaveLength(1);
     });

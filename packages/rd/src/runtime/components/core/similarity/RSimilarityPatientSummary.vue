@@ -21,15 +21,9 @@ const compact = computed(() => {
         return '';
     }
 
-    return [
-        ['Altersgruppe', p.ageBand],
-        ['Geschlecht', p.sex.display || p.sex.code],
-        ['Diagnosen', p.diagnoses?.map((d) => `${diagnosisSystems[d.system]}: ${d.code} – ${d.display}`).join(', ') || null],
-        ['Standort', p.managingSite],
-        ['Vitalstatus', p.vitalStatus.display || p.vitalStatus.code],
-        ['Verifikationsstatus', p.verificationStatus ? (p.verificationStatus.display || p.verificationStatus.code) : null],
-        ['Gene', p.genes?.join(', ') || null],
-    ].map(([label, value]) => `${label}: ${value ?? '–'}`).join(' · ');
+    const diagnosis = p.diagnoses?.find((d) => d.system === 'ORPHANET');
+
+    return [diagnosis ? `${diagnosis.code.startsWith('ORPHA:') ? diagnosis.code : `ORPHA:${diagnosis.code}`} ${diagnosis.display}` : '–', p.verificationStatus?.display || p.verificationStatus?.code || '–', `Gene: ${p.genes?.join(', ') || '–'}`, p.ageBand ?? '–', (p.sex.display || p.sex.code).toLocaleLowerCase('de-DE'), (p.vitalStatus.display || p.vitalStatus.code).toLocaleLowerCase('de-DE'), p.managingSite ?? '–'].join(' · ');
 });
 </script>
 <template>
@@ -42,7 +36,7 @@ const compact = computed(() => {
         <p
             v-if="variant === 'compact'"
             class="truncate text-sm"
-            :title="compact"
+            :title="`${compact} · ${patient.diagnoses?.map((d) => `${diagnosisSystems[d.system]}: ${d.code} – ${d.display}`).join(', ') ?? '–'}`"
         >
             {{ compact }}
         </p>

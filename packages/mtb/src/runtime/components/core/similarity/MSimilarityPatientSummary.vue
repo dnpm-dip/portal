@@ -26,7 +26,17 @@ const fields = computed<Array<[string, string | number | null | undefined]>>(() 
         ['Bestes Ansprechen', p.bestResponse ? `${p.bestResponse.response.display} · ${p.bestResponse.date}` : null],
     ];
 });
-const compact = computed(() => [...fields.value.slice(0, 2), fields.value[4], fields.value[3], fields.value[2], ...fields.value.slice(5)].filter((field) => !!field).map(([label, value]) => `${label}: ${value ?? '–'}`).join(' · '));
+const compact = computed(() => {
+    const p = patient.value;
+
+    if (!p) {
+        return '';
+    }
+
+    const date = p.bestResponse?.date;
+
+    return [p.mainDiagnosis?.code ?? '–', p.lastRecommendation ? `Empfehlung: ${p.lastRecommendation.medications.map((m) => m.display).join(', ')} (${p.lastRecommendation.levelOfEvidence ?? '–'})` : 'keine Empfehlung dokumentiert', p.bestResponse ? `Bestes Ansprechen: ${p.bestResponse.response.code || p.bestResponse.response.display} (${date ? `${date.slice(5, 7)}/${date.slice(0, 4)}` : '–'})` : 'Ansprechen: –', p.ageYears === null ? '–' : `${p.ageYears} J.`, p.sex.display.toLocaleLowerCase('de-DE'), p.vitalStatus.display.toLocaleLowerCase('de-DE'), p.managingSite ?? '–'].join(' · ');
+});
 </script>
 <template>
     <div
@@ -38,7 +48,7 @@ const compact = computed(() => [...fields.value.slice(0, 2), fields.value[4], fi
         <p
             v-if="variant === 'compact'"
             class="truncate text-sm"
-            :title="compact"
+            :title="fields.map(([label, value]) => `${label}: ${value ?? '–'}`).join(' · ')"
         >
             {{ compact }}
         </p>

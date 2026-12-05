@@ -45,11 +45,10 @@ function statusCode(error: unknown): number | undefined {
 }
 
 function errorText(error: unknown, operation = 'Suche'): string {
-    const response = (error as { response?: { data?: { issues?: unknown } } })?.response;
-    const issues = response?.data?.issues;
+    const issues = (error as { response?: { data?: { issues?: Array<{ details?: string }> } } })?.response?.data?.issues;
 
     if (Array.isArray(issues)) {
-        const details = issues.map((issue) => issue?.details).filter((detail): detail is string => typeof detail === 'string');
+        const details = issues.map((issue) => issue.details).filter(Boolean);
 
         if (details.length) {
             return details.join(' ');
@@ -57,12 +56,18 @@ function errorText(error: unknown, operation = 'Suche'): string {
     }
 
     if (Error.isError(error) && ['Inkompatibler Vertrag', 'Unpassende Metrik'].includes(error.message)) {
-        return error.message;
+        return 'Portal und Server passen nicht zusammen. Bitte den Support informieren.';
     }
 
-    const code = statusCode(error);
+    if (operation === 'Suche') {
+        return 'Die Suche konnte nicht ausgeführt werden.';
+    }
 
-    return `${operation} fehlgeschlagen${code ? ` (HTTP ${code})` : ''}.`;
+    if (operation === 'Laden des Vergleichs') {
+        return 'Der Vergleich konnte nicht geladen werden.';
+    }
+
+    return 'Die Daten konnten nicht geladen werden.';
 }
 
 export function createSimilarityWorkspaceStore(options: { registry: SimilarityRegistry }) {
@@ -77,6 +82,18 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
     const status = ref<'idle' | 'loading' | 'current' | 'draft' | 'preview' | 'requerying' | 'error'>('idle');
     const requeryReason = ref('');
     const message = ref('');
+    const errorTitle = ref('');
+    let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
+    function feedback(text: string) {
+        clearTimeout(feedbackTimer);
+        requeryReason.value = text;
+
+        if (text) {
+            feedbackTimer = setTimeout(() => {
+                requeryReason.value = '';
+            }, 6000);
+        }
+    }
     const minLabel = computed(() => profile.value?.minLabel ?? '');
     const limit = computed(() => profile.value?.limit ?? 0);
     const descriptor = computed(() => config.value?.metrics.find((m) => m.id === profile.value?.metric) ?? null);
@@ -224,6 +241,9 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         }
 
         message.value = '';
+        feedback('');
+
+        const previousCounts = result.value?.counts.byLabel;
 
         const request = buildSearchRequest({
             useCase,
@@ -255,9 +275,16 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             applied.value = parsed.request;
             ranked.value = parsed.request;
             profile.value = structuredClone(parsed.request);
-            status.value = 'current'; requeryReason.value = 'neu berechnet';
+            status.value = 'current';
+
+            if (previousCounts) {
+                const changes = descriptor.value.labels.filter((l) => previousCounts[l.id] !== parsed.counts.byLabel?.[l.id]).map((l) => ` – ${l.symbol} ${l.text} ${previousCounts[l.id] ?? 0} → ${parsed.counts.byLabel?.[l.id] ?? 0}`).join('');
+
+                feedback(`Ergebnis aktualisiert${changes}`);
+            }
         } catch (error) {
             if (token === generation) {
+                errorTitle.value = statusCode(error) ? `HTTP ${statusCode(error)}` : '';
                 status.value = 'error'; message.value = errorText(error);
             }
         }
@@ -303,12 +330,14 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             await search(true, token);
         } catch (error) {
             if (token === generation) {
+                errorTitle.value = statusCode(error) ? `HTTP ${statusCode(error)}` : '';
                 status.value = 'error'; message.value = errorText(error, 'Laden');
             }
         }
     }
     async function load(client: ISimilarityAPI, inputUseCase: UseCase | Lowercase<UseCase>, id: string) {
         closeComparison();
+        feedback('');
 
         const uc = inputUseCase.toUpperCase() as UseCase;
         const token = ++generation;
@@ -327,7 +356,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         config.value = cfg;
 
         if (!cfg) {
-            status.value = 'error'; message.value = availability.value[uc] === 'no' ? 'Funktion nicht verfügbar' : 'Konfiguration konnte nicht geladen werden.';
+            status.value = 'error'; message.value = availability.value[uc] === 'no' ? 'Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.' : 'Die Suche nach ähnlichen Patienten ist gerade nicht erreichbar.';
 
             return;
         }
@@ -348,11 +377,15 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         await loadMetric(id, ++generation, profile.value?.limit);
     }
     async function setPreset(id: string) {
+        feedback('');
+
         const exists = descriptor.value?.presets.some((p) => p.id === id);
 
         if (!exists || !descriptor.value || !view.value || !profile.value || !config.value) {
             return;
         }
+
+        const replaced = Object.values(profile.value.featureStates).some((state) => state === 'MUST' || state === 'IGNORE');
 
         profile.value = effectiveProfile(
             descriptor.value,
@@ -362,6 +395,10 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             config.value.filters,
         ) as EffectiveProfile;
         await search(true);
+
+        if (replaced) {
+            message.value = `Ihre Festlegungen zu Merkmalen wurden durch die Vorgabe „${descriptor.value.presets.find((p) => p.id === id)?.label}“ ersetzt.`;
+        }
     }
     async function setParameter(id: string, value: unknown) {
         const spec = [...(descriptor.value?.parameters ?? []), ...(config.value?.filters ?? [])].find((p) => p.id === id);
@@ -370,6 +407,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             return;
         }
 
+        feedback('');
         profile.value.parameters[id] = value;
 
         const token = ++generation;
@@ -396,7 +434,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
                 if (!needsRequery && result.value.pool) {
                     result.value = { ...result.value, results: rerank(result.value.pool, profile.value, descriptor.value, aggregator) };
                     ranked.value = structuredClone(toRaw(profile.value));
-                    status.value = 'current'; message.value = ''; requeryReason.value = 'lokal neu sortiert';
+                    status.value = 'current'; message.value = ''; feedback('Reihenfolge aktualisiert');
 
                     return;
                 }
@@ -410,6 +448,8 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         await search(false, token);
     }
     async function setFeatureState(id: string, state: FeatureState) {
+        feedback('');
+
         const settable = view.value?.queryFeatures.some((f) => f.id === id && f.settable);
 
         if (!profile.value || !descriptor.value || !settable) {
@@ -431,7 +471,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         const mustCount = Object.values(next).filter((s) => s === 'MUST').length;
 
         if (mustCount > descriptor.value.featureStates.maxMust) {
-            message.value = `Höchstens ${descriptor.value.featureStates.maxMust} Pflichtmerkmale möglich.`;
+            message.value = `Höchstens ${descriptor.value.featureStates.maxMust} Merkmale können „muss übereinstimmen“ sein.`;
 
             return;
         }
@@ -545,6 +585,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
                     ...captured,
                     status: 'error',
                     message: errorText(error, 'Laden des Vergleichs'),
+                    errorTitle: statusCode(error) ? `HTTP ${statusCode(error)}` : '',
                 };
             }
         }
@@ -560,6 +601,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
     }
     function reset() {
         closeComparison();
+        feedback('');
         ranked.value = null;
         generation++; session++; api = undefined;
         config.value = null; view.value = null; profile.value = null; applied.value = null; result.value = null;
@@ -572,6 +614,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             try {
                 await action(...args);
             } catch (error) {
+                errorTitle.value = statusCode(error) ? `HTTP ${statusCode(error)}` : '';
                 status.value = 'error'; message.value = errorText(error, operation);
             }
         };
@@ -593,6 +636,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         result,
         status,
         message,
+        errorTitle,
         requeryReason,
         availability,
         ensureConfig,

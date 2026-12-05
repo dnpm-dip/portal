@@ -31,6 +31,7 @@ const compact = computed(() => {
 </script>
 <template>
     <section
+        v-if="overview !== null"
         :class="variant === 'compact' ? 'min-w-0' : 'entity-card space-y-3 p-4'"
         aria-label="Ergebnisübersicht"
         data-testid="rd-similarity-overview"
@@ -45,7 +46,7 @@ const compact = computed(() => {
             v-else-if="data.hits === 0"
             role="status"
         >
-            Keine Treffer
+            Kein Fall erreicht die Trefferschwelle.
         </p>
         <p
             v-else-if="variant === 'compact'"
