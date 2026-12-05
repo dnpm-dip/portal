@@ -1,5 +1,18 @@
+import { installSimilarityRegistry } from '../../../src/components/similarity/registry';
+import vuecs from '@vuecs/core';
+import DSimilarityCompare from '../../../src/components/similarity/DSimilarityCompare.vue';
+import DSimilarityControlEnum from '../../../src/components/similarity/DSimilarityControlEnum.vue';
+import DSimilarityControlNumber from '../../../src/components/similarity/DSimilarityControlNumber.vue';
+import DSimilarityEqualizerColumn from '../../../src/components/similarity/DSimilarityEqualizerColumn.vue';
+import DSimilarityGenericExplanation from '../../../src/components/similarity/DSimilarityGenericExplanation.vue';
+import DSimilarityIndexStrip from '../../../src/components/similarity/DSimilarityIndexStrip.vue';
+import DSimilarityParameterPanel from '../../../src/components/similarity/DSimilarityParameterPanel.vue';
+import DSimilarityPresetPicker from '../../../src/components/similarity/DSimilarityPresetPicker.vue';
+import DSimilarityRadar from '../../../src/components/similarity/DSimilarityRadar.vue';
+import DSimilarityResultRow from '../../../src/components/similarity/DSimilarityResultRow.vue';
+import DSimilarityRowItems from '../../../src/components/similarity/DSimilarityRowItems.vue';
 /* eslint-disable vue/one-component-per-file */
-import { toCompactRow } from '@dnpm-dip/http-kit';
+import { toCompactRow } from '@similarity-test-utils';
 import {
     describe,
     expect,
@@ -9,25 +22,14 @@ import {
 import { flushPromises } from '@vue/test-utils';
 import { createSSRApp, defineComponent, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
-import {
-    DSimilarityCompare,
-    DSimilarityControlEnum,
-    DSimilarityControlNumber,
-    DSimilarityEqualizerColumn,
-    DSimilarityGenericExplanation,
-    DSimilarityIndexStrip,
-    DSimilarityParameterPanel,
-    DSimilarityPresetPicker,
-    DSimilarityRadar,
-    DSimilarityResultRow,
-    DSimilarityRowItems,
-    DSimilarityWorkspace,
-    createSimilarityRegistry,
-    injectSimilarityRegistry,
-    installSimilarityRegistry,
+import { 
+    DSimilarityWorkspace, 
+    createSimilarityRegistry, 
+    injectSimilarityRegistry, 
 } from '../../../src/components/similarity';
 import { createPinia } from 'pinia';
-import { createSimilarityWorkspaceStore, installSimilarityWorkspaceStore, useSimilarityWorkspaceStore  } from '../../../src/stores/similarity-workspace';
+import { createSimilarityWorkspaceStore } from '../../../src/stores/similarity-workspace/module';
+import { installSimilarityWorkspaceStore, useSimilarityWorkspaceStore } from '../../../src/stores/similarity-workspace';
 import { mountComponent } from '../../../src/testing';
 import { apiFor, cases, comparisonFor } from './helpers';
 
@@ -52,7 +54,10 @@ it('review 1/5: rerank RangeError re-queries and exposes server issues without r
     const store = createSimilarityWorkspaceStore({ registry });
 
     await store.load(api, 'MTB', fixture.view.patientId);
-    vi.spyOn(registry.aggregators.get('WEIGHTED_SUM'), 'needsRequery').mockReturnValue(false);
+
+    const aggregator = { ...registry.aggregators.get('WEIGHTED_SUM'), needsRequery: () => false };
+
+    vi.spyOn(registry.aggregators, 'get').mockReturnValue(aggregator);
 
     const weights = fixture.descriptor.parameters.filter((p) => p.kind === 'WEIGHT_STEP');
 
@@ -68,16 +73,14 @@ it('review 1/5: rerank RangeError re-queries and exposes server issues without r
 });
 it('review 2/6/7: workspace loads once and forwards both comparison scopes, Escape restores row focus', async () => {
     const { api } = apiFor(fixture);
-    const patient = vi.fn(({ summary, variant: _variant }: { summary: unknown, variant: string }) => h('p', JSON.stringify(summary)));
+    const summary = vi.fn(({ summary, variant: _variant }: { summary: unknown, variant: string }) => h('p', JSON.stringify(summary)));
     const overview = vi.fn((_scope: unknown) => h('p', 'Übersicht'));
-    const summary = vi.fn(({ row, variant: _variant }: { row: typeof fixture.result.results[0], variant: string }) => h('p', row.patientId));
     const host = defineComponent({
         setup: () => () => h(DSimilarityWorkspace, {
             api,
             useCase: 'MTB',
             patientId: fixture.view.patientId,
         }, {
-            patient,
             summary,
             overview,
         }),
@@ -87,9 +90,8 @@ it('review 2/6/7: workspace loads once and forwards both comparison scopes, Esca
     await flushPromises();
     expect(api.getIndexPatient).toHaveBeenCalledTimes(1);
     expect(api.search).toHaveBeenCalledTimes(1);
-    expect(patient.mock.calls.some(([scope]) => scope.variant === 'compact')).toBe(true);
-    expect(patient.mock.calls.some(([scope]) => scope.variant === 'full')).toBe(true);
-    expect(summary.mock.calls.every(([scope]) => scope.variant === 'compact')).toBe(true);
+    expect(summary.mock.calls.some(([scope]) => scope.variant === 'compact')).toBe(true);
+    expect(summary.mock.calls.some(([scope]) => scope.variant === 'full')).toBe(true);
     expect(overview).toHaveBeenCalledWith(expect.objectContaining({ variant: 'compact' }));
 
     const button = wrapper.findAll('button').find((b) => b.text() === 'Vergleichen')!;
@@ -102,8 +104,8 @@ it('review 2/6/7: workspace loads once and forwards both comparison scopes, Esca
     expect(dialog.props('patient')).toEqual(fixture.view.patient);
     expect(dialog.text()).toContain('Indexpatient');
     expect(dialog.text()).toContain('Vergleichsfall');
-    expect(patient).toHaveBeenLastCalledWith({ summary: fixture.view.patient, variant: 'full' });
-    expect(summary.mock.calls.at(-1)![0].row).toEqual(fixture.result.results[0]);
+    expect(summary.mock.calls.some(([scope]) => JSON.stringify(scope.summary) === JSON.stringify(fixture.view.patient) && scope.variant === 'full')).toBe(true);
+    expect(summary.mock.calls.at(-1)![0].summary).toEqual(fixture.result.results[0].summary);
     expect(summary.mock.calls.at(-1)![0].variant).toBe('full');
     await dialog.get('[role=dialog]').trigger('keydown', { key: 'Escape' });
     expect(wrapper.findComponent(DSimilarityCompare).exists()).toBe(false);
@@ -119,6 +121,7 @@ it('review 6: SSR makes no service calls', async () => {
     });
 
     app.use(createPinia());
+    app.use(vuecs);
     installSimilarityRegistry(app);
     installSimilarityWorkspaceStore(app);
     await renderToString(app);

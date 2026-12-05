@@ -74,7 +74,6 @@ export function buildExplanationRequest(input: KitRequestInput & { ranked: KitPr
 
     return {
         ...buildSearchRequest({ ...input, afterPresetChange: false }),
-        featureStates: canonicalSimilarityFeatureStates(input.profile.featureStates, input.queryFeatures),
         rerank,
         patientId: input.patientId,
     };

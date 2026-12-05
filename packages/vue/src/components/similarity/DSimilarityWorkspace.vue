@@ -24,6 +24,7 @@ import DSimilarityStatusBar from './DSimilarityStatusBar.vue';
 import DSimilarityResultList from './DSimilarityResultList.vue';
 import DSimilarityCompare from './DSimilarityCompare.vue';
 import type { SimilarityWorkspaceSlots } from './types';
+import { similarityBackLabel, similarityBackLink } from './utils';
 
 defineSlots<SimilarityWorkspaceSlots>();
 
@@ -33,8 +34,11 @@ const props = defineProps<{
     patientId: string,
     subtitle?: string,
     backLink?: string,
-    backLabel?: string
+    backLabel?: string,
+    from?: unknown
 }>();
+const backLink = computed(() => props.backLink ?? similarityBackLink(props.useCase, props.from));
+const backLabel = computed(() => props.backLabel ?? similarityBackLabel(backLink.value));
 const NuxtLink = resolveComponent('NuxtLink');
 const store = useSimilarityWorkspaceStore();
 const results = ref<InstanceType<typeof DSimilarityResultList>>();
@@ -183,7 +187,6 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             :parameters="store.profile.parameters"
                             :preset="baseline?.parameters"
                             :filters="store.config.filters"
-                            :filter-constraints="store.config.filterConstraints"
                             :query-assessable="store.result?.queryAssessable ?? store.view.queryAssessable"
                             @update:parameter="store.setParameter"
                         />
@@ -206,7 +209,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                     >
                         <div class="min-w-0 flex-1">
                             <slot
-                                name="patient"
+                                name="summary"
                                 :summary="store.view.patient"
                                 variant="compact"
                             >
@@ -222,7 +225,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             </summary>
                             <div class="similarity-patient-details entity-card bg-bg p-3">
                                 <slot
-                                    name="patient"
+                                    name="summary"
                                     :summary="store.view.patient"
                                     variant="full"
                                 >
@@ -246,7 +249,6 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         :parameters="store.profile?.parameters"
                         :counts="store.result?.counts"
                         :descriptor="store.descriptor"
-                        :warnings="store.result?.warnings ?? store.view.warnings"
                         :reason="store.requeryReason"
                         :status="store.status"
                         :message="store.status === 'error' ? '' : store.message"
@@ -322,7 +324,8 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         <template #summary="scope">
                             <slot
                                 name="summary"
-                                v-bind="scope"
+                                :summary="scope.row.summary"
+                                :variant="scope.variant"
                             >
                                 –
                             </slot>
@@ -341,8 +344,9 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
             >
                 <template #patient="scope">
                     <slot
-                        name="patient"
-                        v-bind="scope"
+                        name="summary"
+                        :summary="scope.summary"
+                        :variant="scope.variant"
                     >
                         –
                     </slot>
@@ -350,7 +354,8 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                 <template #summary="scope">
                     <slot
                         name="summary"
-                        v-bind="scope"
+                        :summary="scope.row.summary"
+                        :variant="scope.variant"
                     >
                         –
                     </slot>
@@ -359,6 +364,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
         </template>
         <VCAlert
             v-if="store.status === 'error' && !store.view"
+            role="alert"
             :title="store.errorTitle"
         >
             <p>{{ store.message }}</p><VCButton
@@ -371,23 +377,16 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
         </VCAlert>
         <div
             v-if="store.status === 'loading' && !store.view"
+            role="status"
             class="space-y-2"
         >
+            <p>Ähnliche Patienten werden gesucht …</p>
             <div
                 v-for="n in 3"
                 :key="n"
                 class="h-[120px] animate-pulse rounded bg-bg-muted"
             />
         </div>
-        <DSimilarityStatusBar
-            v-if="!store.config || !store.profile || !store.descriptor || !store.view"
-            :counts="store.result?.counts"
-            :descriptor="store.descriptor ?? undefined"
-            :warnings="store.result?.warnings ?? store.view?.warnings ?? []"
-            :reason="store.requeryReason"
-            :status="store.status"
-            :message="store.status === 'error' ? '' : store.message"
-        />
     </main>
 </template>
 

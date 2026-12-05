@@ -1,3 +1,20 @@
+import DSimilarityCompare from '../../../src/components/similarity/DSimilarityCompare.vue';
+import DSimilarityControlBoolean from '../../../src/components/similarity/DSimilarityControlBoolean.vue';
+import DSimilarityControlEnum from '../../../src/components/similarity/DSimilarityControlEnum.vue';
+import DSimilarityControlNumber from '../../../src/components/similarity/DSimilarityControlNumber.vue';
+import DSimilarityControlReadOnly from '../../../src/components/similarity/DSimilarityControlReadOnly.vue';
+import DSimilarityEqualizerColumn from '../../../src/components/similarity/DSimilarityEqualizerColumn.vue';
+import DSimilarityExplanation from '../../../src/components/similarity/DSimilarityExplanation.vue';
+import DSimilarityIndexStrip from '../../../src/components/similarity/DSimilarityIndexStrip.vue';
+import DSimilarityMetricPicker from '../../../src/components/similarity/DSimilarityMetricPicker.vue';
+import DSimilarityParameterPanel from '../../../src/components/similarity/DSimilarityParameterPanel.vue';
+import DSimilarityPresetPicker from '../../../src/components/similarity/DSimilarityPresetPicker.vue';
+import DSimilarityRadar from '../../../src/components/similarity/DSimilarityRadar.vue';
+import DSimilarityResultRow from '../../../src/components/similarity/DSimilarityResultRow.vue';
+import DSimilarityShareBar from '../../../src/components/similarity/DSimilarityShareBar.vue';
+import DSimilarityStatusBar from '../../../src/components/similarity/DSimilarityStatusBar.vue';
+import { similarityColor, similarityIcon  } from '../../../src/components/similarity/icons';
+import { stepFromPoint, vertexOf  } from '../../../src/components/similarity/radar-geometry';
 /* eslint-disable vue/one-component-per-file */
 import {
     describe,
@@ -9,30 +26,7 @@ import { flushPromises } from '@vue/test-utils';
 import { defineComponent, h } from 'vue';
 import { z } from 'zod';
 import { mountComponent } from '../../../src/testing';
-import {
-    DSimilarityCompare,
-    DSimilarityControlBoolean,
-    DSimilarityControlEnum,
-    DSimilarityControlNumber,
-    DSimilarityControlReadOnly,
-    DSimilarityEqualizerColumn,
-    DSimilarityExplanation,
-    DSimilarityIndexStrip,
-    DSimilarityMetricPicker,
-    DSimilarityParameterPanel,
-    DSimilarityPresetPicker,
-    DSimilarityRadar,
-    DSimilarityResultRow,
-    DSimilarityShareBar,
-    DSimilarityStatusBar,
-    DSimilarityWorkspace,
-    defineSimilarityRenderer,
-    injectSimilarityRegistry,
-    similarityColor,
-    similarityIcon,
-    stepFromPoint,
-    vertexOf,
-} from '../../../src/components/similarity';
+import { DSimilarityWorkspace, defineSimilarityRenderer, injectSimilarityRegistry } from '../../../src/components/similarity';
 import { useSimilarityWorkspaceStore } from '../../../src/stores/similarity-workspace';
 import { apiFor, cases, comparisonFor } from './helpers';
 
@@ -373,8 +367,7 @@ describe.each(cases)('components $name', (fixture) => {
                 useCase: config.useCase,
                 patientId: view.patientId,
             }, {
-                patient: () => h('p', 'Patientenzusammenfassung'),
-                summary: () => h('p', 'Fallzusammenfassung'),
+                summary: () => h('p', 'Patientenzusammenfassung · Fallzusammenfassung'),
                 overview: () => h('p', 'Übersicht'),
             }),
         });

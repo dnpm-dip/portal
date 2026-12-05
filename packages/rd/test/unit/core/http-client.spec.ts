@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import patient from '../../fixtures/similarity/rd-index-patient.json';
+import patient from '@similarity-fixtures/rd-index-patient.json';
 import { createModuleClient } from '../../utils';
 
 describe('RD similarity transport', () => {

@@ -1,3 +1,5 @@
+import DSimilarityCompare from '../../../src/components/similarity/DSimilarityCompare.vue';
+import DSimilarityResultRow from '../../../src/components/similarity/DSimilarityResultRow.vue';
 /* eslint-disable vue/one-component-per-file */
 import {
     afterEach,
@@ -11,14 +13,8 @@ import type { PropType } from 'vue';
 import { defineComponent, h } from 'vue';
 import type { ExplanationResult, Row } from '@dnpm-dip/http-kit';
 import { SimilarityAPI } from '@dnpm-dip/http-kit';
-import * as httpKit from '@dnpm-dip/http-kit';
 import { rerank, weightedSumAggregator } from '@dnpm-dip/kit';
-import {
-    DSimilarityCompare,
-    DSimilarityResultRow,
-    DSimilarityWorkspace,
-    injectSimilarityRegistry,
-} from '../../../src/components/similarity';
+import { DSimilarityWorkspace, injectSimilarityRegistry } from '../../../src/components/similarity';
 import type { Comparison } from '../../../src/stores/similarity-workspace/types';
 import { useSimilarityWorkspaceStore } from '../../../src/stores/similarity-workspace';
 import { mountComponent } from '../../../src/testing';
@@ -158,34 +154,6 @@ describe.each(cases)('G1.7/G1.16 comparison dialog $name', (fixture) => {
         document.body.append(wrapper.element);
         trigger.remove(); wrapper.unmount();
         expect(document.activeElement).toBe(main);
-    });
-    it('shows the clicked row summary and error dialog when request parsing throws', async () => {
-        const { api } = apiFor(fixture);
-        const { wrapper } = mountComponent(DSimilarityWorkspace, {
-            api,
-            useCase: fixture.config.useCase,
-            patientId: fixture.view.patientId,
-        });
-
-        await flushPromises();
-
-        const parser = vi.spyOn(httpKit, 'parseExplanationRequest').mockImplementation(() => {
-            throw new Error('Invalid request');
-        });
-
-        try {
-            await wrapper.findAll('button').find((b) => b.text() === 'Vergleichen')!.trigger('click');
-            await flushPromises();
-
-            const dialog = wrapper.getComponent(DSimilarityCompare);
-
-            expect(dialog.props('comparison').row).toEqual(fixture.result.results[0]);
-            expect(dialog.get('[role=dialog]').text()).toContain('Der Vergleich konnte nicht geladen werden.');
-            expect(dialog.text()).toContain('Erneut versuchen');
-            expect(api.explain).not.toHaveBeenCalled();
-        } finally {
-            parser.mockRestore();
-        }
     });
     it('retry keeps focus in the dialog and Escape closes after its button disappears', async () => {
         const { api } = apiFor(fixture);
@@ -371,7 +339,7 @@ it('renders a pool entrant with chips, summary and bars after a real weight rais
             api,
             useCase: cfg.useCase,
             patientId: fixture.view.patientId,
-        }, { summary: ({ row }: { row: Row }) => h('p', JSON.stringify(row.summary)) }),
+        }, { summary: ({ summary }: { summary: unknown }) => h('p', JSON.stringify(summary)) }),
     });
     const { wrapper } = mountComponent(host, {}, {}, {
         onApp(app) {

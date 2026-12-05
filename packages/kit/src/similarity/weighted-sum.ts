@@ -124,11 +124,7 @@ export const weightedSumAggregator: Aggregator = Object.freeze<Aggregator>({
                 return false;
             }
 
-            const shown = rerank(pool, next, descriptor, {
-                kind: 'WEIGHTED_SUM',
-                aggregate: aggregateWeighted,
-                needsRequery: () => true,
-            });
+            const shown = rerank(pool, next, descriptor, weightedSumAggregator);
 
             if (shown.length < next.limit) {
                 return true;

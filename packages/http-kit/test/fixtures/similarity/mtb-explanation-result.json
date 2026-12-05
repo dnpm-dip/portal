@@ -40,7 +40,7 @@
       "notes": [
         {
           "code": "LABEL_REASON",
-          "text": "hoch: gleiche Variante KRAS G12C; Entität gleiche Kategorie (C34)",
+          "text": "hoch: gleiche Variante KRAS G12C; Entität gleicher Dreisteller (C34)",
           "tone": "INFO",
           "inRow": true,
           "group": null
@@ -75,7 +75,7 @@
               },
               "relation": {
                 "code": "SAME_CATEGORY",
-                "text": "gleiche Kategorie",
+                "text": "gleicher Dreisteller",
                 "tone": "PARTIAL",
                 "level": 2
               },
@@ -88,7 +88,7 @@
           "notes": [
             {
               "code": "ENTITY_CONCORDANT",
-              "text": "Entität passt (gleicher Code oder gleicher Dreisteller).",
+              "text": "Entität passt (gleicher ICD-10-Code oder gleicher Dreisteller).",
               "tone": "INFO",
               "inRow": false,
               "group": null

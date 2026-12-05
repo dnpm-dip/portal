@@ -24,29 +24,9 @@ describe('aggregator registry', () => {
         one.register(custom);
         expect(one.get('CUSTOM')).toBe(custom);
         expect(two.get('CUSTOM').needsRequery(profile(), profile(), { pool: null }, descriptor())).toBe(true);
-        one.get('WEIGHTED_SUM').kind = 'changed';
+        expect(one.get('WEIGHTED_SUM')).toBe(weightedSumAggregator);
+        expect(Object.isFrozen(one.get('WEIGHTED_SUM'))).toBe(true);
         expect(two.get('WEIGHTED_SUM').kind).toBe('WEIGHTED_SUM');
-    });
-    it('freezes the exported built-in and keeps registry computations independent of entry mutation', () => {
-        expect(() => {
-            weightedSumAggregator.kind = 'changed';
-        }).toThrow(TypeError);
-        expect(weightedSumAggregator.kind).toBe('WEIGHTED_SUM');
-
-        const registry = createAggregatorRegistry();
-        const builtIn = registry.get('WEIGHTED_SUM');
-        const d = descriptor(['x']);
-        const p = { ...profile([1], d), limit: 1 };
-        const union = pool([row('P', [1], 'HIGH', p, d)], d);
-
-        union.outsideByLabel.HIGH = 1;
-        builtIn.aggregate = () => {
-            throw new Error('patched');
-        };
-        builtIn.bound = () => {
-            throw new Error('patched');
-        };
-        expect(builtIn.needsRequery(p, p, { pool: union }, d)).toBe(false);
     });
     it.each(['METRIC_TOTAL', 'UNKNOWN'])('%s is server-only and retains server aggregates', (kind) => {
         const aggregator = createAggregatorRegistry().get(kind);

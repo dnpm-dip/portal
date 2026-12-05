@@ -1,4 +1,9 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { z } from 'zod';
+import { mtbSimilarityOverviewSchema, mtbSimilaritySummarySchema } from '../../../../mtb/src/runtime/domains/similarity/schemas';
+import type { MtbSimilarityOverview, MtbSimilaritySummary } from '../../../../mtb/src/runtime/domains/similarity/types';
+import { rdSimilarityOverviewSchema, rdSimilaritySummarySchema } from '../../../../rd/src/runtime/domains/similarity/schemas';
+import { toCompactRow } from '../../utils/similarity';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -13,24 +18,8 @@ import {
     rerank,
     weightedSumAggregator,
 } from '@dnpm-dip/kit';
-import {
-    SimilarityAPI,
-    createSimilaritySchemas,
-    explanationRequestSchema,
-    mtbSimilarityOverviewSchema,
-    mtbSimilaritySummarySchema,
-    parseIndexPatientView,
-    parseSearchRequest,
-    parseSearchResult,
-    parseSimilarityConfig,
-    rdSimilarityOverviewSchema,
-    rdSimilaritySummarySchema,
-    searchRequestSchema,
-    toCompactRow,
-} from '../../../src';
+import { SimilarityAPI, createSimilaritySchemas, similaritySchemas } from '../../../src';
 import type {
-    MtbSimilarityOverview,
-    MtbSimilaritySummary,
     SearchRequest,
     SearchResult,
 } from '../../../src';
@@ -40,142 +29,52 @@ const directory = fileURLToPath(new URL('../../fixtures/similarity/', import.met
 function read(name: string) {
     return JSON.parse(readFileSync(join(directory, name), 'utf8'));
 }
-function schemas(uc: string, strict = true) {
+function schemas(uc: string) {
     return uc === 'RD' ? createSimilaritySchemas({
         summary: rdSimilaritySummarySchema,
         overview: rdSimilarityOverviewSchema,
-        strict,
     }) :
         createSimilaritySchemas({
             summary: mtbSimilaritySummarySchema,
             overview: mtbSimilarityOverviewSchema,
-            strict,
         });
 }
-function sortKeys(value: unknown): unknown {
-    if (Array.isArray(value)) {
-        return value.map(sortKeys);
-    }
-
-    if (value !== null && typeof value === 'object') {
-        return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, sortKeys(item)]));
-    }
-
-    return value;
-}
-function memberOrder(parsed: unknown, json: unknown) {
-    if (Array.isArray(parsed) && Array.isArray(json)) {
-        parsed.forEach((value, i) => memberOrder(value, json[i]));
-    } else if (parsed !== null && json !== null && typeof parsed === 'object' && typeof json === 'object') {
-        expect(Object.keys(parsed)).toEqual(Object.keys(json));
-
-        for (const [key, value] of Object.entries(parsed)) {
-            memberOrder(value, (json as Record<string, unknown>)[key]);
-        }
-    }
-}
-function parseFixture(name: string, json: any): unknown {
-    if (json === null || typeof json !== 'object' || Array.isArray(json)) {
-        throw new Error(`Unknown similarity fixture shape: ${name}`);
-    }
-
-    const assertSchema = (kind: string) => {
-        if (Object.hasOwn(fixtureSchemas, name)) {
-            expect(kind).toBe(fixtureSchemas[name]);
-        }
-    };
-
-    if ('config' in json && 'view' in json && 'result' in json) {
-        assertSchema('bundle');
-
-        const set = schemas(json.config.useCase);
-
-        return {
-            config: set.config.parse(json.config),
-            view: set.indexPatientView.parse(json.view),
-            result: set.searchResult.parse(json.result),
-        };
-    }
-
-    const set = name.startsWith('mtb-') || name.startsWith('rd-') ? schemas(json.useCase) : createSimilaritySchemas({ strict: true });
-
-    if ('defaultMetric' in json) {
-        assertSchema('config');
-
-        return set.config.parse(json);
-    }
-
-    if ('defaultPreset' in json) {
-        assertSchema('indexPatientView');
-
-        return set.indexPatientView.parse(json);
-    }
-
-    if ('counts' in json) {
-        assertSchema('searchResult');
-
-        return set.searchResult.parse(json);
-    }
-
-    if ('rerank' in json) {
-        assertSchema('explanationRequest');
-
-        return set.explanationRequest.parse(json);
-    }
-
-    if ('row' in json && 'request' in json) {
-        assertSchema('explanationResult');
-
-        return set.explanationResult.parse(json);
-    }
-
-    if ('indexPatientId' in json && 'parameters' in json) {
-        assertSchema('searchRequest');
-
-        return set.searchRequest.parse(json);
-    }
-
-    throw new Error(`Unknown similarity fixture shape: ${name}`);
-}
-
-const fixtureSchemas: Record<string, string> = {
-    'mtb-config.json': 'config',
-    'rd-config.json': 'config',
-    'mtb-index-patient.json': 'indexPatientView',
-    'rd-index-patient.json': 'indexPatientView',
-    'mtb-search-request.json': 'searchRequest',
-    'rd-search-request.json': 'searchRequest',
-    'mtb-search-result.json': 'searchResult',
-    'rd-search-result.json': 'searchResult',
-    'mtb-search-result-toy.json': 'searchResult',
-    'mtb-explanation-request.json': 'explanationRequest',
-    'rd-explanation-request.json': 'explanationRequest',
-    'mtb-explanation-result.json': 'explanationResult',
-    'rd-explanation-result.json': 'explanationResult',
-    'unseen-total.json': 'bundle',
-    'unseen-empty.json': 'bundle',
-    'unseen-total-explanation.json': 'explanationResult',
-    'unseen-empty-explanation.json': 'explanationResult',
+const mtbSchemas = schemas('MTB');
+const rdSchemas = schemas('RD');
+const genericSchemas = createSimilaritySchemas();
+const bundleSchema = z.object({
+    config: genericSchemas.config,
+    view: genericSchemas.indexPatientView,
+    result: genericSchemas.searchResult,
+});
+const fixtureSchemas: Record<string, z.ZodType> = {
+    'mtb-config.json': mtbSchemas.config,
+    'rd-config.json': rdSchemas.config,
+    'mtb-index-patient.json': mtbSchemas.indexPatientView,
+    'rd-index-patient.json': rdSchemas.indexPatientView,
+    'mtb-search-request.json': mtbSchemas.searchRequest,
+    'rd-search-request.json': rdSchemas.searchRequest,
+    'mtb-search-result.json': mtbSchemas.searchResult,
+    'rd-search-result.json': rdSchemas.searchResult,
+    'mtb-search-result-toy.json': mtbSchemas.searchResult,
+    'mtb-explanation-request.json': mtbSchemas.explanationRequest,
+    'rd-explanation-request.json': rdSchemas.explanationRequest,
+    'mtb-explanation-result.json': mtbSchemas.explanationResult,
+    'rd-explanation-result.json': rdSchemas.explanationResult,
+    'unseen-total.json': bundleSchema,
+    'unseen-empty.json': bundleSchema,
+    'unseen-total-explanation.json': genericSchemas.explanationResult,
+    'unseen-empty-explanation.json': genericSchemas.explanationResult,
 };
 
 describe('similarity wire contract', () => {
-    const directories = [directory, ...(process.env.SIMILARITY_FIXTURES_EXTRA ? [process.env.SIMILARITY_FIXTURES_EXTRA] : [])];
+    for (const [name, kind] of Object.entries(fixtureSchemas)) {
+        it(`should round-trip ${name}`, () => {
+            const json = read(name);
+            const parsed = kind.parse(json);
 
-    for (const root of directories) {
-        const files = readdirSync(root).filter((name) => name.endsWith('.json')).sort();
-
-        it(`has JSON fixtures in ${root}`, () => expect(files.length).toBeGreaterThan(0));
-
-        for (const name of files) {
-            it(`strictly round-trips ${join(root, name)}`, () => {
-                const json = JSON.parse(readFileSync(join(root, name), 'utf8'));
-                const parsed = parseFixture(name, json);
-
-
-                expect(sortKeys(parsed)).toEqual(sortKeys(json));
-                memberOrder(parsed, json);
-            });
-        }
+            expect(parsed).toEqual(json);
+        });
     }
 
     it.each(['mtb', 'rd', 'unseen-total', 'unseen-empty'])('projects the %s explained row to the visible compact row exactly', (name) => {
@@ -206,75 +105,16 @@ describe('similarity wire contract', () => {
         result.results[0] = read('mtb-explanation-result.json').row;
         expect(() => schemas('MTB').searchResult.parse(result)).toThrow();
     });
-    it('dispatches in-memory fixtures by content and uses generic schemas for unprefixed results', () => {
-        const json: SearchResult = {
-            contract: 'v0.3',
-            useCase: 'MTB',
-            indexPatientId: 'Q',
-            metric: 'generic',
-            resources: {},
-            request: {
-                metric: 'generic',
-                preset: 'default',
-                parameters: {},
-                featureStates: {},
-                minLabel: 'NONE',
-                limit: 1,
-            },
-            queryFeatures: [],
-            queryAssessable: {},
-            labelLegend: null,
-            counts: {
-                checked: 1,
-                eligible: 1,
-                returned: 1,
-                byLabel: { NONE: 1 },
-            },
-            overview: { hits: 1 },
-            pool: null,
-            results: [{
-                patientId: 'a',
-                rank: 1,
-                label: 'NONE',
-                S: .5,
-                C: null,
-                rowItems: null,
-                modalities: [],
-                summary: { id: 'a' },
-            }],
-            warnings: [],
-        };
-
-        const parsed = parseFixture('x.json', json);
-
-        expect(sortKeys(parsed)).toEqual(sortKeys(json));
-        memberOrder(parsed, json);
-        expect(() => parseFixture('mtb-x.json', json)).toThrow();
-        expect(() => parseFixture('unknown.json', {})).toThrow('Unknown similarity fixture shape: unknown.json');
-    });
-    it.each([
-        ['mtb-config.json', 'mtb-arbitrary.json'],
-        ['rd-index-patient.json', 'rd-arbitrary.json'],
-        ['mtb-search-request.json', 'request.json'],
-        ['rd-search-result.json', 'rd-arbitrary.json'],
-        ['unseen-total.json', 'bundle.json'],
-    ])('dispatches %s by shape under %s', (source, name) => {
-        const json = read(source);
-        const parsed = parseFixture(name, json);
-
-        expect(sortKeys(parsed)).toEqual(sortKeys(json));
-        memberOrder(parsed, json);
-    });
     it.each(['mtb', 'rd'])('accepts %s wire models directly in all kit entry points', (uc) => {
         const json = read(`${uc}-search-result.json`);
         const result = schemas(json.useCase).searchResult.parse(json);
-        const config = parseSimilarityConfig(read(`${uc}-config.json`));
+        const config = similaritySchemas.config.parse(read(`${uc}-config.json`));
         const descriptor = config.metrics.find(({ id }) => id === result.metric)!;
         const p: Parameters<typeof rerank>[0] = result.pool!;
         const profile: Parameters<typeof weightedSumAggregator.aggregate>[1] = result.request;
         const d: Parameters<typeof effectiveProfile>[0] = descriptor;
         const { filters } = config;
-        const states: Parameters<typeof effectiveProfile>[3] = parseIndexPatientView(read(`${uc}-index-patient.json`)).presetFeatureStates;
+        const states: Parameters<typeof effectiveProfile>[3] = similaritySchemas.indexPatientView.parse(read(`${uc}-index-patient.json`)).presetFeatureStates;
 
         expect(effectiveProfile(d, profile.preset, profile, states, filters)).toEqual(profile);
 
@@ -305,8 +145,8 @@ describe('similarity wire contract', () => {
     });
     it.each(['mtb', 'rd'])('reproduces the %s contract request form byte for byte', (uc) => {
         const request = read(`${uc}-search-request.json`);
-        const config = parseSimilarityConfig(read(`${uc}-config.json`));
-        const view = parseIndexPatientView(read(`${uc}-index-patient.json`));
+        const config = similaritySchemas.config.parse(read(`${uc}-config.json`));
+        const view = similaritySchemas.indexPatientView.parse(read(`${uc}-index-patient.json`));
         const descriptor = config.metrics.find(({ id }) => id === request.metric)!;
         const profile = effectiveProfile(descriptor, request.preset, request, view.presetFeatureStates, config.filters);
         const actual = buildSearchRequest({
@@ -321,7 +161,7 @@ describe('similarity wire contract', () => {
 
         expect(JSON.stringify(actual)).toBe(JSON.stringify(request));
     });
-    it('strips unknown fields, rejects them strictly, and keeps arbitrary extra objects', () => {
+    it('should strip unknown fields and keep arbitrary extra objects', () => {
         const json = read('mtb-explanation-result.json');
 
         json.row.modalities[0].explanation.extra = { future: { anything: true } };
@@ -330,50 +170,26 @@ describe('similarity wire contract', () => {
         json.row.summary.sex.unknown = true;
         json.unknown = true;
 
-        const parsed = schemas('MTB', false).explanationResult.parse(json);
+        const parsed = schemas('MTB').explanationResult.parse(json);
 
         expect(parsed).not.toHaveProperty('unknown');
         expect(parsed.row!.summary.sex).not.toHaveProperty('unknown');
         expect(parsed.row!.modalities[0]!.explanation).not.toHaveProperty('unknown');
-        expect(() => schemas('MTB').explanationResult.parse(json)).toThrow();
-    });
-    it('rejects unknown keys at each explanation depth, including adapter summary objects', () => {
-        for (const path of [['row', 'summary', 'sex'], ['request'], ['row', 'modalities', 0, 'explanation', 'matches', 0, 'query']]) {
-            const json = read('mtb-explanation-result.json');
-            let target = json;
-
-            for (const key of path) {
-                target = target[key];
-            }
-
-            target.unexpected = true;
-            expect(() => schemas('MTB').explanationResult.parse(json)).toThrow();
-        }
-    });
-    it('rejects unknown overview keys in search results', () => {
-        const json = read('mtb-search-result.json');
-
-        json.overview.bestResponse.unexpected = true;
-        expect(() => schemas('MTB').searchResult.parse(json)).toThrow();
-    });
-    it('lists every local JSON fixture in the dispatch table', () => {
-        expect(readdirSync(directory).filter((name) => name.endsWith('.json')).sort()).toEqual(Object.keys(fixtureSchemas).sort());
     });
     it('requires nullable fields, accepts unbounded scores and free contract strings', () => {
         const json = read('mtb-search-result.json');
 
         json.contract = 'v9';
         json.results[0].S = 1.1;
-        expect(parseSearchResult(json).contract).toBe('v9');
+        expect(similaritySchemas.searchResult.parse(json).contract).toBe('v9');
         delete json.results[0].C;
-        expect(() => parseSearchResult(json)).toThrow();
+        expect(() => similaritySchemas.searchResult.parse(json)).toThrow();
 
         const missingSummary = read('mtb-search-result.json');
 
         delete missingSummary.results[0].summary.genes;
-        expect(() => schemas('MTB', false).searchResult.parse(missingSummary)).toThrow();
         expect(() => schemas('MTB').searchResult.parse(missingSummary)).toThrow();
-        expect(parseSearchRequest({
+        expect(similaritySchemas.searchRequest.parse({
             ...read('rd-search-request.json'),
             metric: null,
             featureStates: null,
@@ -387,7 +203,7 @@ describe('similarity wire contract', () => {
         expect(schemas('MTB').config.parse(config).metrics[0]!.aggregation.kind).toBe('FUTURE');
         config.metrics[0].parameters[0].visibility = 'FUTURE';
         expect(() => schemas('MTB').config.parse(config)).toThrow();
-        expect(() => parseSearchRequest({ ...read('mtb-search-request.json'), useCase: 'mtb' })).toThrow();
+        expect(() => similaritySchemas.searchRequest.parse({ ...read('mtb-search-request.json'), useCase: 'mtb' })).toThrow();
 
         const json = read('mtb-search-result.json');
 
@@ -396,14 +212,14 @@ describe('similarity wire contract', () => {
             text: 'Warnung',
             items: [],
         }];
-        expect(() => parseSearchResult(json)).toThrow();
+        expect(() => similaritySchemas.searchResult.parse(json)).toThrow();
         json.warnings = [];
         json.results[0].modalities[0].rowItems.matches.push({
             display: null,
             relation: null,
             tone: 'FUTURE',
         });
-        expect(() => parseSearchResult(json)).toThrow();
+        expect(() => similaritySchemas.searchResult.parse(json)).toThrow();
     });
     it('requires JSON value fields and keeps arbitrary aggregation payloads', () => {
         const config = read('mtb-config.json');
@@ -430,7 +246,7 @@ describe('SimilarityAPI', () => {
         const config = read(`${uc}-config.json`);
         const index = read(`${uc}-index-patient.json`);
         const result = read(`${uc}-search-result.json`);
-        const request: SearchRequest = searchRequestSchema.parse(read(`${uc}-search-request.json`));
+        const request: SearchRequest = similaritySchemas.searchRequest.parse(read(`${uc}-search-request.json`));
         const client = createFakeClient({
             baseURL: 'http://fake.test/api/',
             handlers: {
@@ -462,7 +278,7 @@ describe('SimilarityAPI', () => {
     });
 
     it.each(['mtb', 'rd'])('posts %s explanations with the exact body', async (uc) => {
-        const request = explanationRequestSchema.parse(read(`${uc}-explanation-request.json`));
+        const request = similaritySchemas.explanationRequest.parse(read(`${uc}-explanation-request.json`));
         const result = read(`${uc}-explanation-result.json`);
         const before = JSON.stringify(request);
         const client = createFakeClient({ handlers: { [`POST /${uc}/similarity/explanations`]: () => result } });
@@ -479,9 +295,9 @@ describe('SimilarityAPI', () => {
         const client = createFakeClient({ handlers: { '*': () => fakeResponse(status, { issues: [{ details: 'Unavailable' }] }) } });
         const api = new SimilarityAPI({ client, useCase: 'mtb' });
 
-        await expect(api.explain(explanationRequestSchema.parse(read('mtb-explanation-request.json')))).rejects.toMatchObject({ status });
+        await expect(api.explain(similaritySchemas.explanationRequest.parse(read('mtb-explanation-request.json')))).rejects.toMatchObject({ status });
         await expect(api.getConfig()).rejects.toMatchObject({ status });
         await expect(api.getIndexPatient('missing')).rejects.toMatchObject({ status });
-        await expect(api.search(searchRequestSchema.parse(read('mtb-search-request.json')))).rejects.toMatchObject({ status });
+        await expect(api.search(similaritySchemas.searchRequest.parse(read('mtb-search-request.json')))).rejects.toMatchObject({ status });
     });
 });

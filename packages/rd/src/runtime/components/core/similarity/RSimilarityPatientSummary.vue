@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { rdSimilaritySummarySchema } from '@dnpm-dip/http-kit';
+import { rdSimilaritySummarySchema } from '../../../domains/similarity/schemas';
 import { DFact } from '@dnpm-dip/vue';
 import { computed } from 'vue';
 

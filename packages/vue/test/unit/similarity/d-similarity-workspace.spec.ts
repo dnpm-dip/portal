@@ -1,3 +1,10 @@
+import { injectStore as injectAuthStore } from '@authup/client-web-kit';
+import { defineComponent, h } from 'vue';
+import DSimilarityEqualizerColumn from '../../../src/components/similarity/DSimilarityEqualizerColumn.vue';
+import DSimilarityIndexStrip from '../../../src/components/similarity/DSimilarityIndexStrip.vue';
+import DSimilarityRadar from '../../../src/components/similarity/DSimilarityRadar.vue';
+import DSimilarityResultRow from '../../../src/components/similarity/DSimilarityResultRow.vue';
+import DSimilarityStatusBar from '../../../src/components/similarity/DSimilarityStatusBar.vue';
 import { 
     afterEach, 
     describe, 
@@ -9,15 +16,10 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils';
 import { SimilarityAPI } from '@dnpm-dip/http-kit';
 import { createFakeClient, fakeResponse } from '@dnpm-dip/http-kit/testing';
 import { mountComponent } from '../../../src/testing';
-import {
-    DSimilarityEqualizerColumn,
-    DSimilarityIndexStrip,
-    DSimilarityRadar,
-    DSimilarityResultRow,
-    DSimilarityStatusBar,
-    DSimilarityWorkspace,
-} from '../../../src/components/similarity';
-import { createSimilarityWorkspaceStore, injectSimilarityWorkspaceStore } from '../../../src/stores/similarity-workspace';
+import { DSimilarityWorkspace } from '../../../src/components/similarity';
+import { createSimilarityWorkspaceStore } from '../../../src/stores/similarity-workspace/module';
+import { injectSimilarityWorkspaceStore } from '../../../src/stores/similarity-workspace/singleton';
+
 import { apiFor, cases } from './helpers';
 
 enableAutoUnmount(afterEach);
@@ -389,4 +391,33 @@ describe('similarity workspace store', () => {
         expect(store.message.value).toBe('Die Suche konnte nicht ausgeführt werden.');
         expect(store.message.value).not.toContain('ersetzt');
     });
+});
+
+it('should clear workspace data and cached availability when authentication ends', async () => {
+    const { api } = apiFor(sample);
+    let auth!: ReturnType<typeof injectAuthStore>;
+    const host = defineComponent({ setup: () => () => h('div') });
+    const { wrapper, pinia } = mountComponent(host, {}, {}, {
+        onApp(app) {
+            auth = injectAuthStore(undefined, app);
+        },
+    });
+    const store = injectSimilarityWorkspaceStore(wrapper.vm.$.appContext.app)(pinia);
+
+    auth.accessToken = 'session-token';
+    await store.load(api, 'MTB', sample.view.patientId);
+    await store.openComparison(store.result!.results[0]!);
+    expect(store.availability.MTB).toBe('yes');
+    expect(store.result).not.toBeNull();
+    expect(store.comparison).not.toBeNull();
+
+    await auth.logout({ revoke: false });
+
+    expect(store.result).toBeNull();
+    expect(store.view).toBeNull();
+    expect(store.profile).toBeNull();
+    expect(store.comparison).toBeNull();
+    expect(store.availability).toEqual({});
+    await store.ensureConfig(api, 'MTB');
+    expect(api.getConfig).toHaveBeenCalledTimes(2);
 });

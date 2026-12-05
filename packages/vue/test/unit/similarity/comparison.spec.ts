@@ -7,7 +7,6 @@ import {
 import { flushPromises } from '@vue/test-utils';
 import type { ExplanationResult } from '@dnpm-dip/http-kit';
 import { buildExplanationRequest } from '@dnpm-dip/kit';
-import * as httpKit from '@dnpm-dip/http-kit';
 import { createSimilarityRegistry } from '../../../src/components/similarity/registry';
 import { createSimilarityWorkspaceStore } from '../../../src/stores/similarity-workspace/module';
 import { apiFor, cases } from './helpers';
@@ -205,37 +204,6 @@ describe.each(cases)('G1.8/G1.17 comparison $name', (fixture) => {
         expect(store.comparison.value?.explained?.patientId).toBe(second.patientId);
         expect(store.comparison.value?.status).toBe('ready');
     });
-    it('opens the clicked row with an error when parsing its request fails', async () => {
-        const {
-            store,
-            api,
-            row,
-            response,
-        } = await setup();
-        const held = Promise.withResolvers<ExplanationResult>();
-
-        api.explain.mockReturnValueOnce(held.promise);
-
-        const opening = store.openComparison(row);
-        const previous = store.comparison.value!;
-        const second = { ...row, patientId: 'second-candidate' };
-        const parser = vi.spyOn(httpKit, 'parseExplanationRequest').mockImplementation(() => {
-            throw new Error('Invalid request');
-        });
-
-        try {
-            await store.openComparison(second);
-            expect(store.comparison.value?.row.patientId).toBe(second.patientId);
-            expect(store.comparison.value?.status).toBe('error');
-            expect(store.comparison.value?.message).toContain('Der Vergleich konnte nicht geladen werden.');
-            expect(previous.status).toBe('loading');
-            held.resolve(response); await opening;
-            expect(store.comparison.value?.row.patientId).toBe(second.patientId);
-            expect(store.comparison.value?.status).toBe('error');
-        } finally {
-            parser.mockRestore();
-        }
-    });
     it('opens an error for the clicked row when the search context is missing', async () => {
         const { store, row } = await setup();
 
@@ -350,7 +318,9 @@ describe.each(cases.filter((fixture) => fixture.result.pool))('G1.8/G1.17 local 
         result.pool!.entries.push(entrant);
         result.results = result.results.filter((r) => r.patientId !== entrant.patientId);
 
-        const aggregator = registry.aggregators.get(fixture.descriptor.aggregation.kind);
+        const aggregator = { ...registry.aggregators.get(fixture.descriptor.aggregation.kind) };
+
+        vi.spyOn(registry.aggregators, 'get').mockReturnValue(aggregator);
 
         vi.spyOn(aggregator, 'needsRequery').mockReturnValue(false);
 

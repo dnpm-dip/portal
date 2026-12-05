@@ -28,8 +28,7 @@ export function createAggregatorRegistry(): AggregatorRegistry {
         },
     };
 
-    // Each registry owns its built-in entry as well as all custom entries.
-    registry.register({ ...weightedSumAggregator });
+    registry.register(weightedSumAggregator);
 
     return registry;
 }

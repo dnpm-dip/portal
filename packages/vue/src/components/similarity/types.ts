@@ -25,7 +25,6 @@ export type SimilarityOverviewScope = {
     variant: SimilarityVariant
 };
 export type SimilarityWorkspaceSlots = {
-    patient?: (scope: SimilarityPatientScope) => unknown,
-    summary?: (scope: SimilarityRowScope) => unknown,
+    summary?: (scope: SimilarityPatientScope) => unknown,
     overview?: (scope: SimilarityOverviewScope) => unknown
 };

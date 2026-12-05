@@ -97,24 +97,23 @@ export default defineComponent({
                     {{ record.patient.id }}
                 </p>
             </div>
-            <div class="ms-auto flex gap-1">
-                <DSimilarityEntryButton
-                    :api="similarity"
-                    use-case="RD"
-                    :patient-id="record.patient.id"
-                    :managing-site="record.patient.managingSite"
-                />
-                <VCButton
-                    :as="NuxtLink"
-                    :to="'/rd/query/'+ entity.id + '/patients'"
-                    size="sm"
-                    color="neutral"
-                    variant="soft"
-                >
-                    <VCIcon name="fa6-solid:arrow-left" />
-                    Zu den Patienten
-                </VCButton>
-            </div>
+            <VCButton
+                :as="NuxtLink"
+                :to="'/rd/query/'+ entity.id + '/patients'"
+                size="sm"
+                color="neutral"
+                variant="soft"
+                class="ms-auto"
+            >
+                <VCIcon name="fa6-solid:arrow-left" />
+                Zu den Patienten
+            </VCButton>
+            <DSimilarityEntryButton
+                :api="similarity"
+                use-case="RD"
+                :patient-id="record.patient.id"
+                :managing-site="record.patient.managingSite"
+            />
         </header>
 
         <div class="mb-3">

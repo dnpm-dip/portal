@@ -12,7 +12,7 @@ import { fakeResponse } from '@dnpm-dip/http-kit/testing';
 import MQueryPatientMatch from '../../../src/runtime/components/core/query-patient/MQueryPatientMatch.vue';
 import PatientPage from '../../../src/runtime/pages/query/[id]/patients/[patientId].vue';
 import { mountModuleComponent } from '../../utils';
-import config from '../../fixtures/similarity/mtb-config.json';
+import config from '@similarity-fixtures/mtb-config.json';
 
 enableAutoUnmount(afterEach);
 

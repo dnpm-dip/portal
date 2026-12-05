@@ -4,29 +4,24 @@ import type {
     SearchRequest,
     SearchResult,
 } from '@dnpm-dip/http-kit';
-import {
-    parseExplanationResult,
-    parseIndexPatientView,
-    parseSearchResult,
-    parseSimilarityConfig,
-} from '@dnpm-dip/http-kit';
+import { similaritySchemas } from '@dnpm-dip/http-kit';
 import { effectiveProfile } from '@dnpm-dip/kit';
 import { vi } from 'vitest';
 import { createFakeClient } from '@dnpm-dip/http-kit/testing';
-import mtbConfig from '../../fixtures/similarity/mtb-config.json';
-import mtbView from '../../fixtures/similarity/mtb-index-patient.json';
-import mtbResult from '../../fixtures/similarity/mtb-search-result.json';
-import rdConfig from '../../fixtures/similarity/rd-config.json';
-import rdView from '../../fixtures/similarity/rd-index-patient.json';
-import rdResult from '../../fixtures/similarity/rd-search-result.json';
-import toyResult from '../../fixtures/similarity/mtb-search-result-toy.json';
-import total from '../../fixtures/similarity/unseen-total.json';
-import empty from '../../fixtures/similarity/unseen-empty.json';
+import mtbConfig from '@similarity-fixtures/mtb-config.json';
+import mtbView from '@similarity-fixtures/mtb-index-patient.json';
+import mtbResult from '@similarity-fixtures/mtb-search-result.json';
+import rdConfig from '@similarity-fixtures/rd-config.json';
+import rdView from '@similarity-fixtures/rd-index-patient.json';
+import rdResult from '@similarity-fixtures/rd-search-result.json';
+import toyResult from '@similarity-fixtures/mtb-search-result-toy.json';
+import total from '@similarity-fixtures/unseen-total.json';
+import empty from '@similarity-fixtures/unseen-empty.json';
 
-import mtbExplanation from '../../fixtures/similarity/mtb-explanation-result.json';
-import rdExplanation from '../../fixtures/similarity/rd-explanation-result.json';
-import totalExplanation from '../../fixtures/similarity/unseen-total-explanation.json';
-import emptyExplained from '../../fixtures/similarity/unseen-empty-explanation.json';
+import mtbExplanation from '@similarity-fixtures/mtb-explanation-result.json';
+import rdExplanation from '@similarity-fixtures/rd-explanation-result.json';
+import totalExplanation from '@similarity-fixtures/unseen-total-explanation.json';
+import emptyExplained from '@similarity-fixtures/unseen-empty-explanation.json';
 
 const toyView = {
     ...mtbView,
@@ -91,15 +86,15 @@ export const cases = [
         explained: emptyExplained,
     },
 ].map((c) => {
-    const config = parseSimilarityConfig(c.config);
-    const view = parseIndexPatientView(c.view);
+    const config = similaritySchemas.config.parse(c.config);
+    const view = similaritySchemas.indexPatientView.parse(c.view);
 
     return {
         name: c.name,
         config,
         view,
-        result: parseSearchResult(c.result),
-        explained: parseExplanationResult(c.explained),
+        result: similaritySchemas.searchResult.parse(c.result),
+        explained: similaritySchemas.explanationResult.parse(c.explained),
         descriptor: config.metrics.find((m) => m.id === view.metric)!,
     };
 });

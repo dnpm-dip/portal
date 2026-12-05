@@ -3,7 +3,6 @@ import type {
     Counts,
     MetricDescriptor,
     ParameterSpec,
-    Warning,
 } from '@dnpm-dip/http-kit';
 
 defineProps<{
@@ -11,7 +10,6 @@ defineProps<{
     filters?: ParameterSpec[],
     parameters?: Record<string, unknown>,
     descriptor?: MetricDescriptor,
-    warnings: Warning[],
     reason?: string,
     status?: string,
     message?: string

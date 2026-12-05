@@ -1,18 +1,16 @@
+import DSimilarityCompare from '../../../src/components/similarity/DSimilarityCompare.vue';
+import DSimilarityEqualizerColumn from '../../../src/components/similarity/DSimilarityEqualizerColumn.vue';
+import DSimilarityGenericExplanation from '../../../src/components/similarity/DSimilarityGenericExplanation.vue';
+import DSimilarityParameterPanel from '../../../src/components/similarity/DSimilarityParameterPanel.vue';
+import DSimilarityResultRow from '../../../src/components/similarity/DSimilarityResultRow.vue';
+import DSimilarityRowItems from '../../../src/components/similarity/DSimilarityRowItems.vue';
+import DSimilarityStatusBar from '../../../src/components/similarity/DSimilarityStatusBar.vue';
 import { expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import { mountComponent } from '../../../src/testing';
 import { useSimilarityWorkspaceStore } from '../../../src/stores/similarity-workspace';
 import type { SimilarityWorkspaceStore } from '../../../src/stores/similarity-workspace';
-import {
-    DSimilarityCompare,
-    DSimilarityEqualizerColumn,
-    DSimilarityGenericExplanation,
-    DSimilarityParameterPanel,
-    DSimilarityResultRow,
-    DSimilarityRowItems,
-    DSimilarityStatusBar,
-    DSimilarityWorkspace,
-} from '../../../src/components/similarity';
+import { DSimilarityWorkspace } from '../../../src/components/similarity';
 import { apiFor, cases, comparisonFor } from './helpers';
 
 const sample = cases[0];

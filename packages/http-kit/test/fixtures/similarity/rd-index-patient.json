@@ -4,8 +4,7 @@
   "patientId": "RD-Q1",
   "metric": "dip-rd-v0",
   "resources": {
-    "hpo": "2026-09-01",
-    "hgnc": "record-display"
+    "hpo": "2026-09-01"
   },
   "defaultPreset": "MATCHMAKING",
   "request": {

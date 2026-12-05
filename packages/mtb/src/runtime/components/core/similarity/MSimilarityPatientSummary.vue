@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mtbSimilaritySummarySchema } from '@dnpm-dip/http-kit';
+import { mtbSimilaritySummarySchema } from '../../../domains/similarity/schemas';
 import { computed } from 'vue';
 
 const props = withDefaults(defineProps<{ summary: unknown, variant?: 'compact' | 'full' }>(), { variant: 'full' });

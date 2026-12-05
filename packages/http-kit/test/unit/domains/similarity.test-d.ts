@@ -5,7 +5,8 @@ import type {
     rerank,
     weightedSumAggregator,
 } from '@dnpm-dip/kit';
-import { createSimilaritySchemas, mtbSimilarityOverviewSchema, mtbSimilaritySummarySchema } from '../../../src';
+import { createSimilaritySchemas } from '../../../src';
+import { mtbSimilarityOverviewSchema, mtbSimilaritySummarySchema } from '../../../../mtb/src/runtime/domains/similarity/schemas';
 import type {
     IndexPatientView,
     MetricDescriptor,
@@ -27,7 +28,6 @@ it('accepts transport types at kit boundaries and returns an API-compatible requ
     const _set = createSimilaritySchemas({
         summary: mtbSimilaritySummarySchema,
         overview: mtbSimilarityOverviewSchema,
-        strict: true,
     });
     type TypedResult = ReturnType<typeof _set.searchResult.parse>;
     expectTypeOf<TypedResult['results'][number]['summary']['ageBand']>().toEqualTypeOf<null>();

@@ -100,7 +100,6 @@ function pointer(event: MouseEvent) {
             class="text-sm text-fg-muted"
             :title="presetText"
         >{{ presetText }}</span>
-        <slot />
     </div>
 </template>
 

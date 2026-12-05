@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { fixtures } from './fixtures';
 import { describe, expect, it } from 'vitest';
 import { buildExplanationRequest, buildSearchRequest, similarityContract } from '../../../src';
 
 function read(name: string) {
-    return JSON.parse(readFileSync(new URL(`../../../../http-kit/test/fixtures/similarity/${name}.json`, import.meta.url), 'utf8'));
+    return fixtures[name];
 }
 
 describe('explanation request form', () => {

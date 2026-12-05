@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { marker } from './utils';
 import type { RowItems } from '@dnpm-dip/http-kit';
 import {
     computed,
@@ -78,25 +79,7 @@ watch(collections, async () => {
 function hiddenInRow(collection: number, index: number) {
     return collections.value.slice(0, collection).reduce((sum, entries) => sum + entries.length, 0) + index >= visibleCount.value;
 }
-function marker(tone: string) {
-    if (tone === 'CONFLICT') {
-        return '⚠ Widerspruch: ';
-    }
 
-    if (tone === 'WARN') {
-        return '⚠ Hinweis: ';
-    }
-
-    if (tone === 'EXACT') {
-        return '= ';
-    }
-
-    if (tone === 'PARTIAL') {
-        return '≈ ';
-    }
-
-    return '';
-}
 </script>
 <template>
     <div

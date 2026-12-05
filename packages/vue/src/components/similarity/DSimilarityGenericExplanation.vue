@@ -1,20 +1,20 @@
 <script setup lang="ts">
+import { marker, numberText } from './utils';
 import type { Explanation } from '@dnpm-dip/http-kit';
 import { computed } from 'vue';
 
 const props = defineProps<{
-    explanation: Explanation,
-    nested?: boolean
+    explanation: Explanation
 }>();
 function feature(ref: { display: string, code: string | null } | null) {
     return ref ? `${ref.display}${ref.code !== null && ref.code !== ref.display ? ` (${ref.code})` : ''}` : '–';
 }
 function score(value: number | null) {
-    return value !== null ? `Teilwert ${value.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '';
+    return value !== null ? `Teilwert ${numberText(value)}` : '';
 }
 const oneSided = computed(() => props.explanation.matches.filter((m) => !m.query || !m.candidate));
 const collections = computed(() => [
-    props.explanation.matches.filter((m) => props.nested || (m.query && m.candidate)).map((m) => ({
+    props.explanation.matches.filter((m) => m.query && m.candidate).map((m) => ({
         group: m.group,
         tone: m.relation?.tone ?? 'NONE',
         text: `${feature(m.query)} / ${feature(m.candidate)}${m.relation ? ` · ${m.relation.text}` : ''}`,
@@ -36,25 +36,7 @@ const collections = computed(() => [
         detail: '',
     })),
 ]);
-function marker(tone: string) {
-    if (tone === 'CONFLICT') {
-        return '⚠ Widerspruch: ';
-    }
 
-    if (tone === 'WARN') {
-        return '⚠ Hinweis: ';
-    }
-
-    if (tone === 'EXACT') {
-        return '= ';
-    }
-
-    if (tone === 'PARTIAL') {
-        return '≈ ';
-    }
-
-    return '';
-}
 </script>
 <template>
     <div
@@ -85,7 +67,7 @@ function marker(tone: string) {
                     >{{ item.detail }}</span>
                 </span>
             </template>
-            <template v-if="collection === 0 && !nested">
+            <template v-if="collection === 0">
                 <details
                     v-for="side in (['query', 'candidate'] as const).filter((side) => oneSided.some((m) => m[side]))"
                     :key="side"

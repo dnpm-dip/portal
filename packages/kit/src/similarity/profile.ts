@@ -11,11 +11,11 @@ export function normalizeParameterValue(spec: KitParameter, value: unknown): unk
 }
 
 /** Canonical states for known query features; ON entries are omitted. */
-export function canonicalSimilarityFeatureStates(states: Record<string, string>, queryFeatures?: readonly { id: string }[]) {
+export function canonicalSimilarityFeatureStates(states: Record<string, string>, queryFeatures?: readonly { id: string }[]): Record<string, 'MUST' | 'IGNORE'> {
     const ids = queryFeatures ? new Set(queryFeatures.map(({ id }) => id)) : undefined;
 
     return Object.fromEntries(Object.keys(states).sort(compareSimilarityIds)
-        .filter((id) => (!ids || ids.has(id)) && (states[id] === 'MUST' || states[id] === 'IGNORE')).map((id) => [id, states[id]!]));
+        .filter((id) => (!ids || ids.has(id)) && (states[id] === 'MUST' || states[id] === 'IGNORE')).map((id) => [id, states[id] as 'MUST' | 'IGNORE']));
 }
 
 /** Preset defaults are patient-dependent. Adopt result.request after every response.

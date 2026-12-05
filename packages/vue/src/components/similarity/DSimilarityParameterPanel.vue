@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { Constraint, MetricDescriptor, ParameterSpec } from '@dnpm-dip/http-kit';
+import type { MetricDescriptor, ParameterSpec } from '@dnpm-dip/http-kit';
 import { similarityJsonEqual } from '@dnpm-dip/kit';
-import { computed } from 'vue';
+import { computed, defineComponent, h } from 'vue';
 import { VCIcon } from '@vuecs/icon';
 import { injectSimilarityRegistry } from './registry';
 import { similarityColor, similarityIcon } from './icons';
@@ -12,9 +12,7 @@ const props = defineProps<{
     parameters: Record<string, unknown>,
     preset?: Record<string, unknown>,
     filters?: ParameterSpec[],
-    filterConstraints?: Constraint[],
-    queryAssessable?: Record<string, boolean>,
-    constraintTexts?: string[]
+    queryAssessable?: Record<string, boolean>
 }>();
 const emit = defineEmits<{ 'update:parameter': [id: string, value: unknown] }>();
 const registry = injectSimilarityRegistry();
@@ -31,17 +29,6 @@ const rest = computed(() => [
 ]);
 const advanced = computed(() => props.descriptor.parameters.filter((p) => p.visibility === 'ADVANCED' && p.kind !== 'STRING_LIST'));
 function update(spec: ParameterSpec, value: unknown) {
-    const weights = props.descriptor.aggregation.stepWeights;
-
-    if (spec.kind === 'WEIGHT_STEP' && props.descriptor.aggregation.kind === 'WEIGHTED_SUM' && weights) {
-        const total = props.descriptor.parameters.filter((p) => p.kind === 'WEIGHT_STEP')
-            .reduce((sum, p) => sum + (weights[Number(p.id === spec.id ? value : props.parameters[p.id])] ?? 0), 0);
-
-        if (total === 0) {
-            return;
-        }
-    }
-
     emit('update:parameter', spec.id, value);
 }
 function modalityControls(id: string) {
@@ -64,6 +51,20 @@ function share(id: string) {
 function disabled(spec: ParameterSpec) {
     return !!spec.enabledWhen && similarityJsonEqual(props.parameters[spec.enabledWhen.parameter], spec.enabledWhen.notEquals);
 }
+const ParameterControl = defineComponent({
+    props: { spec: { type: Object as () => ParameterSpec, required: true } },
+    setup(control) {
+        return () => h('div', [
+            h(registry.controls.get(control.spec.kind), {
+                spec: control.spec,
+                value: props.parameters[control.spec.id],
+                disabled: disabled(control.spec),
+                'onUpdate:value': (value: unknown) => update(control.spec, value),
+            }),
+            control.spec.description ? h('p', { class: 'text-xs text-fg-muted' }, control.spec.description) : null,
+        ]);
+    },
+});
 </script>
 <template>
     <section
@@ -83,19 +84,7 @@ function disabled(spec: ParameterSpec) {
                 :key="spec.id"
                 class="py-1"
             >
-                <component
-                    :is="registry.controls.get(spec.kind)"
-                    :spec="spec"
-                    :value="parameters[spec.id]"
-                    :disabled="disabled(spec)"
-                    @update:value="update(spec, $event)"
-                />
-                <p
-                    v-if="spec.description"
-                    class="text-xs text-fg-muted"
-                >
-                    {{ spec.description }}
-                </p>
+                <ParameterControl :spec="spec" />
             </div>
         </details>
         <h2
@@ -172,19 +161,7 @@ function disabled(spec: ParameterSpec) {
                         v-for="spec in modalityControls(modality.id)"
                         :key="spec.id"
                     >
-                        <component
-                            :is="registry.controls.get(spec.kind)"
-                            :spec="spec"
-                            :value="parameters[spec.id]"
-                            :disabled="disabled(spec)"
-                            @update:value="update(spec, $event)"
-                        />
-                        <p
-                            v-if="spec.description"
-                            class="text-xs text-fg-muted"
-                        >
-                            {{ spec.description }}
-                        </p>
+                        <ParameterControl :spec="spec" />
                     </div>
                 </div>
             </section>
@@ -202,19 +179,7 @@ function disabled(spec: ParameterSpec) {
                     v-for="spec in rest"
                     :key="spec.id"
                 >
-                    <component
-                        :is="registry.controls.get(spec.kind)"
-                        :spec="spec"
-                        :value="parameters[spec.id]"
-                        :disabled="disabled(spec)"
-                        @update:value="update(spec, $event)"
-                    />
-                    <p
-                        v-if="spec.description"
-                        class="text-xs text-fg-muted"
-                    >
-                        {{ spec.description }}
-                    </p>
+                    <ParameterControl :spec="spec" />
                 </div>
             </div>
         </details>
@@ -230,19 +195,7 @@ function disabled(spec: ParameterSpec) {
                     v-for="spec in advanced"
                     :key="spec.id"
                 >
-                    <component
-                        :is="registry.controls.get(spec.kind)"
-                        :spec="spec"
-                        :value="parameters[spec.id]"
-                        :disabled="disabled(spec)"
-                        @update:value="update(spec, $event)"
-                    />
-                    <p
-                        v-if="spec.description"
-                        class="text-xs text-fg-muted"
-                    >
-                        {{ spec.description }}
-                    </p>
+                    <ParameterControl :spec="spec" />
                 </div>
             </div>
         </details>

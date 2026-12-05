@@ -74,7 +74,7 @@ export type KitExplanationRequest = {
     metric: string,
     preset: string,
     parameters: Record<string, unknown>,
-    featureStates: Record<string, string>,
+    featureStates?: Record<string, 'MUST' | 'IGNORE'>,
     minLabel: string,
     limit: number,
     rerank: Record<string, unknown>,

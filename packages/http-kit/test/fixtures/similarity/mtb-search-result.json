@@ -75,7 +75,7 @@
     {
       "id": "bio:msi",
       "modality": "biomarker",
-      "display": "MSI stabil",
+      "display": "MSI Stabil",
       "group": null,
       "state": "ON",
       "active": true,
@@ -85,7 +85,7 @@
     {
       "id": "bio:tmb",
       "modality": "biomarker",
-      "display": "TMB hoch",
+      "display": "TMB Hoch",
       "group": null,
       "state": "ON",
       "active": true,
@@ -162,7 +162,7 @@
           "facts": [],
           "notes": [
             {
-              "text": "hoch: gleiche Variante KRAS G12C; Entität gleiche Kategorie (C34)",
+              "text": "hoch: gleiche Variante KRAS G12C; Entität gleicher Dreisteller (C34)",
               "tone": "INFO"
             }
           ]
@@ -294,7 +294,7 @@
           "facts": [],
           "notes": [
             {
-              "text": "gering: passende Entität: gleiche Kategorie (C34)",
+              "text": "gering: passende Entität: gleicher Dreisteller (C34)",
               "tone": "INFO"
             }
           ]
@@ -449,7 +449,7 @@
         "facts": [],
         "notes": [
           {
-            "text": "hoch: gleiche Variante KRAS G12C; Entität gleiche Kategorie (C34)",
+            "text": "hoch: gleiche Variante KRAS G12C; Entität gleicher Dreisteller (C34)",
             "tone": "INFO"
           }
         ]
@@ -581,7 +581,7 @@
         "facts": [],
         "notes": [
           {
-            "text": "gering: passende Entität: gleiche Kategorie (C34)",
+            "text": "gering: passende Entität: gleicher Dreisteller (C34)",
             "tone": "INFO"
           }
         ]

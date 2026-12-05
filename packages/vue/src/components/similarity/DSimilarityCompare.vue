@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { numberText } from './utils';
 import type { MetricDescriptor } from '@dnpm-dip/http-kit';
 import {
     computed,
@@ -142,7 +143,7 @@ function keyboard(event: KeyboardEvent) {
             <p class="flex flex-wrap items-center gap-1 text-sm">
                 <DSimilarityLabel :label="descriptor.labels.find((l) => l.id === comparison.row.label)" />
                 · Rang {{ comparison.row.rank }} · Rangwert
-                {{ comparison.row.S.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+                {{ numberText(comparison.row.S) }}
             </p>
             <section v-if="comparison.status === 'ready' && comparison.explained?.explanation">
                 <h3 class="section-label">

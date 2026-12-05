@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { mtbSimilarityOverviewSchema } from '@dnpm-dip/http-kit';
-import type { Counts } from '@dnpm-dip/http-kit';
+import { mtbSimilarityOverviewSchema } from '../../../domains/similarity/schemas';
 import { computed, useId } from 'vue';
 
 const responseHeading = useId();
 const props = withDefaults(defineProps<{
     overview: unknown,
-    counts: Counts,
+   
     variant?: 'compact' | 'full'
 }>(), { variant: 'full' });
 const data = computed(() => {
@@ -26,7 +25,7 @@ const compact = computed(() => {
 const responses = computed(() => {
     const d = data.value;
 
-    return `Bestes Ansprechen: ${['CR', 'PR', 'MR', 'SD', 'PD'].map((code) => `${code} ${d?.bestResponse?.[code as keyof typeof d.bestResponse] ?? '–'}`).join(' · ')} · objektives Ansprechen (CR/PR): ${d?.responders ?? '–'}`;
+    return `Bestes Ansprechen: ${Object.entries(d?.bestResponse ?? {}).map(([code, count]) => `${code} ${count}`).join(' · ')} · objektives Ansprechen (CR/PR): ${d?.responders ?? '–'}`;
 });
 </script>
 <template>

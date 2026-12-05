@@ -6,14 +6,14 @@ import {
 } from 'vitest';
 import { enableAutoUnmount } from '@vue/test-utils';
 import type { DOMWrapper } from '@vue/test-utils';
-import { DSimilarityStatusBar } from '@dnpm-dip/vue';
+import DSimilarityStatusBar from '../../../../vue/src/components/similarity/DSimilarityStatusBar.vue';
 import MSimilarityPatientSummary from '../../../src/runtime/components/core/similarity/MSimilarityPatientSummary.vue';
 import MSimilarityOverview from '../../../src/runtime/components/core/similarity/MSimilarityOverview.vue';
 import { mountModuleComponent } from '../../utils';
-import config from '../../fixtures/similarity/mtb-config.json';
-import view from '../../fixtures/similarity/mtb-index-patient.json';
-import result from '../../fixtures/similarity/mtb-search-result.json';
-import toy from '../../fixtures/similarity/mtb-search-result-toy.json';
+import config from '@similarity-fixtures/mtb-config.json';
+import view from '@similarity-fixtures/mtb-index-patient.json';
+import result from '@similarity-fixtures/mtb-search-result.json';
+import toy from '@similarity-fixtures/mtb-search-result-toy.json';
 
 enableAutoUnmount(afterEach);
 

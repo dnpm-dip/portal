@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { numberText } from './utils';
 import type { CompactRow, MetricDescriptor } from '@dnpm-dip/http-kit';
 import { computed } from 'vue';
 import { VCButton } from '@vuecs/button';
@@ -27,9 +28,7 @@ const modalities = computed(() => props.descriptor.modalities.map((m, i) => ({
     score: props.row.modalities.find((s) => s.modality === m.id),
 })));
 const weighted = computed(() => props.row.modalities.filter((m) => (m.w ?? m.step ?? 0) > 0));
-function numberText(value: number, digits = 2) {
-    return value.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-}
+
 function scoreText(score: number) {
     return props.descriptor.modalityScale.kind === 'PERCENTILE' ? `${numberText(score, 1)} %` : numberText(score);
 }
@@ -48,7 +47,6 @@ function modalityTitle(score: CompactRow['modalities'][number] | undefined) {
 <template>
     <article
         class="similarity-row entity-card min-w-0 px-2 py-1"
-        :data-score="row.S"
     >
         <div class="flex flex-wrap items-center gap-2">
             <span :title="`Rangwert ${numberText(row.S)}`">Rangwert {{ numberText(row.S) }}</span>
@@ -88,7 +86,6 @@ function modalityTitle(score: CompactRow['modalities'][number] | undefined) {
                 :key="modality.id"
                 class="min-w-0 text-xs"
                 :class="{ 'text-fg-muted': modality.score?.w === 0 || modality.score?.step === 0 }"
-                :style="{ '--similarity-color': similarityColor(modality.i) }"
             >
                 <div class="modality-caption">
                     <span class="min-w-0 truncate">

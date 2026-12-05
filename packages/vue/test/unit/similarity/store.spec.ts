@@ -67,7 +67,10 @@ describe.each(cases)('G1.8 store $name', (fixture) => {
             return;
         }
 
-        const aggregator = registry.aggregators.get(fixture.descriptor.aggregation.kind);
+        const aggregator = { ...registry.aggregators.get(fixture.descriptor.aggregation.kind) };
+
+        vi.spyOn(registry.aggregators, 'get').mockReturnValue(aggregator);
+
         const decision = vi.spyOn(aggregator, 'needsRequery').mockReturnValue(false);
 
         await store.setParameter(weight.id, 1);
@@ -304,7 +307,10 @@ it('G1.8 a weight change cannot reuse a pool with pending non-weight changes', a
     } = setup();
 
     await store.load(api, 'MTB', fixture.view.patientId);
-    vi.spyOn(registry.aggregators.get('WEIGHTED_SUM'), 'needsRequery').mockReturnValue(false);
+
+    const aggregator = { ...registry.aggregators.get('WEIGHTED_SUM'), needsRequery: () => false };
+
+    vi.spyOn(registry.aggregators, 'get').mockReturnValue(aggregator);
 
     const deferred = Promise.withResolvers<SearchResult>();
 
@@ -318,8 +324,8 @@ it('G1.8 a weight change cannot reuse a pool with pending non-weight changes', a
     expect(store.profile.value!.limit).toBe(9);
 });
 it('G1.17 request bytes reproduce the contract parameter and preset examples', async () => {
-    const mtbRequest = (await import('../../fixtures/similarity/mtb-search-request.json')).default;
-    const rdRequest = (await import('../../fixtures/similarity/rd-search-request.json')).default;
+    const mtbRequest = (await import('@similarity-fixtures/mtb-search-request.json')).default;
+    const rdRequest = (await import('@similarity-fixtures/rd-search-request.json')).default;
     const mtb = setup();
 
     await mtb.store.load(mtb.api, 'MTB', mtb.fixture.view.patientId);

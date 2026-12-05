@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import RQueryPatientMatch from '../../../src/runtime/components/core/RQueryPatientMatch.vue';
 import type { PatientMatch } from '../../../src/runtime/domains';
 import { mountModuleComponent } from '../../utils';
-import config from '../../fixtures/similarity/rd-config.json';
+import config from '@similarity-fixtures/rd-config.json';
 
 function createPatientMatch(extra: Partial<PatientMatch> = {}) : PatientMatch {
     return {

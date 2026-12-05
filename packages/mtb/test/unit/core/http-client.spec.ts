@@ -6,9 +6,9 @@ import {
     provideHTTPClient,
 } from '../../../src/runtime/core/http-client';
 import { createModuleClient } from '../../utils';
-import config from '../../fixtures/similarity/mtb-config.json';
-import view from '../../fixtures/similarity/mtb-index-patient.json';
-import result from '../../fixtures/similarity/mtb-search-result.json';
+import config from '@similarity-fixtures/mtb-config.json';
+import view from '@similarity-fixtures/mtb-index-patient.json';
+import result from '@similarity-fixtures/mtb-search-result.json';
 
 const Probe = defineComponent({
     setup() {

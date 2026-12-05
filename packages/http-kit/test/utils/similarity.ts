@@ -3,7 +3,7 @@ import type {
     Explanation, 
     Row, 
     RowItems, 
-} from './types';
+} from '../../src/domains/similarity/types';
 
 function toRowItems(explanation: Explanation): RowItems {
     return {

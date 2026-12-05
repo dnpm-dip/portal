@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { featureStateText } from './utils';
 import type { FeatureState, MetricDescriptor, QueryFeature } from '@dnpm-dip/http-kit';
 import { VCIcon } from '@vuecs/icon';
 import {
@@ -100,14 +101,7 @@ watch(() => props.features, async () => {
 
 const emit = defineEmits<{ 'update:state': [id: string, state: FeatureState] }>();
 function stateText(id: string) {
-    const state = props.states[id] ?? 'ON';
-    const labels: Record<string, string> = {
-        ON: 'berücksichtigt',
-        MUST: 'muss übereinstimmen',
-        IGNORE: 'nicht berücksichtigt',
-    };
-
-    return labels[state] ?? state;
+    return featureStateText(props.states[id] ?? 'ON');
 }
 const groups = computed(() => {
     const ordered = [...props.descriptor.modalities.map((m) => ({ id: m.id as string | null, label: m.label })), { id: null, label: '' }];
@@ -193,7 +187,7 @@ const groups = computed(() => {
                 :aria-checked="(states[menu] ?? 'ON') === state"
                 @click="select(state)"
             >
-                {{ state === 'ON' ? 'berücksichtigen' : state === 'MUST' ? 'muss übereinstimmen' : 'nicht berücksichtigen' }}
+                {{ featureStateText(state, true) }}
             </button>
         </div>
         <button

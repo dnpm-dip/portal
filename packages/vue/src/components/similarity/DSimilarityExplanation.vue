@@ -21,13 +21,7 @@ const renderer = computed(() => registry.renderers.find(props.descriptor.id, pro
         :descriptor="descriptor"
         :row="row"
         :modality="modality ?? null"
-    >
-        <template #fallback>
-            <DSimilarityGenericExplanation
-                :explanation="explanation"
-            />
-        </template>
-    </component>
+    />
     <DSimilarityGenericExplanation
         v-else
         :explanation="explanation"

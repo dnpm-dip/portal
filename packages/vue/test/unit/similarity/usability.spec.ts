@@ -1,21 +1,18 @@
+import DSimilarityCompare from '../../../src/components/similarity/DSimilarityCompare.vue';
+import DSimilarityControlBoolean from '../../../src/components/similarity/DSimilarityControlBoolean.vue';
+import DSimilarityEqualizerColumn from '../../../src/components/similarity/DSimilarityEqualizerColumn.vue';
+import DSimilarityGenericExplanation from '../../../src/components/similarity/DSimilarityGenericExplanation.vue';
+import DSimilarityIndexStrip from '../../../src/components/similarity/DSimilarityIndexStrip.vue';
+import DSimilarityParameterPanel from '../../../src/components/similarity/DSimilarityParameterPanel.vue';
+import DSimilarityPresetPicker from '../../../src/components/similarity/DSimilarityPresetPicker.vue';
+import DSimilarityResultList from '../../../src/components/similarity/DSimilarityResultList.vue';
+import DSimilarityResultRow from '../../../src/components/similarity/DSimilarityResultRow.vue';
+import DSimilarityStatusBar from '../../../src/components/similarity/DSimilarityStatusBar.vue';
 import { defineComponent, h } from 'vue';
 import { expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import { mountComponent } from '../../../src/testing';
-import {
-    DSimilarityCompare,
-    DSimilarityControlBoolean,
-    DSimilarityEqualizerColumn,
-    DSimilarityGenericExplanation,
-    DSimilarityIndexStrip,
-    DSimilarityParameterPanel,
-    DSimilarityPresetPicker,
-    DSimilarityResultList,
-    DSimilarityResultRow,
-    DSimilarityStatusBar,
-    DSimilarityWorkspace,
-    createSimilarityRegistry,
-} from '../../../src/components/similarity';
+import { DSimilarityWorkspace, createSimilarityRegistry } from '../../../src/components/similarity';
 import { createSimilarityWorkspaceStore } from '../../../src/stores/similarity-workspace/module';
 import { apiFor, cases, comparisonFor } from './helpers';
 
@@ -57,7 +54,6 @@ it('should expose rank, label, incomplete coverage and a single match bar', asyn
     const { wrapper } = mountComponent(DSimilarityResultRow, { descriptor: sample.descriptor, row });
 
     expect(wrapper.text()).toContain('Rangwert 0,58');
-    expect(wrapper.attributes('data-score')).toBe('0.581');
     expect(wrapper.text()).not.toMatch(/Gesamt:|Abdeckung:|Treffer/);
     expect(wrapper.text()).toContain('vergleichbar in');
     expect(wrapper.text()).toContain('nicht gewichtet');

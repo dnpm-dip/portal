@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { rdSimilarityOverviewSchema } from '@dnpm-dip/http-kit';
-import type { Counts } from '@dnpm-dip/http-kit';
+import { rdSimilarityOverviewSchema } from '../../../domains/similarity/schemas';
 import { DFact } from '@dnpm-dip/vue';
 import { computed } from 'vue';
 
 const props = withDefaults(defineProps<{
     overview: unknown,
-    counts: Counts,
+   
     variant?: 'compact' | 'full'
 }>(), { variant: 'full' });
 const data = computed(() => {

@@ -9,14 +9,7 @@ import type {
     SimilarityConfig,
     UseCase,
 } from '@dnpm-dip/http-kit';
-import {
-    parseExplanationRequest,
-    parseExplanationResult,
-    parseIndexPatientView,
-    parseSearchRequest,
-    parseSearchResult,
-    parseSimilarityConfig,
-} from '@dnpm-dip/http-kit';
+import { similaritySchemas } from '@dnpm-dip/http-kit';
 import {
     buildExplanationRequest,
     buildSearchRequest,
@@ -149,7 +142,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
                 let parsed: SimilarityConfig;
 
                 try {
-                    parsed = parseSimilarityConfig(body);
+                    parsed = similaritySchemas.config.parse(body);
 
                     if (parsed.contract !== similarityContract) {
                         throw new Error('Incompatible contract');
@@ -248,6 +241,11 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             .filter((c) => c.kind === 'AT_LEAST_ONE_TRUE' && c.parameters.every((id) => !(profile.value!.parameters[id] === true)))
             .map((c) => c.text);
     }
+    function fail(error: unknown, operation = 'Suche') {
+        errorTitle.value = statusCode(error) ? `HTTP ${statusCode(error)}` : '';
+        status.value = 'error';
+        message.value = errorText(error, operation);
+    }
     async function search(afterPresetChange = false, token = ++generation) {
         if (!api || !descriptor.value || !profile.value || !view.value || !config.value) {
             return;
@@ -280,13 +278,13 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         status.value = result.value ? 'requerying' : 'loading';
 
         try {
-            const response = await retry(() => client.search(parseSearchRequest(request)), () => token === generation);
+            const response = await retry(() => client.search(request), () => token === generation);
 
             if (token !== generation) {
                 return;
             }
 
-            const parsed = parseSearchResult(response);
+            const parsed = similaritySchemas.searchResult.parse(response);
 
             if (parsed.contract !== similarityContract) {
                 throw new Error('Inkompatibler Vertrag');
@@ -305,8 +303,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             }
         } catch (error) {
             if (token === generation) {
-                errorTitle.value = statusCode(error) ? `HTTP ${statusCode(error)}` : '';
-                status.value = 'error'; message.value = errorText(error);
+                fail(error);
             }
         }
     }
@@ -327,7 +324,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
                 return;
             }
 
-            const parsed = parseIndexPatientView(response);
+            const parsed = similaritySchemas.indexPatientView.parse(response);
 
             if (parsed.contract !== similarityContract) {
                 throw new Error('Inkompatibler Vertrag');
@@ -351,8 +348,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             await search(true, token);
         } catch (error) {
             if (token === generation) {
-                errorTitle.value = statusCode(error) ? `HTTP ${statusCode(error)}` : '';
-                status.value = 'error'; message.value = errorText(error, 'Laden');
+                fail(error, 'Laden');
             }
         }
     }
@@ -538,13 +534,14 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
                 throw new Error('Suchprofil nicht verfügbar');
             }
 
-            const response = await retry(() => client.explain(parseExplanationRequest(captured.request)), () => token === comparisonToken);
+            const { request } = captured;
+            const response = await retry(() => client.explain(request), () => token === comparisonToken);
 
             if (token !== comparisonToken) {
                 return;
             }
 
-            const parsed = parseExplanationResult(response);
+            const parsed = similaritySchemas.explanationResult.parse(response);
 
             if (parsed.contract !== similarityContract) {
                 throw new Error('Inkompatibler Vertrag');
@@ -588,7 +585,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
                 throw new Error('Suchprofil nicht verfügbar');
             }
 
-            captured.request = parseExplanationRequest(buildExplanationRequest({
+            captured.request = buildExplanationRequest({
                 useCase,
                 indexPatientId: patientId,
                 descriptor: descriptor.value,
@@ -597,7 +594,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
                 filters: config.value.filters,
                 queryFeatures: result.value.queryFeatures,
                 patientId: row.patientId,
-            }));
+            });
 
             await fetchComparison(captured);
         } catch (error) {
@@ -640,8 +637,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             try {
                 await action(...args);
             } catch (error) {
-                errorTitle.value = statusCode(error) ? `HTTP ${statusCode(error)}` : '';
-                status.value = 'error'; message.value = errorText(error, operation);
+                fail(error, operation);
             }
         };
     }

@@ -12,47 +12,23 @@ export const scaleKindSchema = z.enum(['UNIT_INTERVAL', 'PERCENTILE', 'NONE']);
 export const labelToneSchema = z.enum(['NONE', 'LOW', 'MEDIUM', 'HIGH']);
 export const relationToneSchema = z.enum(['EXACT', 'PARTIAL', 'NONE', 'CONFLICT']);
 export const noteToneSchema = z.enum(['INFO', 'WARN', 'CONFLICT']);
-export const diagnosisSystemSchema = z.enum(['ORPHANET', 'ICD10GM', 'ALPHA_ID_SE']);
-export const ageBandSchema = z.enum(['0-1', '1-5', '6-12', '13-17', '18-39', '40+']);
 export const resourcesSchema = z.record(z.string(), z.string());
 export const extraSchema = z.record(z.string(), z.unknown()).nullable();
 export const parameterValuesSchema = z.record(z.string(), z.unknown());
 export const featureStatesSchema = z.record(z.string(), canonicalFeatureStateSchema);
-
-/** Apply object strictness to supplied adapter schemas; records remain free objects. */
-function strictSchema(schema: z.ZodType): z.ZodType {
-    if (schema instanceof z.ZodObject) {
-        return z.strictObject(Object.fromEntries(Object.entries(schema.shape).map(([key, value]) => [key, strictSchema(value as z.ZodType)])));
-    }
-
-    if (schema instanceof z.ZodArray) {
-        return z.array(strictSchema(schema.element as z.ZodType));
-    }
-
-    if (schema instanceof z.ZodNullable) {
-        return strictSchema(schema.unwrap() as z.ZodType).nullable();
-    }
-
-    if (schema instanceof z.ZodUnion) {
-        return z.union(schema.options.map((option) => strictSchema(option as z.ZodType)));
-    }
-
-    return schema;
-}
 
 export function createSimilaritySchemas<
     S extends z.ZodType = z.ZodRecord<z.ZodString, z.ZodUnknown>,
     O extends z.ZodType = z.ZodRecord<z.ZodString, z.ZodUnknown>,
 >(options: {
     summary?: S,
-    overview?: O,
-    strict?: boolean
+    overview?: O
 } = {}) {
-    const object = <T extends z.ZodRawShape>(shape: T) => (options.strict ? z.strictObject(shape) : z.object(shape));
+    const { object } = z;
     const summary = (options.summary ?? z.record(z.string(), z.unknown())) as S;
     const overview = (options.overview ?? z.record(z.string(), z.unknown())) as O;
-    const summarySchema = (options.strict ? strictSchema(summary) : summary) as S;
-    const overviewSchema = (options.strict ? strictSchema(overview) : overview) as O;
+    const summarySchema = summary;
+    const overviewSchema = overview;
     const coded = object({ code: z.string(), display: z.string() });
     const limits = object({ maxLimit: z.number().int(), defaultLimit: z.number().int() });
     const parameterOption = object({ value: z.unknown(), label: z.string() });
@@ -285,13 +261,6 @@ export function createSimilaritySchemas<
         returned: z.number().int(),
         byLabel: z.record(z.string(), z.number().int()).nullable(),
     });
-    const poolList = object({
-        modality: z.string(),
-        size: z.number().int().nullable(),
-        tau: z.number().nullable(),
-        tieOverflow: z.number().int().nullable(),
-    });
-    const weightedSumPool = object({ scoreListSize: z.number().int(), lists: z.array(poolList) });
     const pool = object({
         entries: z.array(compactRow),
         outsideByLabel: z.record(z.string(), z.number().int()),
@@ -367,78 +336,8 @@ export function createSimilaritySchemas<
         explanationRequest,
         explanationResult,
         counts,
-        poolList,
-        weightedSumPool,
         pool,
     };
 }
 
 export const similaritySchemas = createSimilaritySchemas();
-export const strictSimilaritySchemas = createSimilaritySchemas({ strict: true });
-export const codedSchema = similaritySchemas.coded;
-export const limitsSchema = similaritySchemas.limits;
-export const parameterOptionSchema = similaritySchemas.parameterOption;
-export const enabledWhenSchema = similaritySchemas.enabledWhen;
-export const parameterSpecSchema = similaritySchemas.parameterSpec;
-export const constraintSchema = similaritySchemas.constraint;
-export const modalitySchema = similaritySchemas.modality;
-export const modalityScaleSchema = similaritySchemas.modalityScale;
-export const presetSchema = similaritySchemas.preset;
-export const labelSchema = similaritySchemas.label;
-export const aggregationSchema = similaritySchemas.aggregation;
-export const featureStateSpecSchema = similaritySchemas.featureStateSpec;
-export const metricDescriptorSchema = similaritySchemas.metricDescriptor;
-export const effectiveProfileSchema = similaritySchemas.effectiveProfile;
-export const queryFeatureSchema = similaritySchemas.queryFeature;
-export const warningSchema = similaritySchemas.warning;
-export const featureRefSchema = similaritySchemas.featureRef;
-export const relationSchema = similaritySchemas.relation;
-export const matchSchema = similaritySchemas.match;
-export const factSchema = similaritySchemas.fact;
-export const noteSchema = similaritySchemas.note;
-export const explanationSchema = similaritySchemas.explanation;
-export const modalityScoreSchema = similaritySchemas.modalityScore;
-export const rowSchema = similaritySchemas.row;
-export const countsSchema = similaritySchemas.counts;
-export const poolListSchema = similaritySchemas.poolList;
-export const weightedSumPoolSchema = similaritySchemas.weightedSumPool;
-export const poolSchema = similaritySchemas.pool;
-export const indexPatientViewSchema = similaritySchemas.indexPatientView;
-export const searchRequestSchema = similaritySchemas.searchRequest;
-export const searchResultSchema = similaritySchemas.searchResult;
-export const similarityConfigSchema = similaritySchemas.config;
-export function parseSimilarityConfig(json: unknown) {
-    return similarityConfigSchema.parse(json);
-}
-export function parseIndexPatientView(json: unknown) {
-    return indexPatientViewSchema.parse(json);
-}
-export function parseSearchRequest(json: unknown) {
-    return searchRequestSchema.parse(json);
-}
-export function parseSearchResult(json: unknown) {
-    return searchResultSchema.parse(json);
-}
-
-export const rowMatchSchema = similaritySchemas.rowMatch;
-
-export const rowFactSchema = similaritySchemas.rowFact;
-
-export const rowNoteSchema = similaritySchemas.rowNote;
-
-export const rowItemsSchema = similaritySchemas.rowItems;
-
-export const compactModalityScoreSchema = similaritySchemas.compactModalityScore;
-
-export const compactRowSchema = similaritySchemas.compactRow;
-
-export const explanationRequestSchema = similaritySchemas.explanationRequest;
-
-export const explanationResultSchema = similaritySchemas.explanationResult;
-
-export function parseExplanationRequest(json: unknown) {
-    return explanationRequestSchema.parse(json);
-}
-export function parseExplanationResult(json: unknown) {
-    return explanationResultSchema.parse(json);
-}
