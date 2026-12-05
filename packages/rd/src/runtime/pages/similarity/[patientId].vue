@@ -43,7 +43,15 @@ const backLink = computed(() => {
 
     return '/rd';
 });
-const backLabel = computed(() => backLink.value === '/rd' ? 'Zur Suche' : 'Zum Patienten');
+const backLabel = computed(() => {
+    const path = backLink.value.split(/[?#]/)[0] ?? '';
+
+    if (/^\/rd\/query\/[^/]+\/patients\/[^/]+$/.test(path)) {
+        return 'Zum Patienten';
+    }
+
+    return /^\/rd\/query\/[^/]+\/patients$/.test(path) ? 'Zur Trefferliste' : 'Zur Suche';
+});
 
 onMounted(async () => {
     await store.ensureConfig(api, 'RD');

@@ -1,5 +1,4 @@
 import { type VueWrapper, flushPromises } from '@vue/test-utils';
-import { fakeResponse } from '@dnpm-dip/http-kit/testing';
 import { DSimilarityEntryButton } from '@dnpm-dip/vue';
 import { VCButton } from '@vuecs/button';
 import { describe, expect, it } from 'vitest';
@@ -40,14 +39,6 @@ describe('RQueryPatientMatch', () => {
 
         await flushPromises();
         expect(wrapper.getComponent(DSimilarityEntryButton).getComponent(VCButton).props('size')).toBe('xs');
-        wrapper.unmount();
-    });
-    it('should hide the similarity entry when config is 404', async () => {
-        const { wrapper, client } = mountModuleComponent(RQueryPatientMatch, { entity: createPatientMatch(), queryId: 'q-1' }, { 'GET /rd/similarity/config': () => fakeResponse(404) });
-
-        await flushPromises();
-        expect(wrapper.text()).not.toContain('Ähnliche Patienten');
-        expect(client.requests.filter((request) => request.url.endsWith('/similarity/config'))).toHaveLength(1);
         wrapper.unmount();
     });
     it('should number the match by its one-based position in the collection', () => {

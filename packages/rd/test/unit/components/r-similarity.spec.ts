@@ -5,7 +5,12 @@ import {
     it, 
     vi, 
 } from 'vitest';
-import { Suspense, defineComponent, h } from 'vue';
+import { 
+    Suspense, 
+    defineComponent, 
+    getCurrentInstance, 
+    h, 
+} from 'vue';
 import { fakeResponse } from '@dnpm-dip/http-kit/testing';
 import { DFact, DSimilarityStatusBar, PageMetaKey } from '@dnpm-dip/vue';
 import RSimilarityPatientSummary from '../../../src/runtime/components/core/similarity/RSimilarityPatientSummary.vue';
@@ -17,9 +22,25 @@ import config from '../../fixtures/similarity/rd-config.json';
 import patient from '../../fixtures/similarity/rd-index-patient.json';
 import explanation from '../../fixtures/similarity/rd-explanation-result.json';
 import result from '../../fixtures/similarity/rd-search-result.json';
-import { mountModuleComponent } from '../../utils';
+import { mountModuleComponent as mountModule } from '../../utils';
 import { pageMeta } from '../../utils/nuxt';
 import * as nuxt from '../../utils/nuxt';
+
+const NuxtLink = defineComponent({
+    props: { to: String },
+    setup: (props, { slots }) => () => h('a', { href: props.to, role: 'link' }, slots.default?.()),
+});
+function mountModuleComponent(...args: Parameters<typeof mountModule>) {
+    const component = defineComponent({
+        setup() {
+            getCurrentInstance()!.appContext.app.component('NuxtLink', NuxtLink);
+
+            return () => h(args[0], args[1]);
+        },
+    });
+
+    return mountModule(component, {}, args[2]);
+}
 
 describe('RD patient summaries', () => {
     it('should use the first diagnosis when no Orphanet diagnosis is available', () => {
@@ -137,7 +158,40 @@ describe('RD patient summaries', () => {
 
 describe('RD similarity return navigation', () => {
     it.each([
+        ['/rd/query/q/patients/P', 'Zum Patienten'],
+        ['/rd/query/q/patients', 'Zur Trefferliste'],
+        [undefined, 'Zur Suche'],
+    ])('should render the workspace back link for %s', async (from, label) => {
+        const route = vi.spyOn(nuxt, 'useRoute').mockReturnValue({ params: { patientId: 'RD-Q1' }, query: { from } } as never);
+
+        try {
+            const { wrapper } = mountModuleComponent(SimilarityPage, {}, {
+                'GET /rd/similarity/config': () => config,
+                'GET /rd/similarity/patients/RD-Q1': () => patient,
+                'POST /rd/similarity/searches': () => result,
+            });
+
+            await flushPromises();
+
+            const link = wrapper.findAll('[role=link]').find((node) => node.text().includes(label))!;
+
+            expect(link.exists()).toBe(true);
+            expect(link.attributes('href')).toBe(from ?? '/rd');
+            wrapper.unmount();
+        } finally {
+            route.mockRestore();
+        }
+    });
+    it.each([
         [undefined, '/rd', 'Zur Suche'],
+        ['/rd/query/q', '/rd/query/q', 'Zur Suche'],
+        ['/rd/query/q/patients', '/rd/query/q/patients', 'Zur Trefferliste'],
+        // eslint-disable-next-line no-script-url
+        ['javascript:alert(1)', '/rd', 'Zur Suche'],
+        ['data:text/html,test', '/rd', 'Zur Suche'],
+        ['//outside.test/rd/query/q', '/rd', 'Zur Suche'],
+        ['/\\outside.test/rd/query/q', '/rd', 'Zur Suche'],
+        ['\\\\outside.test/rd/query/q', '/rd', 'Zur Suche'],
         ['/rd/query/q/patients/P', '/rd/query/q/patients/P', 'Zum Patienten'],
         ['/rd/query/../query/q/patients/P', '/rd/query/q/patients/P', 'Zum Patienten'],
         ['/rd/query/../../logout', '/rd', 'Zur Suche'],
@@ -151,8 +205,11 @@ describe('RD similarity return navigation', () => {
             const { wrapper } = mountModuleComponent(SimilarityPage, {}, { 'GET /rd/similarity/config': () => fakeResponse(404) });
 
             await flushPromises();
-            expect(wrapper.get(`[to="${destination}"]`).text()).toContain(label);
-            expect(wrapper.find('[href]').exists()).toBe(false);
+
+            const link = wrapper.findAll('[role=link]').find((node) => node.text().includes(label))!;
+
+            expect(link.exists()).toBe(true);
+            expect(link.attributes('href')).toBe(destination);
             expect(pageMeta[PageMetaKey.NAVIGATION_SIDE_ID]).toBe('rd-search');
             wrapper.unmount();
         } finally {
@@ -270,13 +327,13 @@ describe.each(['match', 'record'])('G1.10 RD entry button in %s', (surface) => {
         expect(wrapper.text().includes('Ähnliche Patienten')).toBe(visible);
 
         if (surface === 'record') {
-            const back = wrapper.find('[to="/rd/query/q-1/patients"]');
+            const back = wrapper.find('[role=link][href="/rd/query/q-1/patients"]');
 
             expect(back.text()).toContain('Zu den Patienten');
         }
 
         if (visible) {
-            expect(wrapper.find('[to="/rd/similarity/RD-Q1"]').exists()).toBe(true);
+            expect(wrapper.find('[role=link][href="/rd/similarity/RD-Q1"]').exists()).toBe(true);
         }
 
         wrapper.unmount();
@@ -327,11 +384,30 @@ describe('RD similarity page', () => {
         wrapper.unmount();
     });
 
+    it('should recover the workspace through the retry button after a failed probe', async () => {
+        let attempts = 0;
+        const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, {
+            'GET /rd/similarity/config': () => (++attempts <= 2 ? fakeResponse(500) : config),
+            'GET /rd/similarity/patients/RD-Q1': () => patient,
+            'POST /rd/similarity/searches': () => result,
+        });
+
+        await flushPromises();
+        expect(wrapper.text()).toContain('gerade nicht erreichbar');
+        expect(client.requests).toHaveLength(2);
+        await wrapper.findAll('button').find((button) => button.text() === 'Erneut versuchen')!.trigger('click');
+        await flushPromises();
+        expect(wrapper.text()).not.toContain('gerade nicht erreichbar');
+        expect(client.requests.filter((request) => request.url.endsWith('/similarity/config'))).toHaveLength(3);
+        expect(client.requests).toHaveLength(5);
+        wrapper.unmount();
+    });
+
     it.each([
         {
             status: 500,
-            message: 'Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.',
-            requests: 1,
+            message: 'Die Suche nach ähnlichen Patienten ist gerade nicht erreichbar.',
+            requests: 2,
         },
         {
             status: 403,
