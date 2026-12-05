@@ -85,7 +85,7 @@ const groups = computed(() => {
         aria-label="Merkmale des Indexpatienten"
         class="mt-1 min-w-0 text-xs"
     >
-        <div class="flex items-center justify-between gap-2 text-fg-muted">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-fg-muted sm:flex-nowrap">
             <p>Merkmale des Indexpatienten – zum Festlegen anklicken</p>
             <button
                 v-if="overflow"
@@ -128,7 +128,8 @@ const groups = computed(() => {
                         <VCDropdownMenuTrigger as-child>
                             <button
                                 type="button"
-                                class="inline-flex min-w-0 max-w-full items-center rounded-full border border-border bg-bg px-2 py-0.5 text-xs
+                                class="inline-flex min-w-0 max-w-full items-center overflow-hidden whitespace-nowrap
+                                       rounded-full border border-border bg-bg px-2 py-0.5 text-xs
                                        hover:border-primary-500 hover:bg-bg-muted focus-visible:outline-2
                                        focus-visible:outline-offset-2 focus-visible:outline-primary-500"
                                 :class="{ 'border-2 border-primary-500 py-px': states[feature.id] === 'MUST',
@@ -166,7 +167,9 @@ const groups = computed(() => {
                                     v-for="state in (['ON', ...descriptor.featureStates.states] as FeatureState[])"
                                     :key="state"
                                     :value="state"
-                                    class="text-xs data-[highlighted]:bg-bg-muted"
+                                    class="text-xs data-[highlighted]:bg-bg-muted focus:ring-0 focus:[box-shadow:none]!
+                                           focus-visible:outline-2 focus-visible:outline-solid
+                                           focus-visible:outline-offset-2 focus-visible:outline-primary-500"
                                 >
                                     <VCIcon
                                         v-if="(states[feature.id] ?? 'ON') === state"

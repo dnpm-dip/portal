@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { VCFormGroup, VCFormSelect } from '@vuecs/forms';
+import { extend } from '@vuecs/core';
+import { similarityFocus } from './utils';
 import type { MetricDescriptor } from '@dnpm-dip/http-kit';
 
 defineProps<{ metrics : MetricDescriptor[], value : string }>();
@@ -14,6 +16,7 @@ const emit = defineEmits<{ 'update:value' : [id : string] }>();
         class="flex flex-col gap-1 text-xs font-semibold"
     >
         <VCFormSelect
+            :theme-class="{ item: extend(similarityFocus) }"
             aria-label="Metrik"
             :model-value="value"
             :options="metrics.map(metric => ({ value: metric.id, label: metric.label }))"

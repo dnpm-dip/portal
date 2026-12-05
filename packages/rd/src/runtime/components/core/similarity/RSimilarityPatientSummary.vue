@@ -3,7 +3,11 @@ import { rdSimilaritySummarySchema } from '../../../domains/similarity/schemas';
 import { DFact } from '@dnpm-dip/vue';
 import { computed } from 'vue';
 
-const props = withDefaults(defineProps<{ summary: unknown, variant?: 'compact' | 'full' }>(), { variant: 'full' });
+const props = withDefaults(defineProps<{
+    summary: unknown,
+    candidate?: unknown,
+    variant?: 'compact' | 'full' | 'compare'
+}>(), { variant: 'full' });
 const diagnosisSystems = {
     ORPHANET: 'Orphanet',
     ICD10GM: 'ICD-10-GM',
@@ -14,6 +18,27 @@ const patient = computed(() => {
 
     return parsed.success ? parsed.data : null;
 });
+function summaryFields(summary : unknown) : Array<[string, string | null | undefined]> {
+    const parsed = rdSimilaritySummarySchema.safeParse(summary);
+
+    if (!parsed.success) {
+        return [];
+    }
+
+    const p = parsed.data;
+
+    return [
+        ['Altersgruppe', p.ageBand],
+        ['Geschlecht', p.sex.display || p.sex.code],
+        ['Vitalstatus', p.vitalStatus.display || p.vitalStatus.code],
+        ['Standort', p.managingSite],
+        ['Diagnosen', p.diagnoses?.map((d) => `${diagnosisSystems[d.system]}: ${d.code} – ${d.display}`).join(', ') || null],
+        ['Verifikationsstatus', p.verificationStatus?.display || p.verificationStatus?.code],
+        ['Gene', p.genes?.join(', ') || null],
+    ];
+}
+const fields = computed(() => summaryFields(props.summary));
+const candidateFields = computed(() => summaryFields(props.candidate));
 const compact = computed(() => {
     const p = patient.value;
 
@@ -28,14 +53,39 @@ const compact = computed(() => {
 </script>
 <template>
     <div
-        v-if="patient"
+        v-if="variant === 'compare'"
+        role="rowgroup"
+        class="contents"
+    >
+        <div
+            v-for="([label, value], index) in fields"
+            :key="label"
+            role="row"
+            class="col-span-full grid grid-cols-subgrid gap-y-1 py-1"
+        >
+            <span
+                role="rowheader"
+                class="col-span-2 text-xs font-medium text-fg-muted sm:col-span-1"
+            >{{ label }}</span>
+            <span
+                role="cell"
+                class="text-sm font-light"
+            >{{ value ?? '–' }}</span>
+            <span
+                role="cell"
+                class="text-sm font-light"
+            >{{ candidateFields[index]?.[1] ?? '–' }}</span>
+        </div>
+    </div>
+    <div
+        v-else-if="patient"
         role="group"
         class="min-w-0 text-sm font-light"
         aria-label="Patientenzusammenfassung"
     >
         <p
             v-if="variant === 'compact'"
-            class="truncate text-sm font-light"
+            class="line-clamp-2 text-sm font-light sm:line-clamp-none sm:truncate"
             :title="`${compact} · ${patient.diagnoses?.map((d) => `${diagnosisSystems[d.system]}: ${d.code} – ${d.display}`).join(', ') ?? '–'}`"
         >
             {{ compact }}

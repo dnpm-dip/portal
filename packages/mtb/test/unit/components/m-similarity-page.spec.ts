@@ -7,7 +7,7 @@ import {
     vi,
 } from 'vitest';
 import { DOMWrapper, enableAutoUnmount, flushPromises } from '@vue/test-utils';
-import { DSimilarityWorkspace } from '@dnpm-dip/vue';
+import { DFact, DSimilarityWorkspace } from '@dnpm-dip/vue';
 import { fakeResponse } from '@dnpm-dip/http-kit/testing';
 import SimilarityPage from '../../../src/runtime/pages/similarity/[patientId].vue';
 import MSimilarityPatientSummary from '../../../src/runtime/components/core/similarity/MSimilarityPatientSummary.vue';
@@ -22,6 +22,43 @@ import result from '@similarity-fixtures/mtb-search-result.json';
 enableAutoUnmount(afterEach);
 
 describe('MTB similarity page', () => {
+    it.each([404, 500])('should keep the named page header and back link through configuration status %s', async (status) => {
+        const { wrapper } = mountModuleComponent(SimilarityPage, {}, { 'GET /mtb/similarity/config': () => fakeResponse(status) });
+
+        expect(wrapper.get('h1').text()).toBe('Ähnliche Patienten');
+        expect(wrapper.get('a[aria-label="Zur Suche"]').attributes('href')).toBe('/mtb');
+        await flushPromises();
+        expect(wrapper.get('h1').text()).toBe('Ähnliche Patienten');
+        expect(wrapper.get('a[aria-label="Zur Suche"]').attributes('href')).toBe('/mtb');
+        expect(wrapper.get('main').attributes('aria-labelledby')).toBe(wrapper.get('h1').attributes('id'));
+        expect(wrapper.get(status === 404 ? '[role=status]' : '[role=alert]').text()).toContain('Die Suche nach ähnlichen Patienten');
+    });
+
+    it('should pair every full patient fact in one comparison row', () => {
+        const candidate = result.results[0].summary;
+        const indexFacts = mountModuleComponent(MSimilarityPatientSummary, { summary: view.patient }).wrapper;
+        const candidateFacts = mountModuleComponent(MSimilarityPatientSummary, { summary: candidate }).wrapper;
+        const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, {
+            summary: view.patient,
+            candidate,
+            variant: 'compare',
+        });
+        const rows = wrapper.findAll('[role=row]');
+
+        expect(rows).toHaveLength(8);
+
+        indexFacts.findAllComponents(DFact).forEach((fact, index) => {
+            const label = fact.props('label');
+            const row = rows.find((entry) => entry.get('[role=rowheader]').text() === label)!;
+            const cells = row.findAll('[role=cell]');
+
+            expect(rows.filter((entry) => entry.get('[role=rowheader]').text() === label)).toHaveLength(1);
+            expect(cells).toHaveLength(2);
+            expect(cells[0].text()).toBe(fact.findAll('span').at(-1)!.text());
+            expect(cells[1].text()).toBe(candidateFacts.findAllComponents(DFact)[index].findAll('span').at(-1)!.text());
+        });
+    });
+
     it.each([
         [undefined, '/mtb', 'Zur Suche'],
         ['/mtb/query/q', '/mtb/query/q', 'Zur Suche'],
@@ -103,7 +140,8 @@ describe('MTB similarity page', () => {
         const dialog = new DOMWrapper(document.body).get('[role="dialog"][aria-label="Patientenvergleich"]');
 
         expect(dialog.text()).toContain('Indexpatient');
-        expect(dialog.findAll('[role="group"][aria-label="Patientenzusammenfassung"]')).toHaveLength(2);
+        expect(dialog.get('[role=table]').findAll('[role=columnheader]').map((cell) => cell.text()).filter(Boolean)).toEqual(['Indexpatient', 'Vergleichsfall']);
+        expect(dialog.findAll('[role=rowheader]').filter((cell) => cell.text() === 'Alter bei Diagnose')).toHaveLength(1);
     });
 
     it.each([403, 404])('shows unavailable for config %s without loading a patient', async (status) => {
@@ -148,7 +186,7 @@ describe('MTB similarity page', () => {
         expect(wrapper.findAll('main')).toHaveLength(1);
         await flushPromises();
 
-        expect(wrapper.findAll('[role="status"]')).toHaveLength(0);
+        expect(wrapper.get('[role="status"]').text()).toContain('an diesem Standort nicht freigeschaltet.');
         expect(wrapper.get('main').attributes('role')).toBeUndefined();
         expect(wrapper.get('main h1').text()).toBe('Ähnliche Patienten');
         expect(status.find('h1').exists()).toBe(false);

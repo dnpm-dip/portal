@@ -137,8 +137,8 @@ const ParameterControl = defineComponent({
             </p>
             <div
                 v-if="towers.length"
-                class="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-x-2 gap-y-1"
-                :style="{ '--cols': towers.length <= 6 ? towers.length : Math.ceil(towers.length / 2) }"
+                class="grid grid-cols-[repeat(var(--narrow-cols),minmax(0,1fr))] gap-x-2 gap-y-1 sm:grid-cols-[repeat(var(--cols),minmax(0,1fr))]"
+                :style="{ '--cols': towers.length <= 6 ? towers.length : Math.ceil(towers.length / 2), '--narrow-cols': Math.min(4, towers.length) }"
             >
                 <div
                     v-for="modality in towers"
@@ -146,7 +146,7 @@ const ParameterControl = defineComponent({
 
                     class="equalizer-modality row-span-4 grid min-w-0 grid-rows-subgrid [&>p]:row-start-4"
                 >
-                    <span class="text-xs font-semibold hyphens-auto">
+                    <span class="text-xs font-semibold break-normal hyphens-auto">
                         <VCIcon :name="similarityIcon(modality.icon)" /> {{ modality.label }}
                     </span>
                     <component

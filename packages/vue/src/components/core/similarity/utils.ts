@@ -1,3 +1,5 @@
+export const similarityFocus = 'focus:ring-0 focus:[box-shadow:none]! focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500';
+
 export function toneClass(tone : string) {
     if (tone === 'HIGH') {
         return 'bg-primary-600 text-on-primary dark:bg-primary-500 dark:text-bg';

@@ -84,7 +84,7 @@ describe('DSimilarityExplanation', () => {
 
         await flushPromises();
 
-        expect(wrapper.findAll('summary').map((w) => w.text())).toEqual(['Nur beim Indexpatienten (1)', 'Nur beim Vergleichsfall (1)']);
+        expect(wrapper.findAll('button[aria-expanded]').map((w) => w.text())).toEqual(['Nur beim Indexpatienten (1)', 'Nur beim Vergleichsfall (1)']);
         expect(wrapper.findAll('h4').map((w) => w.text())).toEqual(['Gruppe A', 'Gruppe B']);
         expect(wrapper.text()).toContain('Nur Vergleichsfall');
         wrapper.unmount();

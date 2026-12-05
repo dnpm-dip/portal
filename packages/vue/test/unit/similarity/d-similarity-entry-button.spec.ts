@@ -14,6 +14,22 @@ import { apiFor, cases } from './helpers';
 enableAutoUnmount(afterEach);
 
 describe('DSimilarityEntryButton', () => {
+    it('should omit the entry link when the configuration probe returns not found', async () => {
+        const { api } = apiFor(cases[0]);
+
+        api.getConfig.mockRejectedValueOnce({ status: 404 });
+
+        const { wrapper } = mountComponent(DSimilarityEntryButton, {
+            api,
+            useCase: 'MTB',
+            to: '/similarity/patient',
+        });
+
+        await flushPromises();
+        expect(wrapper.findComponent(VCButton).exists()).toBe(false);
+        expect(wrapper.text()).toBe('');
+    });
+
     it('should use the caller target and return path independently of the current location', async () => {
         const { api } = apiFor(cases[0]);
         const to = '/custom/similarity/patient';

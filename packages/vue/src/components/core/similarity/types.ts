@@ -16,15 +16,16 @@ export type SimilarityRegistry = {
     }
 };
 
-export type SimilarityVariant = 'compact' | 'full';
+export type SimilarityVariant = 'compact' | 'full' | 'compare';
 export type SimilarityPatientScope = { summary : unknown, variant : SimilarityVariant };
 export type SimilarityRowScope = { row : CompactRow, variant : SimilarityVariant };
 export type SimilarityOverviewScope = {
     overview : unknown,
     counts : Counts,
-    variant : SimilarityVariant
+    variant : Exclude<SimilarityVariant, 'compare'>
 };
 export type SimilarityWorkspaceSlots = {
     summary? : (scope : SimilarityPatientScope) => unknown,
+    comparison? : (scope : { summary : unknown, candidate : unknown }) => unknown,
     overview? : (scope : SimilarityOverviewScope) => unknown
 };

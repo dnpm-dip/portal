@@ -69,6 +69,97 @@ afterEach(async () => {
 enableAutoUnmount(afterEach);
 
 describe('DSimilarityWorkspace', () => {
+    it('should disclose the profile with its current preset and expanded state', async () => {
+        const fixture = cases[0];
+        const { api } = apiFor(fixture);
+        const { wrapper } = mountComponent(DSimilarityWorkspace, {
+            api,
+            useCase: 'MTB',
+            patientId: fixture.view.patientId,
+        });
+
+        await flushPromises();
+
+        const toggle = wrapper.findAll('button').find((button) => button.text().startsWith('Profil anpassen'))!;
+
+        expect(toggle.text()).toContain(fixture.descriptor.presets.find((p) => p.id === fixture.view.defaultPreset)!.label);
+        expect(toggle.attributes('aria-expanded')).toBe('false');
+        await toggle.trigger('click');
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+        await toggle.trigger('click');
+        expect(toggle.attributes('aria-expanded')).toBe('false');
+    });
+
+    it('should keep previous rows busy only until a re-search fails and explain their provenance', async () => {
+        const fixture = cases[0];
+        const { api } = apiFor(fixture);
+        const { wrapper } = mountComponent(DSimilarityWorkspace, {
+            api,
+            useCase: 'MTB',
+            patientId: fixture.view.patientId,
+        });
+
+        await flushPromises();
+
+        const list = wrapper.get('ul[aria-busy]');
+        const { promise, reject } = Promise.withResolvers<never>();
+
+        api.search.mockReturnValueOnce(promise);
+        expect(list.attributes('aria-busy')).toBe('false');
+        expect(wrapper.text()).not.toContain('Die Liste zeigt noch das Ergebnis der vorherigen Einstellungen.');
+        wrapper.getComponent(DSimilarityStatusBar).getComponent({ name: 'VCFormSelect' }).vm.$emit('update:modelValue', fixture.descriptor.labels.at(-1)!.id);
+        await flushPromises();
+        expect(list.attributes('aria-busy')).toBe('true');
+        expect(list.findAll('article')).toHaveLength(fixture.result.results.length);
+        expect(wrapper.get('[role=status]').text()).toContain('Ergebnis wird aktualisiert …');
+        expect(wrapper.text()).not.toContain('Die Liste zeigt noch das Ergebnis der vorherigen Einstellungen.');
+        reject({ status: 500 });
+        await flushPromises();
+        expect(list.attributes('aria-busy')).toBe('false');
+        expect(wrapper.get('[role=alert]').text()).toContain('Die Liste zeigt noch das Ergebnis der vorherigen Einstellungen.');
+        expect(wrapper.get('[role=alert] button').text()).toBe('Erneut suchen');
+        expect(list.findAll('article')).toHaveLength(fixture.result.results.length);
+    });
+
+    it('should show one search error without the previous-result sentence when no rows exist', async () => {
+        const fixture = cases[0];
+        const { api } = apiFor(fixture);
+
+        api.search.mockRejectedValueOnce({ status: 500 });
+
+        const { wrapper } = mountComponent(DSimilarityWorkspace, {
+            api,
+            useCase: 'MTB',
+            patientId: fixture.view.patientId,
+        });
+
+        await flushPromises();
+        expect(wrapper.findAll('[role=alert]')).toHaveLength(1);
+        expect(wrapper.get('[role=alert]').text()).toContain('Die Suche konnte nicht ausgeführt werden.');
+        expect(wrapper.get('[role=alert] button').text()).toBe('Erneut suchen');
+        expect(wrapper.text()).not.toContain('Die Liste zeigt noch das Ergebnis der vorherigen Einstellungen.');
+        expect(wrapper.text()).not.toContain('Kein Fall erfüllt');
+    });
+
+    it.each(cases)('should render one empty-result status and no overview for $name', async (fixture) => {
+        const { api, result } = apiFor(fixture);
+
+        result.results = [];
+        result.counts.returned = 0;
+
+        const { wrapper } = mountComponent(DSimilarityWorkspace, {
+            api,
+            useCase: fixture.config.useCase,
+            patientId: fixture.view.patientId,
+        });
+
+        await flushPromises();
+        expect(wrapper.findAll('[role=status]')).toHaveLength(1);
+        expect(wrapper.get('[role=status]').text()).toContain('Kein Fall erfüllt die aktuellen Bedingungen.');
+        expect(wrapper.get('[role=status]').text()).toContain('Nehmen Sie „muss übereinstimmen“ bei einem Merkmal zurück oder senken Sie die Mindestübereinstimmung.');
+        expect(wrapper.text()).not.toContain('Kein Fall erreicht die Trefferschwelle.');
+    });
+
     it.each([
         [8, 10, '8 von 10 vergleichbaren Fällen angezeigt. Mehr Fälle über „Anzahl“.'],
         [8, 8, '8 von 8 vergleichbaren Fällen angezeigt.'],
@@ -719,7 +810,7 @@ describe('DSimilarityWorkspace', () => {
 describe('DSimilarityWorkspace', () => {
     const fixture = cases[0];
 
-    it('should workspace loads once and forwards both comparison scopes, Escape restores row focus', async () => {
+    it.each(['Escape', 'Schließen'])('should load once, forward comparison scopes and restore row focus after %s', async (action) => {
         const { api } = apiFor(fixture);
         const summary = vi.fn(({ summary, variant: _variant }: { summary: unknown, variant: string }) => h('p', JSON.stringify(summary)));
         const overview = vi.fn((_scope: unknown) => h('p', 'Übersicht'));
@@ -758,7 +849,13 @@ describe('DSimilarityWorkspace', () => {
         expect(summary.mock.calls.some(([scope]) => JSON.stringify(scope.summary) === JSON.stringify(fixture.view.patient) && scope.variant === 'full')).toBe(true);
         expect(summary.mock.calls.at(-1)![0].summary).toEqual(fixture.result.results[0].summary);
         expect(summary.mock.calls.at(-1)![0].variant).toBe('full');
-        await dialog.get('[role=dialog]').trigger('keydown', { key: 'Escape' });
+
+        if (action === 'Escape') {
+            await dialog.get('[role=dialog]').trigger('keydown', { key: 'Escape' });
+        } else {
+            await dialog.get('button[aria-label="Schließen"]').trigger('click');
+        }
+
         expect(wrapper.findComponent(DSimilarityCompare).exists()).toBe(false);
         expect(document.activeElement).toBe(button.element);
         wrapper.unmount();
@@ -916,7 +1013,8 @@ describe('DSimilarityWorkspace', () => {
 
         expect(status.get('[role=combobox]').attributes('disabled')).toBeDefined();
         expect(status.get('input').attributes('disabled')).toBeDefined();
-        expect(wrapper.findAll('.animate-pulse')).toHaveLength(3);
+        expect(wrapper.get('[role=status]').text()).toContain('Ähnliche Patienten werden gesucht …');
+        expect(wrapper.findAll('article')).toHaveLength(0);
         release();
         await flushPromises();
         api.search.mockRejectedValueOnce({ status: 500 });

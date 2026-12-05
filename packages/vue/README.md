@@ -264,3 +264,16 @@ Compared numbers use `tabular-nums`, decimal commas, two decimals for unit score
 | Error / warning / info | vuecs semantic alert tokens | Theme mapping | Icon and message |
 
 The 10 rem radar sits below the towers, with a dashed preset outline only when customised; there is no share bar and no modality colour palette.
+
+The dialog `Patientenvergleich` contains a `table` with `rowgroup`, `row`, `rowheader` and `cell` roles, sticky `columnheader`s `Indexpatient` and `Vergleichsfall`, and the icon button `Schließen`. The optional `comparison` slot receives `summary` and `candidate`; the MTB/RD summaries render `variant="compare"` as one row per full fact. Without that slot, two full summaries remain available. One-sided disclosures use buttons with `aria-expanded` in their patient's column; closing restores focus to `Vergleichen`.
+
+| State | Presentation |
+| --- | --- |
+| Loading configuration | Header remains; index/control placeholders, counts placeholder and three 89 px skeleton rows; spinner status. |
+| First search | Counts placeholder, three skeleton rows and `Ähnliche Patienten werden gesucht …`; status controls disabled. |
+| Re-search | Previous rows remain; list `aria-busy="true"` and dimmed only while pending; `Ergebnis wird aktualisiert …`. |
+| Search failed without rows | Error alert `Die Suche konnte nicht ausgeführt werden.` with `Erneut suchen` inside. |
+| Search failed after a change | Same alert above retained rows, plus `Die Liste zeigt noch das Ergebnis der vorherigen Einstellungen.`; busy/dimming cleared. |
+| Empty result | Empty-state status `Kein Fall erfüllt die aktuellen Bedingungen.` with advice to relax a feature or the minimum; overview absent. |
+| Not enabled | Empty-state status `Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.`; no controls. |
+| Configuration error | Error alert `Die Suche nach ähnlichen Patienten ist gerade nicht erreichbar.` with `Erneut versuchen` inside; no controls. |

@@ -3,14 +3,16 @@ import { VCIcon } from '@vuecs/icon';
 import {
     marker,
     numberText,
-    toneClass,
     toneIcon,
 } from './utils';
 import type { Explanation } from '@dnpm-dip/http-kit';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { VCButton } from '@vuecs/button';
+import DSimilarityComparisonItems from './DSimilarityComparisonItems.vue';
 
 const props = defineProps<{
-    explanation : Explanation
+    explanation : Explanation,
+    variant? : 'full' | 'compare'
 }>();
 function feature(ref : { display : string, code : string | null } | null) {
     return ref ? `${ref.display}${ref.code !== null && ref.code !== ref.display ? ` (${ref.code})` : ''}` : '–';
@@ -19,6 +21,14 @@ function score(value : number | null) {
     return value !== null ? `Teilwert ${numberText(value)}` : '';
 }
 const oneSided = computed(() => props.explanation.matches.filter((m) => !m.query || !m.candidate));
+const opened = ref({ query: true, candidate: true });
+
+watch(() => props.explanation, () => {
+    for (const side of ['query', 'candidate'] as const) {
+        opened.value[side] = oneSided.value.filter((m) => m[side]).length <= 5;
+    }
+}, { immediate: true });
+
 const collections = computed(() => [
     props.explanation.matches.filter((m) => m.query && m.candidate).map((m) => ({
         group: m.group,
@@ -45,7 +55,12 @@ const collections = computed(() => [
 
 </script>
 <template>
+    <DSimilarityComparisonItems
+        v-if="variant === 'compare'"
+        :explanation="explanation"
+    />
     <div
+        v-else
         class="space-y-2"
     >
         <template
@@ -65,7 +80,6 @@ const collections = computed(() => [
                 <span
                     class="block text-sm"
                     :data-tone="item.tone"
-                    :class="toneClass(item.tone)"
                     :title="item.title"
                 >
                     <VCIcon
@@ -80,29 +94,40 @@ const collections = computed(() => [
                 </span>
             </template>
             <template v-if="collection === 0">
-                <details
+                <div
                     v-for="side in (['query', 'candidate'] as const).filter((side) => oneSided.some((m) => m[side]))"
                     :key="side"
-                    :open="oneSided.length <= 5"
                 >
-                    <summary class="cursor-pointer text-sm">
-                        {{ side === 'query' ? 'Nur beim Indexpatienten' : 'Nur beim Vergleichsfall' }} ({{ oneSided.filter((m) => m[side]).length }})
-                    </summary>
-                    <template
-                        v-for="(match, index) in oneSided.filter((m) => m[side])"
-                        :key="index"
+                    <VCButton
+                        size="sm"
+                        color="neutral"
+                        variant="ghost"
+                        :aria-expanded="opened[side]"
+                        @click="opened[side] = !opened[side]"
                     >
-                        <h4
-                            v-if="match.group && (index === 0 || match.group !== oneSided.filter((m) => m[side])[index - 1]?.group)"
-                            class="section-label"
+                        {{ side === 'query' ? 'Nur beim Indexpatienten' : 'Nur beim Vergleichsfall' }} ({{ oneSided.filter((m) => m[side]).length }})
+                        <VCIcon
+                            :name="opened[side] ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'"
+                            aria-hidden="true"
+                        />
+                    </VCButton>
+                    <div v-if="opened[side]">
+                        <template
+                            v-for="(match, index) in oneSided.filter((m) => m[side])"
+                            :key="index"
                         >
-                            {{ match.group }}
-                        </h4>
-                        <p class="text-sm">
-                            {{ feature(match[side]) }}
-                        </p>
-                    </template>
-                </details>
+                            <h4
+                                v-if="match.group && (index === 0 || match.group !== oneSided.filter((m) => m[side])[index - 1]?.group)"
+                                class="section-label"
+                            >
+                                {{ match.group }}
+                            </h4>
+                            <p class="text-sm">
+                                {{ feature(match[side]) }}
+                            </p>
+                        </template>
+                    </div>
+                </div>
             </template>
         </template>
     </div>

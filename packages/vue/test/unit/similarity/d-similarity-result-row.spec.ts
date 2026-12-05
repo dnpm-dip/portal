@@ -26,6 +26,34 @@ afterEach(async () => {
 enableAutoUnmount(afterEach);
 
 describe('DSimilarityResultRow', () => {
+    it.each(cases)('should name each modality with a value or state in the narrow text for $name', async (fixture) => {
+        const row = structuredClone(fixture.result.results[0]);
+        const { wrapper } = mountComponent(DSimilarityResultRow, { descriptor: fixture.descriptor, row });
+
+        await flushPromises();
+
+        if (fixture.descriptor.modalityScale.kind === 'NONE') {
+            return;
+        }
+
+        for (const modality of fixture.descriptor.modalities) {
+            const score = row.modalities.find((entry) => entry.modality === modality.id)!;
+            let value = 'nicht bewertet';
+
+            if (fixture.descriptor.aggregation.kind === 'WEIGHTED_SUM' && (score.w ?? score.step ?? 0) === 0) {
+                value = 'nicht gewichtet';
+            } else if (!score.assessable) {
+                value = 'nicht vergleichbar';
+            } else if (score.s !== null) {
+                const digits = fixture.descriptor.modalityScale.kind === 'PERCENTILE' ? 1 : 2;
+
+                value = score.s.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+            }
+
+            expect(wrapper.text()).toContain(`${modality.label} ${value}`);
+        }
+    });
+
     describe.each(cases)('DSimilarityResultRow', (fixture) => {
         const {
             descriptor,
@@ -140,7 +168,7 @@ describe('DSimilarityResultRow', () => {
 
             await flushPromises();
             expect(wrapper.text()).not.toContain(`${sample.descriptor.modalities[0].label}:`);
-            expect(wrapper.text()).not.toContain('nicht gewichtet');
+            expect(wrapper.text()).toContain(`${sample.descriptor.modalities[0].label} nicht gewichtet`);
             expect(wrapper.text()).not.toContain('Gewicht „aus“');
         });
     });
@@ -180,7 +208,7 @@ describe('DSimilarityResultRow', () => {
         expect(wrapper.text()).toContain('Rangwert 0,58');
         expect(wrapper.text()).not.toMatch(/Gesamt:|Abdeckung:|Treffer/);
         expect(wrapper.text()).toContain('vergleichbar in');
-        expect(wrapper.text()).not.toContain('nicht gewichtet');
+        expect(wrapper.text()).toContain('nicht gewichtet');
         expect(wrapper.findAll('[role=img]')).toHaveLength(0);
         expect(wrapper.text()).toContain(`${sample.descriptor.modalities[1].label}: nicht vergleichbar`);
         await wrapper.setProps({ row: { ...row, C: 1 } });

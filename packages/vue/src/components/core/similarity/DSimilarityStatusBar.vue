@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import DSimilarityLabel from './DSimilarityLabel.vue';
+import { VCPlaceholder } from '@vuecs/placeholder';
+import { VCIcon } from '@vuecs/icon';
 import type {
     Counts,
     MetricDescriptor,
@@ -35,6 +37,11 @@ defineProps<{
                     {{ counts.checked.toLocaleString('de-DE') }} Fälle geprüft<span v-if="counts.eligible !== null">, davon
                         {{ counts.eligible.toLocaleString('de-DE') }} vergleichbar</span> · {{ counts.returned.toLocaleString('de-DE') }} angezeigt
                 </p>
+                <VCPlaceholder
+                    v-else-if="status === 'loading'"
+                    animation="wave"
+                    class="h-4 w-80 max-w-full"
+                />
                 <p
                     v-if="counts && descriptor"
                     class="flex flex-wrap gap-2"
@@ -55,6 +62,11 @@ defineProps<{
                 role="status"
                 class="col-start-1 row-start-3 min-w-0 whitespace-normal sm:col-start-2 sm:row-start-2"
             >
+                <VCIcon
+                    name="fa6-solid:spinner"
+                    class="animate-spin"
+                    aria-hidden="true"
+                />
                 {{ status === 'loading' ? 'Ähnliche Patienten werden gesucht …' : 'Ergebnis wird aktualisiert …' }}
             </p>
             <p

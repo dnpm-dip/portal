@@ -45,23 +45,27 @@ const backLabel = computed(() => {
 });
 </script>
 <template>
-    <main>
-        <header class="mb-4 flex items-center gap-4">
+    <main aria-labelledby="similarity-title">
+        <header class="mb-4 flex items-center gap-2 sm:gap-4">
             <span
-                class="flex size-12 shrink-0 items-center justify-center rounded-xl
+                class="flex size-10 sm:size-12 shrink-0 items-center justify-center rounded-xl
                          bg-gradient-to-br from-primary-500 to-primary-700 text-xl text-on-primary shadow-md"
             >
                 <VCIcon name="fa6-solid:people-arrows" />
             </span>
             <div class="min-w-0">
                 <h1
-                    class="mb-0 text-2xl font-bold tracking-tight"
+                    id="similarity-title"
+                    class="mb-0 text-xl sm:text-2xl font-bold tracking-tight"
                     tabindex="-1"
                 >
                     Ähnliche Patienten
                 </h1>
-                <p class="mb-0 text-sm text-fg-muted">
-                    Seltene Erkrankungen · Indexpatient {{ route.params.patientId }}
+                <p
+                    class="mb-0 truncate text-sm text-fg-muted"
+                    :title="String(route.params.patientId)"
+                >
+                    Seltene Erkrankungen · Indexpatient <span class="font-mono">{{ route.params.patientId }}</span>
                 </p>
             </div>
             <VCButton
@@ -70,9 +74,13 @@ const backLabel = computed(() => {
                 color="neutral"
                 variant="soft"
                 size="sm"
-                class="ms-auto"
+                class="ms-auto shrink-0 max-sm:p-1"
+                :aria-label="backLabel"
             >
-                <VCIcon name="fa6-solid:arrow-left" /> {{ backLabel }}
+                <VCIcon
+                    name="fa6-solid:arrow-left"
+                    aria-hidden="true"
+                /><span class="hidden sm:inline">{{ backLabel }}</span>
             </VCButton>
         </header>
         <DSimilarityWorkspace
@@ -84,6 +92,13 @@ const backLabel = computed(() => {
                 <RSimilarityPatientSummary
                     :summary="summary"
                     :variant="variant"
+                />
+            </template>
+            <template #comparison="{ summary, candidate }">
+                <RSimilarityPatientSummary
+                    :summary="summary"
+                    :candidate="candidate"
+                    variant="compare"
                 />
             </template>
             <template #overview="{ overview, variant }">

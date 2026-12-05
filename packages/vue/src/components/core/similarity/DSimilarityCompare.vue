@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { numberText } from './utils';
-import type { MetricDescriptor } from '@dnpm-dip/http-kit';
+import type { Explanation, MetricDescriptor, ModalityScore } from '@dnpm-dip/http-kit';
 import {
     computed,
     nextTick,
@@ -8,11 +8,13 @@ import {
     onUnmounted,
     ref,
     watch,
+    watchEffect,
 } from 'vue';
 import { VCButton } from '@vuecs/button';
 import { VCAlert } from '@vuecs/elements';
 import { VCModal, VCModalContent, VCModalTitle } from '@vuecs/overlays';
 import { VCIcon } from '@vuecs/icon';
+import { VCPlaceholder } from '@vuecs/placeholder';
 import type { Comparison } from '../../../stores/similarity-workspace/types';
 import DSimilarityLabel from './DSimilarityLabel.vue';
 import DSimilarityExplanation from './DSimilarityExplanation.vue';
@@ -21,7 +23,8 @@ import type { SimilarityPatientScope, SimilarityRowScope } from './types';
 
 defineSlots<{
     patient? : (scope : SimilarityPatientScope) => unknown,
-    summary? : (scope : SimilarityRowScope) => unknown
+    summary? : (scope : SimilarityRowScope) => unknown,
+    comparison? : (scope : { summary : unknown, candidate : unknown }) => unknown
 }>();
 
 const props = defineProps<{
@@ -34,6 +37,75 @@ const emit = defineEmits<{
     retry : [],
     requery : []
 }>();
+const title = ref<InstanceType<typeof VCModalTitle>>();
+const hatch = 'bg-[repeating-linear-gradient(135deg,transparent_0_3px,var(--vc-color-fg-muted)_3px_5px)]';
+const classificationExpanded = ref(false);
+const classificationElement = ref<HTMLElement>();
+const classificationOverflow = ref(false);
+let classificationObserver : ResizeObserver | undefined;
+
+watchEffect(() => {
+    classificationObserver?.disconnect();
+
+    if (!classificationElement.value || typeof ResizeObserver === 'undefined') {
+        return;
+    }
+
+    classificationObserver = new ResizeObserver(() => {
+        if (!classificationExpanded.value && classificationElement.value) {
+            classificationOverflow.value = classificationElement.value.scrollHeight > classificationElement.value.clientHeight;
+        }
+    });
+    classificationObserver.observe(classificationElement.value);
+});
+onUnmounted(() => classificationObserver?.disconnect());
+
+const classificationCount = computed(() => {
+    const e = props.comparison.explained?.explanation;
+
+    return e ? e.matches.length + e.facts.length + e.notes.length : 0;
+});
+const classification = computed(() => {
+    const e = props.comparison.explained?.explanation;
+
+    if (!e || classificationExpanded.value) {
+        return e;
+    }
+
+    let remaining = 3;
+    const take = <T>(items : T[]) => {
+        const result = items.slice(0, remaining);
+
+        remaining -= result.length;
+
+        return result;
+    };
+
+    return {
+        ...e,
+        matches: take(e.matches),
+        facts: take(e.facts),
+        notes: take(e.notes),
+    } satisfies Explanation;
+});
+function sectionText(section : ModalityScore) {
+    if (props.descriptor.aggregation.kind === 'WEIGHTED_SUM' && (section.w ?? section.step ?? 0) === 0) {
+        return 'nicht gewichtet';
+    }
+
+    if (!section.assessable) {
+        return 'nicht vergleichbar: Angaben fehlen bei einem der beiden Patienten';
+    }
+
+    return section.contribution === null ? '' : `Beitrag zur Reihenfolge ${numberText(section.contribution)}`;
+}
+function sectionValue(section : ModalityScore) {
+    if (!section.assessable || section.s === null) {
+        return '–';
+    }
+
+    return props.descriptor.modalityScale.kind === 'PERCENTILE' ? `${numberText(section.s, 1)} %` : numberText(section.s);
+}
 const sections = computed(() => (props.comparison.explained?.modalities ?? []).map((m) => ({
     ...m,
     index: props.descriptor.modalities.findIndex((d) => d.id === m.modality),
@@ -78,63 +150,286 @@ function retry() {
         @update:open="!$event && emit('close')"
     >
         <VCModalContent
+            :theme-variant="{ size: 'xl' }"
             aria-label="Patientenvergleich"
             aria-modal="true"
             :aria-describedby="undefined"
-            class="rounded-md border border-border text-sm h-[90vh] w-full max-w-5xl space-y-4 overflow-auto bg-bg p-6"
+            class="flex! h-[90vh] w-full flex-col gap-0! overflow-hidden rounded-md! border border-border bg-bg p-0!
+                   text-sm font-normal break-normal hyphens-auto
+                   [&_:focus]:ring-0 [&_:focus]:[box-shadow:none]! [&_:focus:not(:focus-visible)]:outline-none
+                   [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-solid
+                   [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-primary-500"
+            lang="de"
+            @open-auto-focus="$event.preventDefault(); title?.$el.focus()"
         >
-            <div class="flex items-center justify-between">
-                <VCModalTitle class="text-lg font-bold">
+            <header class="sticky top-0 z-20 flex shrink-0 flex-wrap items-center gap-3 border-b border-border bg-bg px-4 py-3">
+                <VCModalTitle
+                    ref="title"
+                    as="h2"
+                    tabindex="-1"
+                    class="text-lg font-bold outline-none!"
+                >
                     Patientenvergleich
                 </VCModalTitle>
+                <p class="flex flex-wrap items-center gap-1 text-sm tabular-nums text-fg-muted">
+                    <DSimilarityLabel :label="descriptor.labels.find((l) => l.id === comparison.row.label)" />
+                    Rang {{ comparison.row.rank }} · Rangwert
+                    {{ numberText(comparison.row.S) }}
+                </p>
                 <VCButton
+                    class="ms-auto"
                     color="neutral"
                     variant="soft"
+                    size="xs"
+                    aria-label="Schließen"
                     @click="emit('close')"
                 >
-                    Schließen
+                    <VCIcon
+                        name="fa6-solid:xmark"
+                        aria-hidden="true"
+                    />
                 </VCButton>
-            </div>
-            <p class="flex flex-wrap items-center gap-1 text-sm">
-                <DSimilarityLabel :label="descriptor.labels.find((l) => l.id === comparison.row.label)" />
-                · Rang {{ comparison.row.rank }} · Rangwert
-                {{ numberText(comparison.row.S) }}
-            </p>
-            <section v-if="comparison.status === 'ready' && comparison.explained?.explanation">
-                <h3 class="section-label">
-                    Einstufung
-                </h3><DSimilarityExplanation
-                    :explanation="comparison.explained.explanation"
-                    :descriptor="descriptor"
-                    :row="comparison.explained"
-                    :modality="null"
-                />
-            </section>
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>section]:min-w-0 [&>section]:wrap-anywhere">
-                <section>
+            </header>
+            <div class="min-h-0 flex-1 overflow-auto px-4 py-3 text-sm">
+                <section
+                    v-if="comparison.status === 'ready' && classification"
+                    class="mb-3"
+                >
                     <h3 class="section-label">
-                        Indexpatient
+                        Einstufung
                     </h3>
+                    <div
+                        ref="classificationElement"
+                        :class="{ 'line-clamp-3': !classificationExpanded }"
+                    >
+                        <DSimilarityExplanation
+                            :explanation="classification"
+                            :descriptor="descriptor"
+                            :row="comparison.explained!"
+                            :modality="null"
+                        />
+                    </div>
+                    <VCButton
+                        v-if="classificationCount > 3 || classificationOverflow"
+                        size="sm"
+                        color="neutral"
+                        variant="ghost"
+                        :aria-expanded="classificationExpanded"
+                        @click="classificationExpanded = !classificationExpanded"
+                    >
+                        {{ classificationExpanded ? 'Weniger anzeigen' : `Alle ${classificationCount} anzeigen` }}
+                    </VCButton>
+                </section>
+                <div
+                    role="table"
+                    aria-colcount="4"
+                    aria-label="Patientenvergleich"
+                    class="grid min-w-0 grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,10rem)]"
+                >
+                    <div
+                        role="row"
+                        class="sticky top-0 z-10 col-span-full grid grid-cols-subgrid border-b border-border bg-bg py-2"
+                    >
+                        <span
+                            role="columnheader"
+                            class="hidden sm:block"
+                        />
+                        <span
+                            role="columnheader"
+                            aria-colindex="2"
+                            class="section-label"
+                        >
+                            Indexpatient
+                        </span>
+                        <span
+                            role="columnheader"
+                            aria-colindex="3"
+                            class="section-label"
+                        >Vergleichsfall</span>
+                        <span
+                            role="columnheader"
+                            class="hidden sm:block"
+                        />
+                    </div>
                     <slot
-                        name="patient"
+                        name="comparison"
                         :summary="patient"
-                        variant="full"
+                        :candidate="comparison.row.summary"
                     >
-                        –
+                        <div
+                            role="row"
+                            class="col-span-full grid grid-cols-subgrid py-2"
+                        >
+                            <section
+                                role="cell"
+                                aria-colindex="2"
+                                class="min-w-0 sm:col-start-2"
+                            >
+                                <slot
+                                    name="patient"
+                                    :summary="patient"
+                                    variant="full"
+                                >
+                                    –
+                                </slot>
+                            </section>
+                            <section
+                                role="cell"
+                                aria-colindex="3"
+                                class="min-w-0 border-l border-border pl-4"
+                            >
+                                <slot
+                                    name="summary"
+                                    :row="comparison.row"
+                                    variant="full"
+                                >
+                                    –
+                                </slot>
+                            </section>
+                        </div>
                     </slot>
-                </section>
-                <section>
-                    <h3 class="section-label">
-                        Vergleichsfall
-                    </h3>
-                    <slot
-                        name="summary"
-                        :row="comparison.row"
-                        variant="full"
+                    <div
+                        class="col-span-full grid grid-cols-subgrid gap-y-1"
+                        :aria-busy="comparison.status === 'loading'"
                     >
-                        –
-                    </slot>
-                </section>
+                        <p
+                            v-if="comparison.status === 'loading'"
+                            aria-hidden="true"
+                            class="col-span-full"
+                        >
+                            <VCIcon
+                                name="fa6-solid:spinner"
+                                class="animate-spin"
+                            /> Vergleich wird geladen …
+                        </p>
+                        <template v-if="comparison.status === 'loading'">
+                            <div
+                                v-for="n in 3"
+                                :key="n"
+                                role="row"
+                                class="col-span-full"
+                            >
+                                <div
+                                    role="cell"
+                                    aria-colspan="4"
+                                    class="space-y-2 py-3"
+                                >
+                                    <VCPlaceholder
+                                        animation="wave"
+                                        class="h-4 w-1/3"
+                                    />
+                                    <VCPlaceholder
+                                        animation="wave"
+                                        class="h-4 w-full"
+                                    />
+                                </div>
+                            </div>
+                        </template>
+                        <template v-if="comparison.status === 'ready' && comparison.explained">
+                            <template
+                                v-for="section in sections"
+                                :key="section.modality"
+                            >
+                                <div
+                                    role="row"
+                                    class="col-span-full border-t border-border pt-3"
+                                >
+                                    <div
+                                        role="cell"
+                                        aria-colspan="4"
+                                        class="flex flex-wrap items-center gap-3"
+                                    >
+                                        <h3 class="section-label mb-0">
+                                            <VCIcon :name="similarityIcon(descriptor.modalities[section.index]?.icon ?? '')" />
+                                            {{ descriptor.modalities[section.index]?.label }}
+                                        </h3>
+                                        <div
+                                            v-if="descriptor.modalityScale.kind !== 'NONE'"
+                                            class="w-24 text-xs tabular-nums"
+                                            :aria-label="`${descriptor.modalities[section.index]?.label}: ${sectionValue(section)}`"
+                                        >
+                                            <span class="block text-right">{{ sectionValue(section) }}</span>
+                                            <div
+                                                class="relative my-px h-1.5"
+                                                aria-hidden="true"
+                                            >
+                                                <div
+                                                    class="absolute inset-x-0 top-px h-1 rounded-full bg-fg/10"
+                                                    :class="{ [hatch]: !section.assessable }"
+                                                >
+                                                    <div
+                                                        v-if="section.assessable && section.s !== null"
+                                                        class="h-1 rounded-full bg-primary-400 dark:bg-primary-500"
+                                                        :style="{
+                                                            width: `${section.s *
+                                                                (descriptor.modalityScale.kind === 'UNIT_INTERVAL' ? 100 : 1)}%`,
+                                                        }"
+                                                    />
+                                                </div>
+                                                <span class="absolute right-0 top-0 h-1.5 w-px bg-fg-muted" />
+                                            </div>
+                                        </div>
+                                        <span
+                                            v-if="sectionText(section)"
+                                            class="text-xs tabular-nums text-fg-muted"
+                                        >{{ sectionText(section) }}</span>
+                                    </div>
+                                </div>
+                                <DSimilarityExplanation
+                                    :explanation="section.explanation"
+                                    :descriptor="descriptor"
+                                    :row="comparison.explained"
+                                    :modality="section.modality"
+                                    variant="compare"
+                                />
+                            </template>
+                        </template>
+                        <template v-else-if="comparison.status === 'error' || comparison.status === 'stale'">
+                            <div
+                                role="row"
+                                class="col-span-full"
+                            >
+                                <div
+                                    role="cell"
+                                    aria-colspan="4"
+                                >
+                                    <VCAlert
+                                        role="alert"
+                                        color="error"
+                                        variant="soft"
+                                        size="sm"
+                                        class="col-span-full"
+                                        :title="comparison.errorTitle"
+                                    >
+                                        <VCIcon
+                                            name="fa6-solid:circle-exclamation"
+                                            aria-hidden="true"
+                                        />
+                                        <p>{{ comparison.message }}</p>
+                                        <VCButton
+                                            v-if="comparison.status === 'error'"
+                                            color="neutral"
+                                            variant="outline"
+                                            size="sm"
+                                            @click="retry"
+                                        >
+                                            Erneut versuchen
+                                        </VCButton>
+                                        <VCButton
+                                            v-else
+                                            color="neutral"
+                                            variant="outline"
+                                            size="sm"
+                                            @click="emit('requery')"
+                                        >
+                                            Neu suchen
+                                        </VCButton>
+                                    </VCAlert>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
             </div>
             <p
                 role="status"
@@ -142,61 +437,6 @@ function retry() {
             >
                 {{ announcement }}
             </p>
-            <div
-                class="space-y-4"
-                :aria-busy="comparison.status === 'loading'"
-            >
-                <p
-                    v-if="comparison.status === 'loading'"
-                    aria-hidden="true"
-                >
-                    <VCIcon
-                        name="fa6-solid:spinner"
-                        class="animate-spin"
-                    /> Vergleich wird geladen …
-                </p>
-                <template v-if="comparison.status === 'ready' && comparison.explained">
-                    <section
-                        v-for="section in sections"
-                        :key="section.modality"
-                    >
-                        <h3 class="section-label">
-                            <VCIcon :name="similarityIcon(descriptor.modalities[section.index]?.icon ?? '')" />
-                            {{ descriptor.modalities[section.index]?.label }}
-                        </h3>
-                        <DSimilarityExplanation
-                            :explanation="section.explanation"
-                            :descriptor="descriptor"
-                            :row="comparison.explained"
-                            :modality="section.modality"
-                        />
-                    </section>
-                </template>
-                <template v-else-if="comparison.status === 'error' || comparison.status === 'stale'">
-                    <VCAlert
-                        role="presentation"
-                        :title="comparison.errorTitle"
-                    >
-                        <p>{{ comparison.message }}</p>
-                    </VCAlert>
-                    <VCButton
-                        v-if="comparison.status === 'error'"
-                        color="neutral"
-                        variant="soft"
-                        @click="retry"
-                    >
-                        Erneut versuchen
-                    </VCButton>
-                    <VCButton
-                        v-else
-                        color="neutral"
-                        variant="soft"
-                        @click="emit('requery')"
-                    >
-                        Neu suchen
-                    </VCButton>
-                </template>
-            </div>
         </VCModalContent>
     </VCModal>
 </template>

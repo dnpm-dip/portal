@@ -116,6 +116,13 @@ export default defineComponent({
                     {{ record.patient.id }}
                 </p>
             </div>
+            <DSimilarityEntryButton
+                :api="similarity"
+                use-case="MTB"
+                :to="`/mtb/similarity/${encodeURIComponent(record.patient.id)}`"
+                :return-to="`/mtb/query/${entity.id}/patients/${encodeURIComponent(record.patient.id)}`"
+                :managing-site="record.patient.managingSite"
+            />
             <VCButton
                 :as="NuxtLink"
                 :to="'/mtb/query/'+ entity.id +'/patients'"
@@ -127,13 +134,6 @@ export default defineComponent({
                 <VCIcon name="fa6-solid:arrow-left" />
                 Zu den Patienten
             </VCButton>
-            <DSimilarityEntryButton
-                :api="similarity"
-                use-case="MTB"
-                :to="`/mtb/similarity/${encodeURIComponent(record.patient.id)}`"
-                :return-to="`/mtb/query/${entity.id}/patients/${encodeURIComponent(record.patient.id)}`"
-                :managing-site="record.patient.managingSite"
-            />
         </header>
 
         <div class="mb-3">

@@ -3,9 +3,18 @@ import { mtbSimilaritySummarySchema } from '../../../domains/similarity/schemas'
 import { DFact } from '@dnpm-dip/vue';
 import { computed } from 'vue';
 
-const props = withDefaults(defineProps<{ summary: unknown, variant?: 'compact' | 'full' }>(), { variant: 'full' });
+const props = withDefaults(defineProps<{
+    summary: unknown,
+    candidate?: unknown,
+    variant?: 'compact' | 'full' | 'compare'
+}>(), { variant: 'full' });
 const patient = computed(() => {
     const parsed = mtbSimilaritySummarySchema.safeParse(props.summary);
+
+    return parsed.success ? parsed.data : null;
+});
+const candidatePatient = computed(() => {
+    const parsed = mtbSimilaritySummarySchema.safeParse(props.candidate);
 
     return parsed.success ? parsed.data : null;
 });
@@ -14,8 +23,9 @@ const evidence = computed(() => {
 
     return level === 'undefined' ? null : level;
 });
-const fields = computed<Array<[string, string | number | null | undefined]>>(() => {
-    const p = patient.value;
+function summaryFields(summary : unknown) : Array<[string, string | number | null | undefined]> {
+    const parsed = mtbSimilaritySummarySchema.safeParse(summary);
+    const p = parsed.success ? parsed.data : null;
 
     if (!p) {
         return [];
@@ -28,10 +38,12 @@ const fields = computed<Array<[string, string | number | null | undefined]>>(() 
         ['Standort', p.managingSite],
         ['Hauptdiagnose', p.mainDiagnosis ? `${p.mainDiagnosis.code} · ${p.mainDiagnosis.display}` : null],
         ['Letzte Empfehlung', p.lastRecommendation ? `${p.lastRecommendation.issuedOn} · ${p.lastRecommendation.medications.map((m) => m.display).join(', ')}` : null],
-        ['Evidenzgrad', evidence.value],
+        ['Evidenzgrad', p.lastRecommendation?.levelOfEvidence === 'undefined' ? null : p.lastRecommendation?.levelOfEvidence],
         ['Bestes Ansprechen', p.bestResponse ? `${p.bestResponse.response.code} · ${p.bestResponse.date}` : null],
     ];
-});
+}
+const fields = computed(() => summaryFields(props.summary));
+const candidateFields = computed(() => summaryFields(props.candidate));
 const compact = computed(() => {
     const p = patient.value;
 
@@ -46,14 +58,41 @@ const compact = computed(() => {
 </script>
 <template>
     <div
-        v-if="patient"
+        v-if="variant === 'compare'"
+        role="rowgroup"
+        class="contents"
+    >
+        <div
+            v-for="([label, value], index) in fields"
+            :key="label"
+            role="row"
+            class="col-span-full grid grid-cols-subgrid gap-y-1 py-1"
+        >
+            <span
+                role="rowheader"
+                class="col-span-2 text-xs font-medium text-fg-muted sm:col-span-1"
+            >{{ label }}</span>
+            <span
+                role="cell"
+                class="text-sm font-light"
+                :title="label === 'Bestes Ansprechen' ? patient?.bestResponse?.response.display : undefined"
+            >{{ value ?? '–' }}</span>
+            <span
+                role="cell"
+                class="text-sm font-light"
+                :title="label === 'Bestes Ansprechen' ? candidatePatient?.bestResponse?.response.display : undefined"
+            >{{ candidateFields[index]?.[1] ?? '–' }}</span>
+        </div>
+    </div>
+    <div
+        v-else-if="patient"
         role="group"
         aria-label="Patientenzusammenfassung"
         class="min-w-0 text-sm font-light"
     >
         <p
             v-if="variant === 'compact'"
-            class="truncate text-sm font-light"
+            class="line-clamp-2 text-sm font-light sm:line-clamp-none sm:truncate"
             :title="`${fields.map(([label, value]) => `${label}: ${value ?? '–'}`).join(' · ')} · ${patient.bestResponse?.response.display ?? ''}`"
         >
             {{ compact }}

@@ -81,12 +81,16 @@ describe('DSimilarityGenericExplanation', () => {
 
         await flushPromises();
 
-        const details = wrapper.findAll('details');
+        const disclosures = wrapper.findAll('button[aria-expanded]');
 
-        expect(details).toHaveLength(2);
-        expect(details.every((d) => d.attributes('open') !== undefined)).toBe(true);
-        expect(details.map((d) => d.get('summary').text())).toEqual(['Nur beim Indexpatienten (1)', 'Nur beim Vergleichsfall (1)']);
-        expect(details.map((d) => d.get('p').text())).toEqual(['Danach', 'Zuerst']);
+        expect(disclosures).toHaveLength(2);
+        expect(disclosures.every((d) => d.attributes('aria-expanded') === 'true')).toBe(true);
+        expect(disclosures.map((d) => d.text())).toEqual(['Nur beim Indexpatienten (1)', 'Nur beim Vergleichsfall (1)']);
+        expect(wrapper.text()).toContain('Danach');
+        expect(wrapper.text()).toContain('Zuerst');
+        await disclosures[0].trigger('click');
+        expect(disclosures[0].attributes('aria-expanded')).toBe('false');
+        expect(wrapper.text()).not.toContain('Danach');
         expect(wrapper.findAll('[data-tone]').map((el) => el.text())).toEqual(['Paar A / Paar B', 'Paar C / Paar D', 'Notiz nach den Matches']);
         wrapper.unmount();
     });
@@ -220,8 +224,8 @@ describe('DSimilarityGenericExplanation', () => {
 
         expect(wrapper.text()).not.toMatch(/Wert:|Stufe|AADAT \(AADAT\)|– \//);
         expect(wrapper.get('[data-tone]').attributes('title')).toBe('Teilwert 0,15 · Vergleichsstufe 4');
-        expect(wrapper.findAll('summary').map((s) => s.text())).toEqual(['Nur beim Indexpatienten (1)', 'Nur beim Vergleichsfall (1)']);
-        expect(wrapper.findAll('details').every((d) => d.attributes('open') !== undefined)).toBe(true);
+        expect(wrapper.findAll('button[aria-expanded]').map((s) => s.text())).toEqual(['Nur beim Indexpatienten (1)', 'Nur beim Vergleichsfall (1)']);
+        expect(wrapper.findAll('button[aria-expanded]').every((d) => d.attributes('aria-expanded') === 'true')).toBe(true);
         wrapper.unmount();
     });
 });

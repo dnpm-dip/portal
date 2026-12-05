@@ -30,10 +30,11 @@ const rowItems = computed(() => [
     }),
 ]);
 const label = computed(() => props.descriptor.labels.find((l) => l.id === props.row.label));
-const modalities = computed(() => props.descriptor.modalities.map((m) => ({
+const allModalities = computed(() => props.descriptor.modalities.map((m) => ({
     ...m,
     score: props.row.modalities.find((s) => s.modality === m.id),
-})).filter((m) => props.descriptor.aggregation.kind !== 'WEIGHTED_SUM' ||
+})));
+const modalities = computed(() => allModalities.value.filter((m) => props.descriptor.aggregation.kind !== 'WEIGHTED_SUM' ||
     (m.score?.w ?? m.score?.step ?? 0) > 0));
 const weighted = computed(() => props.row.modalities.filter((m) => (m.w ?? m.step ?? 0) > 0));
 
@@ -46,6 +47,13 @@ function valueText(score : CompactRow['modalities'][number] | undefined) {
     }
 
     return score.s === null ? 'nicht bewertet' : scoreText(score.s);
+}
+function narrowValue(modality : typeof allModalities.value[number]) {
+    if (props.descriptor.aggregation.kind === 'WEIGHTED_SUM' && (modality.score?.w ?? modality.score?.step ?? 0) === 0) {
+        return 'nicht gewichtet';
+    }
+
+    return valueText(modality.score);
 }
 function modalityTitle(modality : typeof modalities.value[number]) {
     const contribution = modality.score?.contribution;
@@ -100,7 +108,7 @@ function modalityTitle(modality : typeof modalities.value[number]) {
         </VCButton>
         <div
             v-if="modalities.length && descriptor.modalityScale.kind !== 'NONE'"
-            class="col-span-3 col-start-1 row-start-4 flex flex-wrap items-end gap-x-3 sm:col-start-2 sm:row-start-3"
+            class="hidden flex-wrap items-end gap-x-3 sm:col-span-3 sm:col-start-2 sm:row-start-3 sm:flex"
         >
             <div
                 v-for="modality in modalities"
@@ -146,6 +154,17 @@ function modalityTitle(modality : typeof modalities.value[number]) {
                 </span>
             </span>
         </div>
+        <p
+            v-if="allModalities.length && descriptor.modalityScale.kind !== 'NONE'"
+            class="col-span-3 col-start-1 row-start-4 text-xs tabular-nums sm:hidden"
+        >
+            <template
+                v-for="(modality, index) in allModalities"
+                :key="modality.id"
+            >
+                {{ index ? ' · ' : '' }}{{ modality.label }} {{ narrowValue(modality) }}
+            </template>
+        </p>
         <p
             v-if="descriptor.modalityScale.text"
             class="sr-only"

@@ -27,6 +27,44 @@ import { mountModuleComponent } from '../../utils';
 import * as nuxt from '../../utils/nuxt';
 
 describe('RD patient summaries', () => {
+    it.each([404, 500])('should keep the named page header and back link through configuration status %s', async (status) => {
+        const { wrapper } = mountModuleComponent(SimilarityPage, {}, { 'GET /rd/similarity/config': () => fakeResponse(status) });
+
+        expect(wrapper.get('h1').text()).toBe('Ähnliche Patienten');
+        expect(wrapper.get('a[aria-label="Zur Suche"]').attributes('href')).toBe('/rd');
+        await flushPromises();
+        expect(wrapper.get('h1').text()).toBe('Ähnliche Patienten');
+        expect(wrapper.get('a[aria-label="Zur Suche"]').attributes('href')).toBe('/rd');
+        expect(wrapper.get('main').attributes('aria-labelledby')).toBe(wrapper.get('h1').attributes('id'));
+        expect(wrapper.get(status === 404 ? '[role=status]' : '[role=alert]').text()).toContain('Die Suche nach ähnlichen Patienten');
+        wrapper.unmount();
+    });
+
+    it('should pair every full patient fact in one comparison row', () => {
+        const candidate = result.results[0].summary;
+        const indexFacts = mountModuleComponent(RSimilarityPatientSummary, { summary: patient.patient }).wrapper;
+        const candidateFacts = mountModuleComponent(RSimilarityPatientSummary, { summary: candidate }).wrapper;
+        const { wrapper } = mountModuleComponent(RSimilarityPatientSummary, {
+            summary: patient.patient,
+            candidate,
+            variant: 'compare',
+        });
+        const rows = wrapper.findAll('[role=row]');
+
+        expect(rows).toHaveLength(7);
+
+        indexFacts.findAllComponents(DFact).forEach((fact, index) => {
+            const label = fact.props('label');
+            const row = rows.find((entry) => entry.get('[role=rowheader]').text() === label)!;
+            const cells = row.findAll('[role=cell]');
+
+            expect(rows.filter((entry) => entry.get('[role=rowheader]').text() === label)).toHaveLength(1);
+            expect(cells).toHaveLength(2);
+            expect(cells[0].text().replace(/\s+/g, ' ')).toBe(fact.findAll('span').at(-1)!.text().replace(/\s+/g, ' '));
+            expect(cells[1].text().replace(/\s+/g, ' ')).toBe(candidateFacts.findAllComponents(DFact)[index].findAll('span').at(-1)!.text().replace(/\s+/g, ' '));
+        });
+    });
+
     it('should use the first diagnosis when no Orphanet diagnosis is available', () => {
         const summary = {
             ...patient.patient,
@@ -492,7 +530,7 @@ it('should preserve the main landmark and announce only loading text', async () 
     expect(wrapper.findAll('main')).toHaveLength(1);
     await flushPromises();
     expect(wrapper.get('main').attributes('role')).toBeUndefined();
-    expect(wrapper.findAll('[role="status"]')).toHaveLength(0);
+    expect(wrapper.get('[role="status"]').text()).toContain('an diesem Standort nicht freigeschaltet.');
     expect(wrapper.get('main h1').text()).toBe('Ähnliche Patienten');
     expect(status.find('h1').exists()).toBe(false);
     expect(client.requests).toHaveLength(1);

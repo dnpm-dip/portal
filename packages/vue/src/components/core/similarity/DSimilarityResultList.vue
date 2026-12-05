@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CompactRow, MetricDescriptor } from '@dnpm-dip/http-kit';
-import { VCAlert } from '@vuecs/elements';
+import { VCEmptyState } from '@vuecs/elements';
+import DSimilaritySkeletonRows from './DSimilaritySkeletonRows.vue';
 import { computed } from 'vue';
 import { VCIcon } from '@vuecs/icon';
 import { similarityIcon } from './icons';
@@ -14,7 +15,8 @@ const props = defineProps<{
     descriptor : MetricDescriptor,
     rows : CompactRow[],
     sortMode? : string,
-    loading? : boolean
+    loading? : boolean,
+    failed? : boolean
 }>();
 const divider = computed(() => {
     const hasHits = props.rows.some((r) => (props.descriptor.labels.find((l) => l.id === r.label)?.rank ?? 0) >= props.descriptor.hitMinRank);
@@ -42,23 +44,25 @@ const emit = defineEmits<{ compare : [row : CompactRow] }>();
         aria-label="Ähnliche Patienten"
         class="min-w-0"
     >
-        <VCAlert
-            v-if="!rows.length && !loading"
-            class="p-4"
+        <VCEmptyState
+            v-if="!rows.length && !loading && !failed"
+            role="status"
+            title="Kein Fall erfüllt die aktuellen Bedingungen."
+            description="Nehmen Sie „muss übereinstimmen“ bei einem Merkmal zurück oder senken Sie die Mindestübereinstimmung."
+            :theme-class="{ title: 'text-sm font-semibold', description: 'text-sm font-light' }"
         >
-            Kein Fall erfüllt die aktuellen Bedingungen.
-            Nehmen Sie „muss übereinstimmen“ bei einem Merkmal zurück oder senken Sie die Mindestübereinstimmung.
-        </VCAlert>
-        <template v-if="loading">
-            <div
-                v-for="n in 3"
-                :key="n"
-                class="h-[120px] animate-pulse rounded bg-bg-muted"
-            />
-        </template>
+            <template #icon>
+                <VCIcon
+                    name="fa6-solid:user-injured"
+                    aria-hidden="true"
+                />
+            </template>
+        </VCEmptyState>
+        <DSimilaritySkeletonRows v-if="loading && !rows.length" />
         <ul
             v-if="rows.length"
             class="rounded-md border border-border bg-bg"
+            :class="{ 'opacity-60': loading }"
             :style="{ '--label-col': labelColumn }"
             :aria-busy="loading"
         >

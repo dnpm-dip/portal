@@ -41,6 +41,93 @@ afterEach(async () => {
 enableAutoUnmount(afterEach);
 
 describe('DSimilarityCompare', () => {
+    it.each(cases)('should expose table columns and section contributions for $name', async (fixture) => {
+        const { wrapper } = mountComponent(DSimilarityCompare, {
+            descriptor: fixture.descriptor,
+            patient: fixture.view.patient,
+            comparison: comparisonFor(fixture),
+        });
+
+        await flushPromises();
+
+        const table = wrapper.get('[role=table]');
+
+        expect(table.findAll('[role=columnheader]').map((cell) => cell.text()).filter(Boolean)).toEqual(['Indexpatient', 'Vergleichsfall']);
+
+        for (const section of fixture.explained.row.modalities) {
+            const heading = table.findAll('h3').find((node) => node.text() === fixture.descriptor.modalities.find((m) => m.id === section.modality)?.label)!;
+            const text = heading.element.closest('[role=row]')!.textContent!;
+
+            if (fixture.descriptor.aggregation.kind === 'WEIGHTED_SUM' && (section.w ?? section.step ?? 0) === 0) {
+                expect(text).toContain('nicht gewichtet');
+            } else if (!section.assessable) {
+                expect(text).toContain('nicht vergleichbar: Angaben fehlen bei einem der beiden Patienten');
+            } else if (section.contribution !== null) {
+                expect(text).toContain(`Beitrag zur Reihenfolge ${section.contribution.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+            }
+        }
+
+        await wrapper.get('button[aria-label="Schließen"]').trigger('click');
+        expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('should disclose all classification items after initially showing three', async () => {
+        const fixture = cases.find((c) => c.name === 'unseen-empty')!;
+        const row = structuredClone(fixture.explained.row);
+
+        row.explanation = {
+            matches: [],
+            facts: [],
+            extra: null,
+            notes: Array.from({ length: 25 }, (_, i) => ({
+                code: String(i),
+                text: `Einstufungsgrund ${i + 1}.`,
+                tone: 'INFO' as const,
+                inRow: false,
+                group: null,
+            })),
+        };
+
+        const { wrapper } = mountComponent(DSimilarityCompare, {
+            descriptor: fixture.descriptor,
+            patient: fixture.view.patient,
+            comparison: comparisonFor(fixture, row),
+        });
+
+        await flushPromises();
+        expect(wrapper.text()).toContain('Einstufungsgrund 3.');
+        expect(wrapper.text()).not.toContain('Einstufungsgrund 4.');
+
+        const toggle = wrapper.findAll('button').find((button) => button.text() === 'Alle 25 anzeigen')!;
+
+        expect(toggle.attributes('aria-expanded')).toBe('false');
+        await toggle.trigger('click');
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+        expect(wrapper.text()).toContain('Einstufungsgrund 25.');
+        await toggle.trigger('click');
+        expect(wrapper.text()).not.toContain('Einstufungsgrund 4.');
+    });
+
+    it('should put comparison errors and their retry action in one alert', async () => {
+        const fixture = cases[0];
+        const { wrapper } = mountComponent(DSimilarityCompare, {
+            descriptor: fixture.descriptor,
+            patient: fixture.view.patient,
+            comparison: {
+                ...comparisonFor(fixture),
+                status: 'error',
+                explained: null,
+                message: 'Vergleich nicht erreichbar',
+            },
+        });
+
+        await flushPromises();
+        expect(wrapper.get('[role=alert]').text()).toContain('Vergleich nicht erreichbar');
+        await wrapper.get('[role=alert] button').trigger('click');
+        expect(wrapper.emitted('retry')).toHaveLength(1);
+        expect(wrapper.get('[role=alert] button').text()).toBe('Erneut versuchen');
+    });
+
     const stale = 'Die Daten haben sich seit der Suche geändert. Bitte neu suchen.';
 
     it('should focus the portalled dialog and hide the background until it closes', async () => {
@@ -68,6 +155,8 @@ describe('DSimilarityCompare', () => {
 
             expect(dialog.getAttribute('aria-label')).toBe('Patientenvergleich');
             expect(dialog.contains(document.activeElement)).toBe(true);
+            expect(document.activeElement?.tagName).toBe('H2');
+            expect(document.activeElement?.textContent?.trim()).toBe('Patientenvergleich');
             expect(trigger.getAttribute('aria-hidden')).toBe('true');
             dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
             await flushPromises();
@@ -193,12 +282,12 @@ describe('DSimilarityCompare', () => {
 
             expect(wrapper.findAll('h3')[0].text()).toBe('Einstufung');
             expect(wrapper.text()).toContain('Widerspruch: Gesamthinweis');
-            expect(wrapper.findAll('h3').slice(3).map((w) => w.text())).toEqual([...descriptor.modalities].reverse().map((m) => m.label));
+            expect(wrapper.findAll('h3').map((w) => w.text()).filter((text) => descriptor.modalities.some((m) => m.label === text))).toEqual([...descriptor.modalities].reverse().map((m) => m.label));
             row.modalities.forEach((m) => {
                 m.order = 1;
             });
             await wrapper.setProps({ comparison: comparisonFor(fixture, structuredClone(row)) });
-            expect(wrapper.findAll('h3').slice(3).map((w) => w.text())).toEqual(descriptor.modalities.map((m) => m.label));
+            expect(wrapper.findAll('h3').map((w) => w.text()).filter((text) => descriptor.modalities.some((m) => m.label === text))).toEqual(descriptor.modalities.map((m) => m.label));
 
             if (wrapper.element.parentElement !== document.body) {
                 document.body.append(wrapper.element.parentElement ?? wrapper.element);
