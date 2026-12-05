@@ -1,7 +1,6 @@
 import { 
     Suspense, 
     defineComponent, 
-    getCurrentInstance, 
     h, 
     nextTick, 
 } from 'vue';
@@ -24,24 +23,8 @@ import config from '@similarity-fixtures/rd-config.json';
 import patient from '@similarity-fixtures/rd-index-patient.json';
 import explanation from '@similarity-fixtures/rd-explanation-result.json';
 import result from '@similarity-fixtures/rd-search-result.json';
-import { mountModuleComponent as mountModule } from '../../utils';
+import { mountModuleComponent } from '../../utils';
 import * as nuxt from '../../utils/nuxt';
-
-const NuxtLink = defineComponent({
-    props: { to: String },
-    setup: (props, { slots }) => () => h('a', { href: props.to, role: 'link' }, slots.default?.()),
-});
-function mountModuleComponent(...args: Parameters<typeof mountModule>) {
-    const component = defineComponent({
-        setup() {
-            getCurrentInstance()!.appContext.app.component('NuxtLink', NuxtLink);
-
-            return () => h(args[0], args[1]);
-        },
-    });
-
-    return mountModule(component, {}, args[2]);
-}
 
 describe('RD patient summaries', () => {
     it('should use the first diagnosis when no Orphanet diagnosis is available', () => {
@@ -174,7 +157,7 @@ describe('RD similarity return navigation', () => {
 
             await flushPromises();
 
-            const link = wrapper.findAll('[role=link]').find((node) => node.text().includes(label))!;
+            const link = wrapper.findAll('a[href]').find((node) => node.text().includes(label))!;
 
             expect(link.exists()).toBe(true);
             expect(link.attributes('href')).toBe(from ?? '/rd');
@@ -207,7 +190,7 @@ describe('RD similarity return navigation', () => {
 
             await flushPromises();
 
-            const link = wrapper.findAll('[role=link]').find((node) => node.text().includes(label))!;
+            const link = wrapper.findAll('a[href]').find((node) => node.text().includes(label))!;
 
             expect(link.exists()).toBe(true);
             expect(link.attributes('href')).toBe(destination);
@@ -327,13 +310,13 @@ describe.each(['match', 'record'])('G1.10 RD entry button in %s', (surface) => {
         expect(wrapper.text().includes('Ähnliche Patienten')).toBe(visible);
 
         if (surface === 'record') {
-            const back = wrapper.find('[role=link][href="/rd/query/q-1/patients"]');
+            const back = wrapper.find('a[href="/rd/query/q-1/patients"]');
 
             expect(back.text()).toContain('Zu den Patienten');
         }
 
         if (visible) {
-            expect(wrapper.find('[role=link][href="/rd/similarity/RD-Q1"]').exists()).toBe(true);
+            expect(wrapper.find('a[href="/rd/similarity/RD-Q1"]').exists()).toBe(true);
         }
 
         wrapper.unmount();
