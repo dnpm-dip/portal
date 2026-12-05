@@ -87,6 +87,12 @@ const compact = computed(() => {
 
     return values.join(' · ');
 });
+function parts(value : string | number) {
+    return String(value).split(/(\(?\d{4}-\d{2}(?:-\d{2})?\)?)/g).map((text) => ({
+        text,
+        date: /^\(?\d{4}-\d{2}(?:-\d{2})?\)?$/.test(text),
+    }));
+}
 </script>
 <template>
     <div
@@ -111,12 +117,18 @@ const compact = computed(() => {
                 role="cell"
                 class="text-sm font-light"
                 :title="label === 'Bestes Ansprechen' ? patient?.bestResponse?.response.display : undefined"
-            >{{ value ?? '–' }}</span>
+            ><template
+                v-for="(part, partIndex) in parts(value ?? '–')"
+                :key="partIndex"
+            ><span :class="{ 'whitespace-nowrap': part.date }">{{ part.text }}</span></template></span>
             <span
                 role="cell"
                 class="text-sm font-light"
                 :title="label === 'Bestes Ansprechen' ? candidatePatient?.bestResponse?.response.display : undefined"
-            >{{ candidateFields[index]?.[1] ?? '–' }}</span>
+            ><template
+                v-for="(part, partIndex) in parts(candidateFields[index]?.[1] ?? '–')"
+                :key="partIndex"
+            ><span :class="{ 'whitespace-nowrap': part.date }">{{ part.text }}</span></template></span>
         </div>
     </div>
     <div
@@ -131,7 +143,12 @@ const compact = computed(() => {
             :title="[compact, ...fields.filter(([, value]) => value != null).map(([label, value]) => `${label}: ${value}`),
                      patient.bestResponse?.response.display].filter(Boolean).join(' · ')"
         >
-            {{ compact }}
+            <template
+                v-for="(part, partIndex) in parts(compact)"
+                :key="partIndex"
+            >
+                <span :class="{ 'whitespace-nowrap': part.date }">{{ part.text }}</span>
+            </template>
         </p>
         <div
             v-else
@@ -143,7 +160,12 @@ const compact = computed(() => {
                 :label="label"
                 :title="label === 'Bestes Ansprechen' ? patient.bestResponse?.response.display : undefined"
             >
-                {{ value ?? '–' }}
+                <template
+                    v-for="(part, partIndex) in parts(value ?? '–')"
+                    :key="partIndex"
+                >
+                    <span :class="{ 'whitespace-nowrap': part.date }">{{ part.text }}</span>
+                </template>
             </DFact>
         </div>
     </div>

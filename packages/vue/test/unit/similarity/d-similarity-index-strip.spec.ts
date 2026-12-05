@@ -25,6 +25,31 @@ afterEach(async () => {
 enableAutoUnmount(afterEach);
 
 describe('DSimilarityIndexStrip', () => {
+    it('should expand when focus reaches a feature on a hidden line', async () => {
+        const fixture = cases[0];
+        const feature = fixture.view.queryFeatures.find((item) => item.settable)!;
+
+        vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120);
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(48);
+
+        const { wrapper } = mountComponent(DSimilarityIndexStrip, {
+            descriptor: fixture.descriptor,
+            features: [feature],
+            states: {},
+        });
+
+        await flushPromises();
+
+        const chip = wrapper.get(`button[aria-label="${feature.display}: berücksichtigt"]`);
+        const toggle = wrapper.findAll('button').find((button) => button.text() === 'Alle 1 Merkmale anzeigen')!;
+
+        vi.spyOn(chip.element, 'getBoundingClientRect').mockReturnValue({ top: 60, bottom: 82 } as DOMRect);
+        expect(toggle.attributes('aria-expanded')).toBe('false');
+        await chip.trigger('focusin');
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+        expect(wrapper.emitted('update:state')).toBeUndefined();
+    });
+
     it('should name inactive features without changing the chip name or collapse state', async () => {
         const fixture = cases[0];
         const feature = { ...fixture.view.queryFeatures.find((item) => item.settable)!, active: false };

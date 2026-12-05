@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { CompactRow, MetricDescriptor } from '@dnpm-dip/http-kit';
+import { extend } from '@vuecs/core';
 import { VCEmptyState } from '@vuecs/elements';
 import DSimilaritySkeletonRows from './DSimilaritySkeletonRows.vue';
 import { computed } from 'vue';
@@ -46,7 +47,7 @@ const emit = defineEmits<{ compare : [row : CompactRow] }>();
             v-if="!rows.length && !loading && !failed"
             role="status"
 
-            :theme-class="{ root: 'rounded-md border border-border', description: 'text-sm font-light' }"
+            :theme-class="{ root: extend('rounded-md border border-solid border-border'), description: 'text-sm font-light' }"
         >
             <template #default>
                 <p class="text-sm font-semibold text-fg">
@@ -104,15 +105,17 @@ const emit = defineEmits<{ compare : [row : CompactRow] }>();
                     v-if="sortMode === 'LABEL' && (index === 0 ? divider === 0 : row.label !== rows[index - 1]?.label)"
                     class="border-b border-border bg-bg-muted px-3 py-1 text-fg"
                 >
-                    <h3 class="section-label mb-0 text-fg">
+                    <h3 class="section-label mb-0 flex! items-center gap-1 text-fg! leading-4">
                         <DSimilarityLabel
                             :label="groupLabel(index)"
                             size="xs"
-                            class="normal-case tracking-normal"
+                            class="normal-case tracking-normal py-0!"
+                            :class="{ 'text-fg!': groupLabel(index)?.tone === 'NONE' }"
                         />
                         <span
                             v-if="index === divider"
-                            class="text-xs font-semibold normal-case tracking-normal"
+                            class="min-w-0 truncate text-xs font-semibold normal-case tracking-normal"
+                            title="Weitere Fälle unterhalb der Trefferschwelle"
                         >Weitere Fälle unterhalb der Trefferschwelle</span>
                     </h3>
                 </li>

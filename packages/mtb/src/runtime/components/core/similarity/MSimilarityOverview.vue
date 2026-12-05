@@ -1,13 +1,48 @@
 <script setup lang="ts">
 import { mtbSimilarityOverviewSchema } from '../../../domains/similarity/schemas';
 import { DFact } from '@dnpm-dip/vue';
-import { computed, useId } from 'vue';
+import {
+    computed,
+    nextTick,
+    onUnmounted,
+    ref,
+    useId,
+    watch,
+    watchEffect,
+} from 'vue';
 
 const responseHeading = useId();
+const expanded = ref(false);
+const content = ref<HTMLElement>();
+const overflow = ref(false);
+let observer : ResizeObserver | undefined;
+
+watchEffect(() => {
+    observer?.disconnect();
+
+    if (!content.value || typeof ResizeObserver === 'undefined') {
+        return;
+    }
+
+    observer = new ResizeObserver(measure);
+    observer.observe(content.value);
+});
+onUnmounted(() => observer?.disconnect());
+
 const props = withDefaults(defineProps<{
     overview : unknown,
     variant? : 'compact' | 'full'
 }>(), { variant: 'full' });
+function measure() {
+    if (!expanded.value && content.value) {
+        overflow.value = content.value.scrollHeight > content.value.clientHeight || content.value.scrollWidth > content.value.clientWidth;
+    }
+}
+watch(() => props.overview, async () => {
+    await nextTick();
+    measure();
+});
+
 const data = computed(() => {
     const parsed = mtbSimilarityOverviewSchema.safeParse(props.overview);
 
@@ -63,7 +98,7 @@ const responses = computed(() => {
         v-if="overview !== null"
         aria-label="Ergebnisübersicht"
         data-testid="mtb-similarity-overview"
-        :class="variant === 'compact' ? 'min-w-0 text-xs font-normal tabular-nums' : 'space-y-3 text-sm tabular-nums'"
+        :class="variant === 'compact' ? 'min-h-4 sm:min-h-8 min-w-0 text-xs font-normal tabular-nums' : 'space-y-3 text-sm tabular-nums'"
     >
         <p
             v-if="!data"
@@ -77,13 +112,29 @@ const responses = computed(() => {
         >
             Kein Fall erreicht die Trefferschwelle.
         </p>
-        <p
+        <div
             v-else-if="variant === 'compact'"
-            class="text-xs"
-            :title="compact"
+            class="flex items-start gap-1"
         >
-            {{ compact }}<br>{{ responses }}
-        </p>
+            <p
+                ref="content"
+                class="min-w-0 flex-1 text-xs"
+                :class="expanded ? '' : 'h-4 line-clamp-1 sm:h-8 sm:line-clamp-2'"
+                :title="`${compact} · ${responses}`"
+            >
+                {{ compact }}<span v-if="responses"> · {{ responses }}</span>
+            </p>
+            <button
+                v-if="overflow || expanded"
+                type="button"
+                class="shrink-0 text-xs font-semibold text-fg hover:underline focus-visible:outline-2
+                       focus-visible:outline-offset-2 focus-visible:outline-primary-500 focus:shadow-none"
+                :aria-expanded="expanded"
+                @click="expanded = !expanded"
+            >
+                {{ expanded ? 'Weniger anzeigen' : 'Mehr anzeigen' }}
+            </button>
+        </div>
         <template v-else>
             <div class="entity-card grid gap-3 p-3 md:grid-cols-2 xl:grid-cols-4">
                 <DFact label="Treffer">

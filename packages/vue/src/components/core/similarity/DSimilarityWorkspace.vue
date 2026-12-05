@@ -44,6 +44,33 @@ const wide = ref(false);
 const detailsOpen = ref(false);
 const profileOpen = ref(false);
 const legendExpanded = ref(false);
+const displayOpen = ref(false);
+const warningsExpanded = ref(false);
+const warningList = ref<HTMLElement>();
+const warningsOverflow = ref(false);
+let warningObserver : ResizeObserver | undefined;
+
+watchEffect(() => {
+    warningObserver?.disconnect();
+
+    if (!warningList.value || typeof ResizeObserver === 'undefined') {
+        return;
+    }
+
+    warningObserver = new ResizeObserver(measureWarnings);
+    warningObserver.observe(warningList.value);
+});
+
+function measureWarnings() {
+    if (!warningsExpanded.value && warningList.value) {
+        warningsOverflow.value = warningList.value.scrollWidth > warningList.value.clientWidth;
+    }
+}
+watch(() => store.result?.warnings ?? store.view?.warnings, async () => {
+    await nextTick();
+    measureWarnings();
+});
+
 const legend = ref<HTMLElement>();
 const legendOverflow = ref(false);
 let legendObserver : ResizeObserver | undefined;
@@ -74,6 +101,7 @@ onMounted(() => {
 });
 onUnmounted(() => {
     legendObserver?.disconnect();
+    warningObserver?.disconnect();
     media?.removeEventListener('change', resize);
     store.clearResult();
 });
@@ -298,10 +326,25 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         :status="store.status"
                         :message="store.status === 'error' ? '' : store.message"
                     >
-                        <div class="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            class="text-xs font-semibold text-fg hover:underline sm:hidden"
+                            :class="similarityFocus"
+                            :aria-expanded="displayOpen"
+                            :aria-controls="`${prefix}-display`"
+                            @click="displayOpen = !displayOpen"
+                        >
+                            Anzeige
+                        </button>
+                        <div
+                            :id="`${prefix}-display`"
+                            :class="displayOpen ? 'flex' : 'hidden sm:flex'"
+                            class="flex-wrap items-center gap-2"
+                        >
                             <VCFormGroup
                                 label-content="Mindestübereinstimmung"
-                                :theme-class="{ root: 'flex min-w-0 flex-row items-center gap-2', label: 'text-xs font-semibold mb-0' }"
+                                :theme-class="{ root: 'flex min-w-0 flex-col items-start gap-1',
+                                                label: 'text-xs font-semibold mb-0 whitespace-nowrap hyphens-none' }"
                             >
                                 <VCFormSelect
                                     :theme-class="{ trigger: extend(similarityFocus), item: extend(similarityFocus) }"
@@ -314,7 +357,8 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             </VCFormGroup>
                             <VCFormGroup
                                 label-content="Anzahl"
-                                :theme-class="{ root: 'flex min-w-0 flex-row items-center gap-2', label: 'text-xs font-semibold mb-0' }"
+                                :theme-class="{ root: 'flex min-w-0 flex-col items-start gap-1',
+                                                label: 'text-xs font-semibold mb-0 whitespace-nowrap hyphens-none' }"
                             >
                                 <VCFormInput
                                     v-model="limitInput"
@@ -329,24 +373,45 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             </VCFormGroup>
                         </div>
                     </DSimilarityStatusBar>
-                    <ul
-                        aria-label="Hinweise zur Suche"
-                        class="min-h-4 px-[calc(0.75rem+1px)] text-xs text-fg"
-                    >
-                        <li
-                            v-for="warning in (store.result?.warnings ?? store.view.warnings)"
-                            :key="warning.code"
+                    <div class="flex min-h-4 items-start gap-1 px-[calc(0.75rem+1px)] text-xs text-fg">
+                        <ul
+                            :id="`${prefix}-warnings`"
+                            ref="warningList"
+                            aria-label="Hinweise zur Suche"
+                            :title="(store.result?.warnings ?? store.view.warnings)
+                                .map(warning => `${warning.text} ${warning.items.join(' · ')}`).join(' · ')"
+                            class="min-w-0 flex-1"
+                            :class="warningsExpanded ? '' : 'flex gap-2 overflow-hidden whitespace-nowrap'"
                         >
-                            <VCIcon
-                                name="fa6-solid:triangle-exclamation"
-                                class="text-warning-700 dark:text-warning-300"
-                                aria-hidden="true"
-                            /> {{ warning.text }} {{ warning.items.join(' · ') }}
-                        </li>
-                    </ul>
+                            <li
+                                v-for="warning in (store.result?.warnings ?? store.view.warnings)"
+                                :key="warning.code"
+                                class="shrink-0"
+                            >
+                                <VCIcon
+                                    name="fa6-solid:triangle-exclamation"
+                                    class="text-warning-700 dark:text-warning-300"
+                                    aria-hidden="true"
+                                /> {{ warning.text }} {{ warning.items.join(' · ') }}
+                            </li>
+                        </ul>
+                        <button
+                            v-if="warningsOverflow || warningsExpanded"
+                            type="button"
+                            :class="similarityFocus"
+                            class="shrink-0 font-semibold hover:underline"
+                            :aria-expanded="warningsExpanded"
+                            :aria-controls="`${prefix}-warnings`"
+                            @click="warningsExpanded = !warningsExpanded"
+                        >
+                            {{ warningsExpanded ? 'Weniger anzeigen' : 'Mehr anzeigen' }}
+                        </button>
+                    </div>
                     <div
                         v-if="store.result?.results.length"
                         class="px-[calc(0.75rem+1px)]"
+                        :class="{ 'opacity-60': store.status === 'requerying' }"
+                        :aria-busy="store.status === 'requerying' ? true : undefined"
                     >
                         <slot
                             name="overview"
@@ -355,7 +420,10 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             variant="compact"
                         />
                     </div>
-                    <div class="px-[calc(0.75rem+1px)] text-xs text-fg-muted">
+                    <div
+                        :class="displayOpen ? 'block' : 'hidden sm:block'"
+                        class="px-[calc(0.75rem+1px)] text-xs text-fg-muted"
+                    >
                         <p
                             v-if="store.result?.labelLegend ?? store.view.labelLegend"
                             :id="`${prefix}-legend`"
@@ -388,7 +456,9 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         size="sm"
                         icon="fa6-solid:circle-exclamation"
                     >
-                        <VCAlertTitle>Die Suche konnte nicht ausgeführt werden.</VCAlertTitle>
+                        <VCAlertTitle :theme-class="{ root: 'text-sm font-semibold' }">
+                            Die Suche konnte nicht ausgeführt werden.
+                        </VCAlertTitle>
                         <p v-if="store.message !== 'Die Suche konnte nicht ausgeführt werden.'">
                             {{ store.message }}
                         </p>
@@ -488,7 +558,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
         <VCEmptyState
             v-if="store.status === 'error' && !store.view && store.availability[useCase.toUpperCase()] === 'no'"
             role="status"
-            :theme-class="{ root: 'rounded-md border border-border' }"
+            :theme-class="{ root: extend('rounded-md border border-solid border-border') }"
         >
             <template #default>
                 <p class="text-sm font-semibold text-fg">
@@ -510,7 +580,10 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
             size="sm"
             icon="fa6-solid:circle-exclamation"
         >
-            <VCAlertTitle v-if="store.errorTitle">
+            <VCAlertTitle
+                v-if="store.errorTitle"
+                :theme-class="{ root: 'text-sm font-semibold' }"
+            >
                 {{ store.errorTitle }}
             </VCAlertTitle>
             <p>{{ store.message }}</p><VCButton

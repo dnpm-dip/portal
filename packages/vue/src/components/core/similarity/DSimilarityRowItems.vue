@@ -35,7 +35,7 @@ const container = ref<HTMLElement>();
 const visibleCount = ref(Infinity);
 const counterMeasure = ref<HTMLElement>();
 let observer : ResizeObserver | undefined;
-// Fit chips in the available width, reserving room for +N and allowing only the final visible chip to shrink.
+// Fit chips in the available width, reserving room for +N and a readable final chip.
 function measure() {
     if (!container.value?.clientWidth) {
         return;
@@ -53,6 +53,32 @@ function measure() {
 
         return Math.min(natural, chip.dataset.note === 'true' ? available * 0.6 : Math.min(22 * rem, available));
     });
+    const minimumMeasure = document.createElement('span');
+
+    minimumMeasure.className = 'absolute invisible w-max pointer-events-none text-xs font-normal';
+    minimumMeasure.setAttribute('aria-hidden', 'true');
+    document.body.append(minimumMeasure);
+
+    const entries = collections.value.flat();
+    const minimums = chips.map((chip, index) => {
+        const style = getComputedStyle(chip);
+        const fontSize = Number.parseFloat(style.fontSize) || 12;
+        const padding = Number.parseFloat(style.paddingLeft || '0') + Number.parseFloat(style.paddingRight || '0');
+        const border = Number.parseFloat(style.borderLeftWidth || '0') + Number.parseFloat(style.borderRightWidth || '0');
+
+        const item = entries[index];
+
+        minimumMeasure.textContent = item ? `${marker(item.tone)}${item.text.slice(0, 4)}…` : '';
+
+        const minimum = minimumMeasure.getBoundingClientRect().width || fontSize * 5;
+
+        const iconWidth = chip.querySelector('svg')?.getBoundingClientRect().width ?? 0;
+
+        return Math.min(widths[index] ?? 0, minimum + padding + border + iconWidth);
+    });
+
+    minimumMeasure.remove();
+
     const reserve = (counterMeasure.value?.getBoundingClientRect().width ?? 0) + 4;
     const totalWidth = widths.reduce((sum, width) => sum + width, 0) + Math.max(0, widths.length - 1) * 4;
 
@@ -69,7 +95,7 @@ function measure() {
         const gap = index ? 4 : 0;
         const free = available - used - gap - reserve;
 
-        if (free <= 0) {
+        if (free < (minimums[index] ?? 0)) {
             break;
         }
 
@@ -81,7 +107,7 @@ function measure() {
         }
     }
 
-    visibleCount.value = Math.max(1, count);
+    visibleCount.value = count;
 }
 onMounted(() => {
     if (typeof ResizeObserver !== 'undefined' && container.value) {
@@ -106,7 +132,7 @@ function hiddenInRow(collection : number, index : number) {
     <div
         ref="container"
         :title="collections.flat().map(item => `${marker(item.tone)}${item.text}`).join(' · ')"
-        class="row-items relative flex min-h-5 gap-1 overflow-hidden text-xs whitespace-nowrap"
+        class="row-items relative flex min-h-5 items-baseline gap-1 overflow-hidden text-xs whitespace-nowrap"
     >
         <template
             v-for="(items, collection) in collections"

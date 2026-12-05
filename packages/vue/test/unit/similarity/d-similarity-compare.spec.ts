@@ -52,7 +52,7 @@ describe('DSimilarityCompare', () => {
 
         const table = wrapper.get('[role=table][aria-label=Patientenvergleich]');
 
-        expect(table.findAll('[role=columnheader]').map((cell) => cell.text()).filter(Boolean)).toEqual(['Indexpatient', 'Vergleichsfall']);
+        expect(table.findAll('[role=columnheader]').map((cell) => cell.text()).filter(Boolean)).toEqual(['Bereich', 'Indexpatient', 'Vergleichsfall', 'Beziehung']);
 
         for (const section of fixture.explained.row.modalities) {
             const heading = table.findAll('h3').find((node) => node.text() === fixture.descriptor.modalities.find((m) => m.id === section.modality)?.label)!;
@@ -69,6 +69,52 @@ describe('DSimilarityCompare', () => {
 
         await wrapper.get('button[aria-label="Schließen"]').trigger('click');
         expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it.each(cases)('should keep named table headers and valid children in every state for $name', async (fixture) => {
+        const ready = comparisonFor(fixture);
+        const { wrapper } = mountComponent(DSimilarityCompare, {
+            descriptor: fixture.descriptor,
+            patient: fixture.view.patient,
+            comparison: ready,
+        });
+
+        for (const status of ['loading', 'ready', 'error', 'stale'] as const) {
+            await wrapper.setProps({ comparison: { ...ready, status } });
+            await flushPromises();
+
+            const region = wrapper.get('[role=region][aria-label="Vergleich im Detail"]');
+
+            expect(region.attributes('tabindex')).toBe('0');
+
+            if (!document.body.contains(region.element)) {
+                document.body.append(wrapper.element.parentElement ?? wrapper.element);
+            }
+
+            (region.element as HTMLElement).focus();
+            expect(document.activeElement).toBe(region.element);
+
+            for (const table of wrapper.findAll('[role=table]')) {
+                for (const child of table.element.children) {
+                    expect(['row', 'rowgroup']).toContain(child.getAttribute('role'));
+                }
+
+                for (const group of table.findAll('[role=rowgroup]')) {
+                    expect(group.element.children.length).toBeGreaterThan(0);
+
+                    for (const row of group.element.children) {
+                        expect(row.getAttribute('role')).toBe('row');
+                    }
+                }
+
+                for (const header of table.findAll('[role=columnheader]')) {
+                    expect(header.text().length).toBeGreaterThan(0);
+                }
+            }
+
+            expect(wrapper.get('[role=table][aria-label=Patientenvergleich]').attributes('aria-busy'))
+                .toBe(status === 'loading' ? 'true' : undefined);
+        }
     });
 
     it('should disclose all classification items after initially showing three', async () => {
@@ -413,7 +459,7 @@ describe.each(cases)('DSimilarityCompare', (fixture) => {
         await flushPromises();
         expect(wrapper.get('[role=status]').element).toBe(live.element);
         expect(live.text()).toBe('Vergleich geladen');
-        expect(wrapper.get('[aria-busy]').attributes('aria-busy')).toBe('false');
+        expect(wrapper.find('[aria-busy]').exists()).toBe(false);
 
         for (const [status, message] of [['error', 'Der Vergleich konnte nicht geladen werden.'], ['stale', stale]] as const) {
             await wrapper.setProps({

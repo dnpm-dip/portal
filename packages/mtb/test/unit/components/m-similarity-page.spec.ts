@@ -121,7 +121,7 @@ describe('MSimilarityPage', () => {
         const dialog = new DOMWrapper(document.body).get('[role="dialog"][aria-label="Patientenvergleich"]');
 
         expect(dialog.text()).toContain('Indexpatient');
-        expect(dialog.get('[role=table]').findAll('[role=columnheader]').map((cell) => cell.text()).filter(Boolean)).toEqual(['Indexpatient', 'Vergleichsfall']);
+        expect(dialog.get('[role=table]').findAll('[role=columnheader]').map((cell) => cell.text()).filter(Boolean)).toEqual(['Bereich', 'Indexpatient', 'Vergleichsfall', 'Beziehung']);
         expect(dialog.findAll('[role=rowheader]').filter((cell) => cell.text() === 'Alter bei Diagnose')).toHaveLength(1);
     });
 

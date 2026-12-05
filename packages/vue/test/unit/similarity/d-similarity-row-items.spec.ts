@@ -68,8 +68,8 @@ describe('DSimilarityRowItems', () => {
         width = 10;
         resize();
         await flushPromises();
-        expect(wrapper.get('[title="Vollständiger Hinweis 0"]').attributes('aria-hidden')).toBeUndefined();
-        expect(wrapper.text()).toContain('+4 weitere');
+        expect(wrapper.get('[title="Vollständiger Hinweis 0"]').attributes('aria-hidden')).toBe('true');
+        expect(wrapper.text()).toContain('+5 weitere');
         width = 700;
         resize();
         await flushPromises();
@@ -78,6 +78,29 @@ describe('DSimilarityRowItems', () => {
         expect(disconnect).toHaveBeenCalledOnce();
         vi.unstubAllGlobals();
     });
+    it('should count a partial-match chip that has no room for readable text as overflow', async () => {
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(160);
+        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(90);
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 70 } as DOMRect);
+
+        const { wrapper } = mountComponent(DSimilarityRowItems, {
+            items: [{
+                notes: [],
+                facts: [],
+                matches: ['Lesbares Merkmal', 'Weiteres Merkmal', 'Letztes Merkmal'].map((display) => ({
+                    display,
+                    relation: null,
+                    tone: 'PARTIAL',
+                })),
+            }],
+        });
+
+        await flushPromises();
+        expect(wrapper.text()).toContain('+2 weitere');
+        expect(wrapper.get('[title="≈ Lesbares Merkmal"]').attributes('aria-hidden')).toBeUndefined();
+        expect(wrapper.get('[title="≈ Weiteres Merkmal"]').attributes('aria-hidden')).toBe('true');
+    });
+
     it('should row items keep candidate and modality order, chip texts, tones and null placeholders without headings', async () => {
         const { wrapper } = mountComponent(DSimilarityRowItems, {
             items: [
@@ -152,7 +175,8 @@ describe('DSimilarityRowItems', () => {
 
         await flushPromises();
         expect(wrapper.get('[title="= eins · gleich"]').attributes('aria-hidden')).toBeUndefined();
-        expect(wrapper.text()).toContain('+2 weitere');
+        expect(wrapper.text()).toContain('+3 weitere');
+        expect(wrapper.get('[title="= zwei · gleich"]').attributes('aria-hidden')).toBe('true');
         await wrapper.setProps({ items: [modality], rowItems: null });
         await flushPromises();
         expect(wrapper.find('[title="Langer vollständiger Serverhinweis"]').exists()).toBe(false);

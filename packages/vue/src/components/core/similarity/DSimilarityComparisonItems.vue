@@ -17,12 +17,19 @@ watch(() => props.explanation, () => {
     }
 }, { immediate: true });
 
+function parts(value : string) {
+    return value.split(/(\(?\d{4}-\d{2}(?:-\d{2})?\)?)/g).map((text) => ({
+        text,
+        date: /^\(?\d{4}-\d{2}(?:-\d{2})?\)?$/.test(text),
+    }));
+}
 function feature(value : Explanation['matches'][number]['query']) {
     return value ? `${value.display}${value.code !== null && value.code !== value.display ? ` (${value.code})` : ''}` : '–';
 }
 </script>
 <template>
     <div
+        v-if="explanation.matches.length || explanation.facts.length || explanation.notes.length"
         role="rowgroup"
         class="contents"
     >
@@ -62,11 +69,17 @@ function feature(value : Explanation['matches'][number]['query']) {
                     role="cell"
                     class="min-w-0 text-sm font-light"
                 >
-                    {{ feature(match[side]) }}
-                    <span
+                    <template
+                        v-for="(part, partIndex) in parts(feature(match[side]))"
+                        :key="partIndex"
+                    ><span :class="{ 'whitespace-nowrap': part.date }">{{ part.text }}</span></template>
+                    {{ ' ' }}<span
                         v-if="match[side]?.detail"
                         class="block text-xs font-normal text-fg-muted"
-                    >{{ match[side]?.detail }}</span>
+                    ><template
+                        v-for="(part, partIndex) in parts(match[side]?.detail ?? '')"
+                        :key="partIndex"
+                    ><span :class="{ 'whitespace-nowrap': part.date }">{{ part.text }}</span></template></span>
                 </span>
                 <span
                     role="cell"
@@ -103,10 +116,13 @@ function feature(value : Explanation['matches'][number]['query']) {
                     role="cell"
                     class="text-sm font-light"
                 >
-                    {{ fact[side]?.display ?? '–' }}
-                    <span
+                    <template
+                        v-for="(part, partIndex) in parts(fact[side]?.display ?? '–')"
+                        :key="partIndex"
+                    ><span :class="{ 'whitespace-nowrap': part.date }">{{ part.text }}</span></template>
+                    {{ ' ' }}<span
                         v-if="fact.used === false"
-                        class="text-xs font-normal text-fg-muted"
+                        class="text-xs font-normal text-fg-muted whitespace-nowrap"
                     >(nicht gewertet)</span>
                 </span>
             </div>
@@ -185,10 +201,18 @@ function feature(value : Explanation['matches'][number]['query']) {
                                 class="section-label block"
                             >{{ match.group }}</span>
                             <p class="text-sm font-light">
-                                {{ feature(match[side]) }}<span
+                                <template
+                                    v-for="(part, partIndex) in parts(feature(match[side]))"
+                                    :key="partIndex"
+                                >
+                                    <span :class="{ 'whitespace-nowrap': part.date }">{{ part.text }}</span>
+                                </template><span
                                     v-if="match[side]?.detail"
                                     class="block text-xs font-normal text-fg-muted"
-                                >{{ match[side]?.detail }}</span>
+                                ><template
+                                    v-for="(part, partIndex) in parts(match[side]?.detail ?? '')"
+                                    :key="partIndex"
+                                ><span :class="{ 'whitespace-nowrap': part.date }">{{ part.text }}</span></template></span>
                             </p>
                         </template>
                     </div>

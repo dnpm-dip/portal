@@ -47,6 +47,24 @@ afterEach(async () => {
 enableAutoUnmount(afterEach);
 
 describe('DSimilarityParameterPanel', () => {
+    it.each(cases)('should give every tower head its full descriptor label as a title for $name', async (fixture) => {
+        const { wrapper } = mountComponent(DSimilarityParameterPanel, {
+            descriptor: fixture.descriptor,
+            parameters: fixture.view.request.parameters,
+        });
+
+        await flushPromises();
+
+        for (const modality of fixture.descriptor.modalities) {
+            const weighted = fixture.descriptor.parameters.some((parameter) => parameter.modality === modality.id &&
+                parameter.kind === 'WEIGHT_STEP' && parameter.visibility === 'USER');
+
+            if (fixture.descriptor.aggregation.kind === 'WEIGHTED_SUM' && weighted) {
+                expect(wrapper.findAll('[title]').some((head) => head.attributes('title') === modality.label && head.text() === modality.label)).toBe(true);
+            }
+        }
+    });
+
     it('should emit identical keyboard changes from a tower and its radar vertex', async () => {
         const fixture = cases[0];
         const { wrapper } = mountComponent(DSimilarityParameterPanel, {

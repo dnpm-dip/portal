@@ -135,7 +135,7 @@ describe('RSimilarityPage', () => {
 
         const dialog = new DOMWrapper(document.body).get('[role="dialog"][aria-label="Patientenvergleich"]');
 
-        expect(dialog.get('[aria-busy]').attributes('aria-busy')).toBe('false');
+        expect(dialog.find('[aria-busy]').exists()).toBe(false);
         wrapper.unmount();
     });
 

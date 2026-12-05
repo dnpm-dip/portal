@@ -142,6 +142,43 @@ describe('DSimilarityWorkspace', () => {
         expect(wrapper.text()).not.toContain('Kein Fall erfüllt');
     });
 
+    it('should expose display settings through a named disclosure and retain the previous overview during a search', async () => {
+        const fixture = cases[0];
+        const { api, result } = apiFor(fixture);
+        const response = Promise.withResolvers<typeof result>();
+        const overview = vi.fn(() => h('p', 'Vorherige Übersicht'));
+        const host = defineComponent({
+            setup: () => () => h(DSimilarityWorkspace, {
+                api,
+                useCase: 'MTB',
+                patientId: fixture.view.patientId,
+            }, { overview }),
+        });
+        const { wrapper, pinia } = mountComponent(host);
+
+        await flushPromises();
+
+        const toggle = wrapper.findAll('button').find((button) => button.text() === 'Anzeige')!;
+
+        expect(toggle.attributes('aria-expanded')).toBe('false');
+        await toggle.trigger('click');
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+        expect(wrapper.get('[aria-label="Anzahl"]').exists()).toBe(true);
+        expect(wrapper.get('[aria-label="Mindestübereinstimmung"]').exists()).toBe(true);
+        api.search.mockImplementationOnce(() => response.promise);
+
+        const store = injectSimilarityWorkspaceStore(wrapper.vm.$.appContext.app)(pinia);
+        const pending = store.apply();
+
+        await flushPromises();
+        expect(store.status).toBe('requerying');
+        expect(wrapper.text()).toContain('Vorherige Übersicht');
+        expect(overview).toHaveBeenLastCalledWith(expect.objectContaining({ overview: result.overview }));
+        response.resolve(result);
+        await pending;
+        await flushPromises();
+    });
+
     it.each(cases)('should render one empty-result status and no overview for $name', async (fixture) => {
         const { api, result } = apiFor(fixture);
 
@@ -612,7 +649,10 @@ describe('DSimilarityWorkspace', () => {
             expect(store.profile).toBeNull();
             expect(store.status).toBe('idle');
         });
-        it('should render every warning and its items in the search hints list', async () => {
+        it('should disclose every warning and its complete items in the search hints list', async () => {
+            vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(900);
+            vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
+
             const { api, result } = apiFor(sample);
 
             result.warnings = [
@@ -638,12 +678,16 @@ describe('DSimilarityWorkspace', () => {
 
             await flushPromises();
 
-            const hints = wrapper.get('ul[aria-label="Hinweise zur Suche"]');
+            const hints = wrapper.get('[aria-label="Hinweise zur Suche"]');
+            const toggle = wrapper.get('button[aria-controls$="-warnings"]');
 
-            expect(hints.findAll('li').map((item) => item.text())).toEqual([
-                'Erster Hinweis Detail eins · Detail zwei',
-                'Zweiter Hinweis Weiteres Detail',
-            ]);
+            expect(toggle.text()).toBe('Mehr anzeigen');
+            expect(toggle.attributes('aria-expanded')).toBe('false');
+            await toggle.trigger('click');
+            expect(toggle.attributes('aria-expanded')).toBe('true');
+            expect(toggle.text()).toBe('Weniger anzeigen');
+            expect(hints.text()).toContain('Erster Hinweis Detail eins · Detail zwei');
+            expect(hints.text()).toContain('Zweiter Hinweis Weiteres Detail');
         });
         it('should omit search hints when there are no warnings', async () => {
             const {

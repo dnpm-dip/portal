@@ -1,12 +1,46 @@
 <script setup lang="ts">
 import { rdSimilarityOverviewSchema } from '../../../domains/similarity/schemas';
 import { DFact } from '@dnpm-dip/vue';
-import { computed } from 'vue';
+import {
+    computed,
+    nextTick,
+    onUnmounted,
+    ref,
+    watch,
+    watchEffect,
+} from 'vue';
+
+const expanded = ref(false);
+const content = ref<HTMLElement>();
+const overflow = ref(false);
+let observer : ResizeObserver | undefined;
+
+watchEffect(() => {
+    observer?.disconnect();
+
+    if (!content.value || typeof ResizeObserver === 'undefined') {
+        return;
+    }
+
+    observer = new ResizeObserver(measure);
+    observer.observe(content.value);
+});
+onUnmounted(() => observer?.disconnect());
 
 const props = withDefaults(defineProps<{
     overview : unknown,
     variant? : 'compact' | 'full'
 }>(), { variant: 'full' });
+function measure() {
+    if (!expanded.value && content.value) {
+        overflow.value = content.value.scrollHeight > content.value.clientHeight || content.value.scrollWidth > content.value.clientWidth;
+    }
+}
+watch(() => props.overview, async () => {
+    await nextTick();
+    measure();
+});
+
 const data = computed(() => {
     const parsed = rdSimilarityOverviewSchema.safeParse(props.overview);
 
@@ -66,13 +100,29 @@ const compact = computed(() => {
         >
             Kein Fall erreicht die Trefferschwelle.
         </p>
-        <p
+        <div
             v-else-if="variant === 'compact'"
-            class="text-xs"
-            :title="compact"
+            class="flex items-start gap-1"
         >
-            {{ compact }}
-        </p>
+            <p
+                ref="content"
+                class="min-w-0 flex-1 text-xs"
+                :class="expanded ? '' : 'h-4 line-clamp-1'"
+                :title="compact"
+            >
+                {{ compact }}
+            </p>
+            <button
+                v-if="overflow || expanded"
+                type="button"
+                class="shrink-0 text-xs font-semibold text-fg hover:underline focus-visible:outline-2
+                       focus-visible:outline-offset-2 focus-visible:outline-primary-500 focus:shadow-none"
+                :aria-expanded="expanded"
+                @click="expanded = !expanded"
+            >
+                {{ expanded ? 'Weniger anzeigen' : 'Mehr anzeigen' }}
+            </button>
+        </div>
         <template v-else>
             <div
                 role="group"

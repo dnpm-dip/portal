@@ -3,8 +3,9 @@ import {
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
-import { enableAutoUnmount } from '@vue/test-utils';
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils';
 import { DFact } from '@dnpm-dip/vue';
 import DSimilarityStatusBar from '../../../../vue/src/components/similarity/DSimilarityStatusBar.vue';
 import RSimilarityOverview from '../../../src/runtime/components/core/similarity/RSimilarityOverview.vue';
@@ -15,6 +16,42 @@ import { mountModuleComponent } from '../../utils';
 enableAutoUnmount(afterEach);
 
 describe('RSimilarityOverview', () => {
+    it('should disclose the complete compact overview when its measured content overflows', async () => {
+        let measure = () => {};
+
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(callback : () => void) {
+                measure = callback;
+            }
+            observe() {}
+            disconnect() {}
+        });
+        vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(80);
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(16);
+
+        try {
+            const { wrapper } = mountModuleComponent(RSimilarityOverview, { overview: result.overview, variant: 'compact' });
+
+            await flushPromises();
+            measure();
+            await flushPromises();
+
+            const toggle = wrapper.findAll('button').find((button) => button.text() === 'Mehr anzeigen')!;
+
+            expect(toggle.attributes('aria-expanded')).toBe('false');
+            await toggle.trigger('click');
+            expect(toggle.attributes('aria-expanded')).toBe('true');
+            expect(toggle.text()).toBe('Weniger anzeigen');
+            expect(wrapper.text()).toContain('ORPHA:33069 – Dravet-Syndrom: 1');
+            expect(wrapper.text()).toContain('SCN1A: 1');
+            await toggle.trigger('click');
+            expect(toggle.attributes('aria-expanded')).toBe('false');
+        } finally {
+            vi.restoreAllMocks();
+            vi.unstubAllGlobals();
+        }
+    });
+
     describe.each([result])('dataset', (fixture) => {
         it('should render counts from the overview rather than returned rows', () => {
             const { wrapper } = mountModuleComponent(RSimilarityOverview, { overview: fixture.overview, counts: fixture.counts });

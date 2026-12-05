@@ -3,8 +3,9 @@ import {
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
-import { enableAutoUnmount } from '@vue/test-utils';
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils';
 import { DFact } from '@dnpm-dip/vue';
 import type { VueWrapper } from '@vue/test-utils';
 import DSimilarityStatusBar from '../../../../vue/src/components/similarity/DSimilarityStatusBar.vue';
@@ -24,6 +25,41 @@ function summaryValues(wrapper: VueWrapper) {
 }
 
 describe('MSimilarityOverview', () => {
+    it('should disclose the complete compact overview when its measured content overflows', async () => {
+        let measure = () => {};
+
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(callback : () => void) {
+                measure = callback;
+            }
+            observe() {}
+            disconnect() {}
+        });
+        vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(80);
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(16);
+
+        try {
+            const { wrapper } = mountModuleComponent(MSimilarityOverview, { overview: result.overview, variant: 'compact' });
+
+            await flushPromises();
+            measure();
+            await flushPromises();
+
+            const toggle = wrapper.findAll('button').find((button) => button.text() === 'Mehr anzeigen')!;
+
+            expect(toggle.attributes('aria-expanded')).toBe('false');
+            await toggle.trigger('click');
+            expect(toggle.attributes('aria-expanded')).toBe('true');
+            expect(toggle.text()).toBe('Weniger anzeigen');
+            expect(wrapper.text()).toContain(`objektives Ansprechen (CR/PR): ${result.overview.responders}`);
+            await toggle.trigger('click');
+            expect(toggle.attributes('aria-expanded')).toBe('false');
+        } finally {
+            vi.restoreAllMocks();
+            vi.unstubAllGlobals();
+        }
+    });
+
     describe.each([['default', result], ['toy', toy]])('dataset %s', (_name, fixture) => {
         it('should map distinct counts to every label, including the response distribution', () => {
             const { wrapper } = mountModuleComponent(MSimilarityOverview, {

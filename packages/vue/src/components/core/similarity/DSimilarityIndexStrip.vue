@@ -28,6 +28,15 @@ const expanded = ref(false);
 const overflow = ref(false);
 const flow = ref<HTMLElement>();
 let observer : ResizeObserver | undefined;
+function revealFocused(event : FocusEvent) {
+    const chip = event.target as HTMLElement;
+
+    if (!expanded.value && flow.value && chip.getBoundingClientRect().bottom + flow.value.scrollTop >
+        flow.value.getBoundingClientRect().top + flow.value.clientHeight) {
+        expanded.value = true;
+    }
+}
+
 // Compare the collapsed element's actual heights so the disclosure follows overflow at every font size.
 function measure() {
     if (!expanded.value) {
@@ -105,8 +114,9 @@ const groups = computed(() => {
         </div>
         <div
             ref="flow"
-            class="feature-flow flex flex-wrap gap-x-3 gap-y-1"
+            class="feature-flow flex flex-wrap gap-x-3 gap-y-1 overflow-hidden"
             :class="{ 'max-h-12 overflow-hidden': !expanded }"
+            @focusin="revealFocused"
         >
             <span
                 v-for="(group, index) in groups"
