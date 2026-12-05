@@ -143,12 +143,7 @@ function parts(value : string | number) {
             :title="[compact, ...fields.filter(([, value]) => value != null).map(([label, value]) => `${label}: ${value}`),
                      patient.bestResponse?.response.display].filter(Boolean).join(' · ')"
         >
-            <template
-                v-for="(part, partIndex) in parts(compact)"
-                :key="partIndex"
-            >
-                <span :class="{ 'whitespace-nowrap': part.date }">{{ part.text }}</span>
-            </template>
+            {{ compact }}
         </p>
         <div
             v-else

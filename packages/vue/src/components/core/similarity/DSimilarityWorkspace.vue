@@ -350,7 +350,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         <div
                             :id="`${prefix}-display`"
                             :class="displayOpen ? 'flex' : 'hidden sm:flex'"
-                            class="flex-wrap items-baseline gap-2"
+                            class="flex-wrap items-baseline gap-1"
                         >
                             <VCFormGroup
                                 label-content="Mindestübereinstimmung"
@@ -361,7 +361,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                                     <span :id="`${prefix}-minimum-label`">Mindestübereinstimmung</span>
                                 </template>
                                 <VCFormSelect
-                                    :theme-class="{ trigger: extend(similarityFocus), item: extend(similarityFocus) }"
+                                    :theme-class="{ trigger: extend(`${similarityFocus} px-2! gap-1!`), item: extend(similarityFocus) }"
                                     aria-label="Mindestübereinstimmung"
                                     :aria-labelledby="`${prefix}-minimum-label`"
                                     :model-value="store.minLabel"
@@ -380,7 +380,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                                 </template>
                                 <VCFormInput
                                     v-model="limitInput"
-                                    :theme-class="{ root: extend(similarityFocus) }"
+                                    :theme-class="{ root: extend(`${similarityFocus} px-2!`) }"
                                     aria-label="Anzahl"
                                     :aria-labelledby="`${prefix}-limit-label`"
                                     type="number"
@@ -392,7 +392,10 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             </VCFormGroup>
                         </div>
                     </DSimilarityStatusBar>
-                    <div class="flex min-h-4 items-start gap-1 px-[calc(0.75rem+1px)] text-xs text-fg">
+                    <div
+                        class="flex min-w-0 items-start gap-1 px-[calc(0.75rem+1px)] text-xs leading-4 text-fg"
+                        :class="warningsExpanded ? 'min-h-4' : 'h-4'"
+                    >
                         <ul
                             :id="`${prefix}-warnings`"
                             ref="warningList"
@@ -400,7 +403,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             :title="replacementNotice || (store.result?.warnings ?? store.view.warnings)
                                 .map(warning => `${warning.text} ${warning.items.join(' · ')}`).join(' · ')"
                             class="min-w-0 flex-1"
-                            :class="warningsExpanded ? '' : 'flex gap-2 overflow-hidden whitespace-nowrap'"
+                            :class="warningsExpanded ? '' : 'flex h-4 gap-2 overflow-hidden whitespace-nowrap'"
                         >
                             <li v-if="replacementNotice">
                                 {{ replacementNotice }}
@@ -408,7 +411,8 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             <li
                                 v-for="warning in (replacementNotice ? [] : store.result?.warnings ?? store.view.warnings)"
                                 :key="warning.code"
-                                class="shrink-0"
+                                class="min-w-0"
+                                :class="warningsExpanded ? '' : 'flex shrink-0 items-center gap-1'"
                             >
                                 <VCIcon
                                     name="fa6-solid:triangle-exclamation"
@@ -421,7 +425,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             v-if="warningsOverflow || warningsExpanded"
                             type="button"
                             :class="similarityFocus"
-                            class="shrink-0 font-semibold hover:underline"
+                            class="shrink-0 text-xs leading-4 font-semibold hover:underline"
                             :aria-expanded="warningsExpanded"
                             :aria-controls="`${prefix}-warnings`"
                             @click="warningsExpanded = !warningsExpanded"

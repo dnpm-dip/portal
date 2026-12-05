@@ -75,7 +75,7 @@ const emit = defineEmits<{ compare : [row : CompactRow] }>();
                 class="sticky top-14 z-10 hidden grid-cols-[2rem_var(--label-col)_minmax(0,1fr)_auto]
                        gap-x-2 border-b border-border bg-bg px-3 py-1 sm:grid"
             >
-                <div class="col-span-3 col-start-2 flex flex-wrap items-center gap-x-3 text-xs">
+                <div class="col-span-3 col-start-2 flex min-h-8 flex-wrap items-center gap-x-3 text-xs">
                     <span
                         v-for="modality in heads"
                         :key="modality.id"

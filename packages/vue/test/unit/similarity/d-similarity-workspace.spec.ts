@@ -690,26 +690,82 @@ describe('DSimilarityWorkspace', () => {
             expect(hints.text()).toContain('Erster Hinweis Detail eins · Detail zwei');
             expect(hints.text()).toContain('Zweiter Hinweis Weiteres Detail');
         });
-        it('should omit search hints when there are no warnings', async () => {
+        it.each(cases)('should retain the search hints list and disclose overflowing warnings as they arrive for $name', async (fixture) => {
+            vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this : HTMLElement) {
+                return (this.textContent?.length ?? 0) * 10;
+            });
+            vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
+
             const {
                 api,
                 result,
                 view,
-            } = apiFor(sample);
+            } = apiFor(fixture);
 
             result.warnings = [];
             view.warnings = [];
 
-            const { wrapper } = mountComponent(DSimilarityWorkspace, {
+            const { wrapper, pinia } = mountComponent(DSimilarityWorkspace, {
                 api,
-                useCase: 'MTB',
-                patientId: sample.view.patientId,
+                useCase: fixture.config.useCase,
+                patientId: fixture.view.patientId,
             });
 
             await flushPromises();
 
             await flushPromises();
-            expect(wrapper.get('[aria-label="Hinweise zur Suche"]').text()).toBe('');
+
+            const store = injectSimilarityWorkspaceStore(wrapper.vm.$.appContext.app)(pinia);
+            const hints = wrapper.get('[aria-label="Hinweise zur Suche"]');
+            const originalList = hints.element;
+            const warnings = [
+                {
+                    code: 'FIRST',
+                    text: 'Hinweis eins',
+                    items: [],
+                },
+                {
+                    code: 'SECOND',
+                    text: 'Hinweis zwei',
+                    items: ['Vollständiges Detail'],
+                },
+                {
+                    code: 'THIRD',
+                    text: 'Hinweis drei',
+                    items: ['Weiteres Detail'],
+                },
+            ];
+
+            for (const visibleWarnings of [[], warnings.slice(0, 1), warnings.slice(1, 2), warnings, []]) {
+                store.result = { ...store.result!, warnings: visibleWarnings };
+                await flushPromises();
+                expect(wrapper.get('[aria-label="Hinweise zur Suche"]').element).toBe(originalList);
+                expect(hints.text().replace(/\s+/g, ' ')).toBe(visibleWarnings
+                    .map((warning) => `${warning.text} ${warning.items.join(' · ')}`.trim()).join(' '));
+
+                const toggle = wrapper.findAll('button').find((button) => button.attributes('aria-controls') === hints.attributes('id'));
+
+                expect(!!toggle).toBe(visibleWarnings.some((warning) => warning.items.length > 0));
+
+                if (toggle) {
+                    expect(toggle.text()).toBe('Mehr anzeigen');
+                    expect(toggle.attributes('aria-expanded')).toBe('false');
+                    await toggle.trigger('click');
+                    expect(toggle.text()).toBe('Weniger anzeigen');
+                    expect(toggle.attributes('aria-expanded')).toBe('true');
+
+                    for (const warning of visibleWarnings) {
+                        expect(hints.text()).toContain(warning.text);
+
+                        for (const item of warning.items) {
+                            expect(hints.text()).toContain(item);
+                        }
+                    }
+
+                    await toggle.trigger('click');
+                    expect(toggle.attributes('aria-expanded')).toBe('false');
+                }
+            }
         });
         it('should announce the store constraint message once and clear patient data on leaving', async () => {
             const rd = cases[1];

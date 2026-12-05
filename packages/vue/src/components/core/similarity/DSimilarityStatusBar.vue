@@ -32,13 +32,13 @@ const searched = computed(() => {
 <template>
     <section
         class="min-w-0 px-[calc(0.75rem+1px)] tabular-nums grid grid-cols-1 items-center
-               gap-x-3 gap-y-1 text-xs sm:grid-cols-[auto_minmax(0,1fr)]"
+               gap-x-1 gap-y-1 text-xs sm:grid-cols-[auto_minmax(0,1fr)]"
     >
         <div
             aria-live="polite"
             class="contents"
         >
-            <div class="col-span-full flex flex-wrap items-center gap-x-3 gap-y-1 xl:flex-nowrap">
+            <div class="col-span-full flex flex-wrap items-center gap-x-2 gap-y-1 xl:flex-nowrap">
                 <p
                     v-if="counts"
                     class="min-w-0 flex-1 hyphens-none xl:flex xl:items-center xl:gap-1"
@@ -62,7 +62,7 @@ const searched = computed(() => {
                 />
                 <p
                     v-if="counts && descriptor"
-                    class="flex min-w-0 max-w-full flex-wrap gap-2 xl:shrink-0 xl:flex-nowrap"
+                    class="flex min-w-0 max-w-full flex-wrap gap-x-0.5 gap-y-1 xl:shrink-0 xl:flex-nowrap"
                 >
                     <span
                         v-for="label in descriptor.labels.filter((l) => (counts?.byLabel?.[l.id] ?? 0) > 0)"
