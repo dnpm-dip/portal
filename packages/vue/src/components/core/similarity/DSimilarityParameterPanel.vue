@@ -154,16 +154,19 @@ const ParameterControl = defineComponent({
                     v-for="modality in towers"
                     :key="modality.id"
 
-                    class="row-span-4 mx-auto grid w-14 min-w-0 grid-rows-subgrid [&>p]:row-start-4"
+                    class="row-span-4 grid min-w-0 grid-rows-subgrid [&>p]:row-start-4"
                 >
                     <span
-                        class="min-w-0 max-w-full line-clamp-2 text-ellipsis text-center text-xs font-semibold break-normal hyphens-none"
+                        class="flex min-w-0 flex-col items-center text-center text-xs font-semibold hyphens-none"
                         lang="de"
                         :title="modality.label"
                     ><VCIcon
-                        class="float-start me-0.5"
+                        class="shrink-0"
                         :name="similarityIcon(modality.icon)"
-                    /> {{ modality.label }}</span>
+                    /><span
+                        class="block w-full truncate"
+                        :title="modality.label"
+                    >{{ modality.label }}</span></span>
                     <component
                         :is="registry.controls.get(modality.weight!.kind)"
                         :spec="modality.weight"

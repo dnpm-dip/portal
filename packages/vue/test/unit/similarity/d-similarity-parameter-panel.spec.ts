@@ -35,6 +35,7 @@ import DSimilarityControlReadOnly from '../../../src/components/core/similarity/
 import DSimilarityEqualizerColumn from '../../../src/components/core/similarity/DSimilarityEqualizerColumn.vue';
 
 import DSimilarityParameterPanel from '../../../src/components/core/similarity/DSimilarityParameterPanel.vue';
+import { VCIcon } from '@vuecs/icon';
 
 import { similarityIcon } from '../../../src/components/core/similarity/icons';
 
@@ -47,7 +48,7 @@ afterEach(async () => {
 enableAutoUnmount(afterEach);
 
 describe('DSimilarityParameterPanel', () => {
-    it.each(cases)('should give every tower head its full descriptor label as a title for $name', async (fixture) => {
+    it.each(cases)('should render each tower icon before its separate complete label for $name', async (fixture) => {
         const { wrapper } = mountComponent(DSimilarityParameterPanel, {
             descriptor: fixture.descriptor,
             parameters: fixture.view.request.parameters,
@@ -63,6 +64,17 @@ describe('DSimilarityParameterPanel', () => {
                 const head = wrapper.findAll('[title]').find((node) => node.attributes('title') === modality.label && node.text() === modality.label)!;
 
                 expect(head.exists()).toBe(true);
+
+                const icon = head.getComponent(VCIcon);
+                const label = Array.from(head.element.children).find((element) => element.textContent === modality.label)!;
+
+                expect(icon.props('name')).toBe(similarityIcon(modality.icon));
+                expect(label).toBeDefined();
+                expect(label).not.toBe(icon.element);
+                expect(label.textContent).toBe(modality.label);
+                expect(label.getAttribute('title')).toBe(modality.label);
+                expect(icon.element.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+                expect(head.element.children).toHaveLength(2);
             }
         }
     });

@@ -23,6 +23,22 @@ function summaryValues(wrapper: VueWrapper) {
 }
 
 describe('MSimilarityPatientSummary', () => {
+    it.each(['2026-07', '2026-07-04'])('should keep the compact response and date together at %s precision', (date) => {
+        const summary = {
+            ...view.patient,
+            bestResponse: { response: { code: 'PR', display: 'Partielle Remission' }, date },
+        };
+        const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, { summary, variant: 'compact' });
+        const group = wrapper.get('[role=group][aria-label="Patientenzusammenfassung"]');
+        const pair = Array.from(group.element.querySelectorAll('*')).find((element) => element.textContent === `PR (${date})`)!;
+
+        expect(pair).toBeDefined();
+        expect(pair.childElementCount).toBe(0);
+        expect(pair.classList.contains('whitespace-nowrap')).toBe(true);
+        expect(pair.classList.contains('inline-block')).toBe(true);
+        expect(group.text()).toContain(`Bestes Ansprechen: PR (${date}) ·`);
+    });
+
     it.each(['compact', 'full'])('should show month precision and response codes in the %s summary', (variant) => {
         const summary = {
             ...view.patient,

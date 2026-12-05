@@ -88,9 +88,9 @@ const compact = computed(() => {
     return values.join(' · ');
 });
 function parts(value : string | number) {
-    return String(value).split(/(\(?\d{4}-\d{2}(?:-\d{2})?\)?)/g).map((text) => ({
+    return String(value).split(/(\S+ \(\d{4}-\d{2}(?:-\d{2})?\)|\(?\d{4}-\d{2}(?:-\d{2})?\)?)/g).map((text) => ({
         text,
-        date: /^\(?\d{4}-\d{2}(?:-\d{2})?\)?$/.test(text),
+        date: /\d{4}-\d{2}(?:-\d{2})?\)?$/.test(text),
     }));
 }
 </script>
@@ -143,7 +143,17 @@ function parts(value : string | number) {
             :title="[compact, ...fields.filter(([, value]) => value != null).map(([label, value]) => `${label}: ${value}`),
                      patient.bestResponse?.response.display].filter(Boolean).join(' · ')"
         >
-            {{ compact }}
+            <template
+                v-for="(part, partIndex) in parts(compact)"
+                :key="partIndex"
+            >
+                <span
+                    v-if="part.date"
+                    class="inline-block whitespace-nowrap"
+                >{{ part.text }}</span><template v-else>
+                    {{ part.text }}
+                </template>
+            </template>
         </p>
         <div
             v-else

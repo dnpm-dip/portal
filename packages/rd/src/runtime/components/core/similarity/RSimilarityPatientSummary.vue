@@ -77,6 +77,12 @@ const compact = computed(() => {
 
     return values.join(' · ');
 });
+function parts(value : string) {
+    return value.split(/(\S+ \(\d{4}-\d{2}(?:-\d{2})?\)|\(?\d{4}-\d{2}(?:-\d{2})?\)?)/g).map((text) => ({
+        text,
+        date: /\d{4}-\d{2}(?:-\d{2})?\)?$/.test(text),
+    }));
+}
 </script>
 <template>
     <div
@@ -119,7 +125,17 @@ const compact = computed(() => {
             :title="[compact, patient.diagnoses?.map((d) =>
                 `${diagnosisSystems[d.system]}: ${d.code} – ${d.display}`).join(', ')].filter(Boolean).join(' · ')"
         >
-            {{ compact }}
+            <template
+                v-for="(part, partIndex) in parts(compact)"
+                :key="partIndex"
+            >
+                <span
+                    v-if="part.date"
+                    class="inline-block whitespace-nowrap"
+                >{{ part.text }}</span><template v-else>
+                    {{ part.text }}
+                </template>
+            </template>
         </p>
         <div
             v-else

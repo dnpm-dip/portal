@@ -14,6 +14,27 @@ import { mountModuleComponent } from '../../utils';
 enableAutoUnmount(afterEach);
 
 describe('RSimilarityPatientSummary', () => {
+    it.each(['2026-07', '2026-07-04'])('should keep dates and code-date pairs from compact facts together at %s precision', (date) => {
+        const summary = {
+            ...patient.patient,
+            verificationStatus: { code: 'confirmed', display: `Bestätigt (${date})` },
+            managingSite: `Standort seit ${date}`,
+        };
+        const { wrapper } = mountModuleComponent(RSimilarityPatientSummary, { summary, variant: 'compact' });
+        const group = wrapper.get('[role=group][aria-label="Patientenzusammenfassung"]');
+
+        for (const text of [`Bestätigt (${date})`, date]) {
+            const part = Array.from(group.element.querySelectorAll('*')).find((element) => element.textContent === text)!;
+
+            expect(part).toBeDefined();
+            expect(part.childElementCount).toBe(0);
+            expect(part.classList.contains('whitespace-nowrap')).toBe(true);
+            expect(part.classList.contains('inline-block')).toBe(true);
+        }
+
+        expect(group.text()).toContain(`Standort seit ${date}`);
+    });
+
     it('should pair every full patient fact in one comparison row', () => {
         const candidate = result.results[0].summary;
         const indexFacts = mountModuleComponent(RSimilarityPatientSummary, { summary: patient.patient }).wrapper;
@@ -90,7 +111,7 @@ describe('RSimilarityPatientSummary', () => {
         expect(wrapper.text()).toContain('Standort A');
         expect(wrapper.text()).toContain('Zweite Diagnose');
 
-        const facts = Object.fromEntries(wrapper.findAllComponents(DFact).map((fact) => [fact.props('label'), fact.find('.text-sm').text()]));
+        const facts = Object.fromEntries(wrapper.findAllComponents(DFact).map((fact) => [fact.props('label'), fact.text().slice(fact.props('label').length).trim()]));
 
         expect(facts).toMatchObject({
             Altersgruppe: '–',
@@ -110,7 +131,7 @@ describe('RSimilarityPatientSummary', () => {
         const { wrapper } = mountModuleComponent(RSimilarityPatientSummary, { summary: { ...patient.patient, [field]: null } });
         const fact = wrapper.findAllComponents(DFact).find((item) => item.props('label') === label)!;
 
-        expect(fact.find('.text-sm').text()).toBe('–');
+        expect(fact.text().slice(label.length).trim()).toBe('–');
     });
 
     it.each([
