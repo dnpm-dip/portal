@@ -44,7 +44,15 @@ const backLink = computed(() => {
 
     return '/mtb';
 });
-const backLabel = computed(() => backLink.value === '/mtb' ? 'Zur Suche' : 'Zum Patienten');
+const backLabel = computed(() => {
+    const path = backLink.value.split(/[?#]/)[0] ?? '';
+
+    if (/^\/mtb\/query\/[^/]+\/patients\/[^/]+$/.test(path)) {
+        return 'Zum Patienten';
+    }
+
+    return /^\/mtb\/query\/[^/]+\/patients$/.test(path) ? 'Zur Trefferliste' : 'Zur Suche';
+});
 
 onMounted(async () => {
     await store.ensureConfig(api, 'MTB');

@@ -6,6 +6,8 @@ import {
 } from 'vitest';
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils';
 import { Suspense, defineComponent, h } from 'vue';
+import { DSimilarityEntryButton } from '@dnpm-dip/vue';
+import { VCButton } from '@vuecs/button';
 import { fakeResponse } from '@dnpm-dip/http-kit/testing';
 import MQueryPatientMatch from '../../../src/runtime/components/core/query-patient/MQueryPatientMatch.vue';
 import PatientPage from '../../../src/runtime/pages/query/[id]/patients/[patientId].vue';
@@ -30,6 +32,15 @@ describe.each(['match row', 'record header'])('G1.10 %s', (location) => {
             'GET /mtb/similarity/config': () => (status === 200 ? config : fakeResponse(status)),
             'GET /mtb/sites': () => ({ local: { code: 'own', display: 'Eigener Standort' }, others: [] }),
             'GET /mtb/queries/query-1/patient-record/MTB-Q1': () => ({ patient: entity }),
+        });
+    }
+
+    if (location === 'match row') {
+        it('should use the compact button size for an available similarity entry', async () => {
+            const { wrapper } = mountEntry();
+
+            await flushPromises();
+            expect(wrapper.getComponent(DSimilarityEntryButton).getComponent(VCButton).props('size')).toBe('xs');
         });
     }
 
