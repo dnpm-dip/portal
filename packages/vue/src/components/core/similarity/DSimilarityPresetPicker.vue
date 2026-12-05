@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { extend } from '@vuecs/core';
+import { similarityFocus } from './utils';
 import type { MetricDescriptor } from '@dnpm-dip/http-kit';
 import { VCIcon } from '@vuecs/icon';
 import { VCButton } from '@vuecs/button';
@@ -6,8 +8,7 @@ import { VCButton } from '@vuecs/button';
 defineProps<{
     descriptor : MetricDescriptor,
     value : string,
-    customised? : boolean,
-    parametersCustomised? : boolean
+    customised? : boolean
 }>();
 
 const emit = defineEmits<{ 'update:value' : [id : string] }>();
@@ -22,9 +23,9 @@ const emit = defineEmits<{ 'update:value' : [id : string] }>();
         <VCButton
             v-for="preset in descriptor.presets.length > 1 ? descriptor.presets : []"
             :key="preset.id"
+            :theme-class="{ root: extend(similarityFocus) }"
             :color="value === preset.id ? 'primary' : 'neutral'"
             :variant="value === preset.id ? 'solid' : 'outline'"
-            :class="{ 'font-semibold': value === preset.id }"
             size="sm"
             :aria-pressed="value === preset.id"
             @click="emit('update:value', preset.id)"
@@ -38,6 +39,7 @@ const emit = defineEmits<{ 'update:value' : [id : string] }>();
         </VCButton>
         <VCButton
             v-if="customised"
+            :theme-class="{ root: extend(similarityFocus) }"
             color="neutral"
             variant="outline"
             size="sm"

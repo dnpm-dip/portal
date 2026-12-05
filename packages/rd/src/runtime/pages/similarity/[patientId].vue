@@ -45,7 +45,10 @@ const backLabel = computed(() => {
 });
 </script>
 <template>
-    <main aria-labelledby="similarity-title">
+    <main
+        aria-labelledby="similarity-title"
+        class="min-w-0 [contain:inline-size]"
+    >
         <header class="mb-4 flex items-center gap-2 sm:gap-4">
             <span
                 class="flex size-10 sm:size-12 shrink-0 items-center justify-center rounded-xl
@@ -53,7 +56,7 @@ const backLabel = computed(() => {
             >
                 <VCIcon name="fa6-solid:people-arrows" />
             </span>
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1">
                 <h1
                     id="similarity-title"
                     class="mb-0 text-xl sm:text-2xl font-bold tracking-tight"
@@ -74,13 +77,29 @@ const backLabel = computed(() => {
                 color="neutral"
                 variant="soft"
                 size="sm"
-                class="ms-auto shrink-0 max-sm:p-1"
+                class="ms-auto shrink-0 hidden! sm:inline-flex!"
+                :aria-label="backLabel"
+            >
+                <template #leading>
+                    <VCIcon
+                        name="fa6-solid:arrow-left"
+                        aria-hidden="true"
+                    />
+                </template>{{ backLabel }}
+            </VCButton>
+            <VCButton
+                :as="NuxtLink"
+                :to="backLink"
+                color="neutral"
+                variant="soft"
+                size="xs"
+                class="ms-auto shrink-0 sm:hidden!"
                 :aria-label="backLabel"
             >
                 <VCIcon
                     name="fa6-solid:arrow-left"
                     aria-hidden="true"
-                /><span class="hidden sm:inline">{{ backLabel }}</span>
+                />
             </VCButton>
         </header>
         <DSimilarityWorkspace

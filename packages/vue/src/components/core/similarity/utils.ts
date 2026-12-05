@@ -1,4 +1,4 @@
-export const similarityFocus = 'focus:ring-0 focus:[box-shadow:none]! focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500';
+export const similarityFocus = 'focus:ring-0 focus:[box-shadow:none]! focus:not-focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2! focus-visible:outline-primary-500 focus-visible:transition-none';
 
 export function toneClass(tone : string) {
     if (tone === 'HIGH') {
@@ -25,14 +25,18 @@ export function toneIcon(tone : string) {
         return 'fa6-solid:triangle-exclamation';
     }
 
-    if (tone === 'EXACT') {
-        return 'fa6-solid:equals';
-    }
-
-    return tone === 'PARTIAL' ? 'fa6-solid:approx-equal' : undefined;
+    return undefined;
 }
 
 export function marker(tone : string) {
+    if (tone === 'EXACT') {
+        return '= ';
+    }
+
+    if (tone === 'PARTIAL') {
+        return '≈ ';
+    }
+
     if (tone === 'CONFLICT') {
         return 'Widerspruch: ';
     }

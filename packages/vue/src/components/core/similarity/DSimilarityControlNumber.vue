@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { extend } from '@vuecs/core';
+import { similarityFocus } from './utils';
 import { nextTick, ref, watch } from 'vue';
 import { VCFormInput } from '@vuecs/forms';
 import type { ParameterSpec } from '@dnpm-dip/http-kit';
@@ -43,6 +45,7 @@ async function change(event : Event, spec : ParameterSpec) {
         {{ spec.label }} {{ spec.unit ?? '' }}
         <VCFormInput
             v-model="inputValue"
+            :theme-class="{ root: extend(similarityFocus) }"
             type="number"
             :disabled="disabled"
             :min="spec.min ?? undefined"

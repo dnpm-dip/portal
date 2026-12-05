@@ -29,13 +29,13 @@ describe('RSimilarityPatientSummary', () => {
 
         indexFacts.findAllComponents(DFact).forEach((fact, index) => {
             const label = fact.props('label');
-            const row = rows.find((entry) => entry.get('[role=rowheader]').text() === label)!;
+            const row = rows.find((entry) => entry.get('[role=rowheader]').text().replace(/^=\s*gleich\s*/, '') === label)!;
             const cells = row.findAll('[role=cell]');
 
-            expect(rows.filter((entry) => entry.get('[role=rowheader]').text() === label)).toHaveLength(1);
+            expect(rows.filter((entry) => entry.get('[role=rowheader]').text().replace(/^=\s*gleich\s*/, '') === label)).toHaveLength(1);
             expect(cells).toHaveLength(2);
-            expect(cells[0].text().replace(/\s+/g, ' ')).toBe(fact.findAll('span').at(-1)!.text().replace(/\s+/g, ' '));
-            expect(cells[1].text().replace(/\s+/g, ' ')).toBe(candidateFacts.findAllComponents(DFact)[index].findAll('span').at(-1)!.text().replace(/\s+/g, ' '));
+            expect(cells[0].text().replace(/\s+/g, ' ')).toBe(fact.text().slice(label.length).trim().replace(/\s+/g, ' '));
+            expect(cells[1].text().replace(/\s+/g, ' ')).toBe(candidateFacts.findAllComponents(DFact)[index].text().slice(label.length).trim().replace(/\s+/g, ' '));
         });
     });
 
@@ -170,8 +170,68 @@ describe('RSimilarityPatientSummary', () => {
             diagnosisCode = diagnosis.system === 'ORPHANET' ? `ORPHA:${diagnosis.code.replace('ORPHA:', '')}` : diagnosis.code;
         }
 
-        expect(compact.text().startsWith(diagnosisCode)).toBe(true);
-        expect(compact.text()).toContain(`Gene: ${summary.genes?.join(', ') || '–'}`);
+        if (diagnosis) {
+            expect(compact.text().startsWith(diagnosisCode)).toBe(true);
+        }
+
+        if (summary.genes?.length) {
+            expect(compact.text()).toContain(`Gene: ${summary.genes.join(', ')}`);
+        } else {
+            expect(compact.text()).not.toContain('Gene:');
+        }
+
         expect(compact.get('p').attributes('title')).toContain(compact.text());
+    });
+    it('should omit absent compact facts and retain a complete title without a trailing separator', () => {
+        const summary = {
+            ...patient.patient,
+            ageBand: null,
+            managingSite: null,
+            diagnoses: null,
+            genes: null,
+            verificationStatus: null,
+        };
+        const { wrapper } = mountModuleComponent(RSimilarityPatientSummary, { summary, variant: 'compact' });
+
+        expect(wrapper.text()).not.toContain('–');
+        expect(wrapper.text()).not.toContain('Ansprechen');
+        expect(wrapper.get('[title]').attributes('title').trimEnd().endsWith('·')).toBe(false);
+    });
+
+    it('should mark exactly equal non-null facts as gleich', () => {
+        const summary = patient.patient;
+        const candidate = { ...summary, managingSite: 'Anderer Standort' };
+        const { wrapper } = mountModuleComponent(RSimilarityPatientSummary, {
+            summary,
+            candidate,
+            variant: 'compare',
+        });
+        const rows = wrapper.findAll('[role=row]');
+
+        for (const row of rows) {
+            const cells = row.findAll('[role=cell]');
+            const equal = cells[0].text() === cells[1].text() && cells[0].text() !== '–';
+
+            expect(row.get('[role=rowheader]').text().includes('gleich')).toBe(equal);
+            expect(row.get('[role=rowheader]').text().includes('=')).toBe(equal);
+        }
+    });
+    it('should put the outcome facts first in the compact summary', () => {
+        const summary = {
+            ...patient.patient,
+            diagnoses: [{
+                system: 'ORPHANET',
+                code: '123',
+                display: 'Diagnose',
+            }],
+            verificationStatus: { code: 'confirmed', display: 'Bestätigt' },
+            genes: ['GEN'],
+        };
+        const { wrapper } = mountModuleComponent(RSimilarityPatientSummary, { summary, variant: 'compact' });
+        const parts = ['ORPHA:123 Diagnose', 'Bestätigt', 'Gene: GEN', summary.ageBand!];
+        const positions = parts.map((part) => wrapper.text().indexOf(part));
+
+        expect(positions.every((position) => position >= 0)).toBe(true);
+        expect(positions).toEqual([...positions].sort((a, b) => a - b));
     });
 });

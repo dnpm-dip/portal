@@ -54,16 +54,26 @@ const compact = computed(() => {
             `ORPHA:${diagnosis.code}` : diagnosis.code;
 
         values.push(`${code} ${diagnosis.display}`);
-    } else {
-        values.push('–');
     }
 
-    values.push(p.verificationStatus?.display || p.verificationStatus?.code || '–');
-    values.push(`Gene: ${p.genes?.join(', ') || '–'}`);
-    values.push(p.ageBand ?? '–');
+    if (p.verificationStatus) {
+        values.push(p.verificationStatus.display || p.verificationStatus.code);
+    }
+
+    if (p.genes?.length) {
+        values.push(`Gene: ${p.genes.join(', ')}`);
+    }
+
+    if (p.ageBand) {
+        values.push(p.ageBand);
+    }
+
     values.push((p.sex.display || p.sex.code).toLocaleLowerCase('de-DE'));
     values.push((p.vitalStatus.display || p.vitalStatus.code).toLocaleLowerCase('de-DE'));
-    values.push(p.managingSite ?? '–');
+
+    if (p.managingSite) {
+        values.push(p.managingSite);
+    }
 
     return values.join(' · ');
 });
@@ -83,7 +93,10 @@ const compact = computed(() => {
             <span
                 role="rowheader"
                 class="col-span-2 text-xs font-medium text-fg-muted sm:col-span-1"
-            >{{ label }}</span>
+            ><span
+                v-if="value != null && value === candidateFields[index]?.[1]"
+                class="text-fg-muted"
+            ><span aria-hidden="true">= </span><span class="sr-only">gleich </span></span>{{ label }}</span>
             <span
                 role="cell"
                 class="text-sm font-light"
@@ -103,7 +116,8 @@ const compact = computed(() => {
         <p
             v-if="variant === 'compact'"
             class="line-clamp-2 text-sm font-light sm:line-clamp-none sm:truncate"
-            :title="`${compact} · ${patient.diagnoses?.map((d) => `${diagnosisSystems[d.system]}: ${d.code} – ${d.display}`).join(', ') ?? '–'}`"
+            :title="[compact, patient.diagnoses?.map((d) =>
+                `${diagnosisSystems[d.system]}: ${d.code} – ${d.display}`).join(', ')].filter(Boolean).join(' · ')"
         >
             {{ compact }}
         </p>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { numberText } from './utils';
+import { extend } from '@vuecs/core';
+import { numberText, similarityFocus  } from './utils';
 import type { Explanation, MetricDescriptor, ModalityScore } from '@dnpm-dip/http-kit';
 import {
     computed,
@@ -11,7 +12,7 @@ import {
     watchEffect,
 } from 'vue';
 import { VCButton } from '@vuecs/button';
-import { VCAlert } from '@vuecs/elements';
+import { VCAlert, VCAlertTitle } from '@vuecs/elements';
 import { VCModal, VCModalContent, VCModalTitle } from '@vuecs/overlays';
 import { VCIcon } from '@vuecs/icon';
 import { VCPlaceholder } from '@vuecs/placeholder';
@@ -155,10 +156,7 @@ function retry() {
             aria-modal="true"
             :aria-describedby="undefined"
             class="flex! h-[90vh] w-full flex-col gap-0! overflow-hidden rounded-md! border border-border bg-bg p-0!
-                   text-sm font-normal break-normal hyphens-auto
-                   [&_:focus]:ring-0 [&_:focus]:[box-shadow:none]! [&_:focus:not(:focus-visible)]:outline-none
-                   [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-solid
-                   [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-primary-500"
+                   text-sm font-normal break-normal hyphens-auto"
             lang="de"
             @open-auto-focus="$event.preventDefault(); title?.$el.focus()"
         >
@@ -167,19 +165,20 @@ function retry() {
                     ref="title"
                     as="h2"
                     tabindex="-1"
-                    class="text-lg font-bold outline-none!"
+                    class="flex-1 sm:flex-none text-lg font-bold outline-none!"
                 >
                     Patientenvergleich
                 </VCModalTitle>
-                <p class="flex flex-wrap items-center gap-1 text-sm tabular-nums text-fg-muted">
+                <p class="basis-full order-last sm:basis-auto sm:order-none flex flex-wrap items-center gap-1 text-sm tabular-nums text-fg-muted">
                     <DSimilarityLabel :label="descriptor.labels.find((l) => l.id === comparison.row.label)" />
                     Rang {{ comparison.row.rank }} · Rangwert
                     {{ numberText(comparison.row.S) }}
                 </p>
                 <VCButton
+                    :theme-class="{ root: extend(similarityFocus) }"
                     class="ms-auto"
                     color="neutral"
-                    variant="soft"
+                    variant="ghost"
                     size="xs"
                     aria-label="Schließen"
                     @click="emit('close')"
@@ -193,27 +192,33 @@ function retry() {
             <div class="min-h-0 flex-1 overflow-auto px-4 py-3 text-sm">
                 <section
                     v-if="comparison.status === 'ready' && classification"
-                    class="mb-3"
+                    class="mb-3 grid grid-cols-2 gap-x-3 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,10rem)]"
                 >
-                    <h3 class="section-label">
+                    <h3 class="section-label col-span-full">
                         Einstufung
                     </h3>
                     <div
                         ref="classificationElement"
-                        :class="{ 'line-clamp-3': !classificationExpanded }"
+                        role="table"
+                        aria-label="Einstufung"
+                        aria-colcount="4"
+                        class="col-span-full grid grid-cols-subgrid"
                     >
                         <DSimilarityExplanation
                             :explanation="classification"
                             :descriptor="descriptor"
                             :row="comparison.explained!"
                             :modality="null"
+                            variant="compare"
                         />
                     </div>
                     <VCButton
                         v-if="classificationCount > 3 || classificationOverflow"
+                        :theme-class="{ root: extend(similarityFocus) }"
                         size="sm"
                         color="neutral"
                         variant="ghost"
+                        class="-ms-2 justify-self-start"
                         :aria-expanded="classificationExpanded"
                         @click="classificationExpanded = !classificationExpanded"
                     >
@@ -228,7 +233,7 @@ function retry() {
                 >
                     <div
                         role="row"
-                        class="sticky top-0 z-10 col-span-full grid grid-cols-subgrid border-b border-border bg-bg py-2"
+                        class="sticky -top-3 z-10 col-span-full grid grid-cols-subgrid border-b border-border bg-bg pt-5 pb-2"
                     >
                         <span
                             role="columnheader"
@@ -316,7 +321,8 @@ function retry() {
                                 >
                                     <VCPlaceholder
                                         animation="wave"
-                                        class="h-4 w-1/3"
+                                        width="33%"
+                                        class="h-4"
                                     />
                                     <VCPlaceholder
                                         animation="wave"
@@ -332,14 +338,14 @@ function retry() {
                             >
                                 <div
                                     role="row"
-                                    class="col-span-full border-t border-border pt-3"
+                                    class="col-span-full scroll-mt-12 border-t border-border pt-3"
                                 >
                                     <div
                                         role="cell"
                                         aria-colspan="4"
                                         class="flex flex-wrap items-center gap-3"
                                     >
-                                        <h3 class="section-label mb-0">
+                                        <h3 class="section-label mb-0 w-36">
                                             <VCIcon :name="similarityIcon(descriptor.modalities[section.index]?.icon ?? '')" />
                                             {{ descriptor.modalities[section.index]?.label }}
                                         </h3>
@@ -399,15 +405,16 @@ function retry() {
                                         variant="soft"
                                         size="sm"
                                         class="col-span-full"
-                                        :title="comparison.errorTitle"
+                                        icon="fa6-solid:circle-exclamation"
                                     >
-                                        <VCIcon
-                                            name="fa6-solid:circle-exclamation"
-                                            aria-hidden="true"
-                                        />
+                                        <VCAlertTitle v-if="comparison.errorTitle">
+                                            {{ comparison.errorTitle }}
+                                        </VCAlertTitle>
                                         <p>{{ comparison.message }}</p>
                                         <VCButton
                                             v-if="comparison.status === 'error'"
+                                            class="self-start"
+                                            :theme-class="{ root: extend(similarityFocus) }"
                                             color="neutral"
                                             variant="outline"
                                             size="sm"
@@ -417,6 +424,8 @@ function retry() {
                                         </VCButton>
                                         <VCButton
                                             v-else
+                                            class="self-start"
+                                            :theme-class="{ root: extend(similarityFocus) }"
                                             color="neutral"
                                             variant="outline"
                                             size="sm"

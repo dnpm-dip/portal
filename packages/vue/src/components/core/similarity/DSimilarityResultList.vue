@@ -19,9 +19,7 @@ const props = defineProps<{
     failed? : boolean
 }>();
 const divider = computed(() => {
-    const hasHits = props.rows.some((r) => (props.descriptor.labels.find((l) => l.id === r.label)?.rank ?? 0) >= props.descriptor.hitMinRank);
-
-    if (props.sortMode !== 'LABEL' || !hasHits) {
+    if (props.sortMode !== 'LABEL') {
         return -1;
     }
 
@@ -47,10 +45,15 @@ const emit = defineEmits<{ compare : [row : CompactRow] }>();
         <VCEmptyState
             v-if="!rows.length && !loading && !failed"
             role="status"
-            title="Kein Fall erfüllt die aktuellen Bedingungen."
-            description="Nehmen Sie „muss übereinstimmen“ bei einem Merkmal zurück oder senken Sie die Mindestübereinstimmung."
-            :theme-class="{ title: 'text-sm font-semibold', description: 'text-sm font-light' }"
+
+            :theme-class="{ root: 'rounded-md border border-border', description: 'text-sm font-light' }"
         >
+            <template #default>
+                <p class="text-sm font-semibold text-fg">
+                    Kein Fall erfüllt die aktuellen Bedingungen.
+                </p>
+                <p>Nehmen Sie „muss übereinstimmen“ bei einem Merkmal zurück oder senken Sie die Mindestübereinstimmung.</p>
+            </template>
             <template #icon>
                 <VCIcon
                     name="fa6-solid:user-injured"
@@ -98,15 +101,19 @@ const emit = defineEmits<{ compare : [row : CompactRow] }>();
                 :key="row.patientId"
             >
                 <li
-                    v-if="sortMode === 'LABEL' && index > 0 && row.label !== rows[index - 1]?.label"
+                    v-if="sortMode === 'LABEL' && (index === 0 ? divider === 0 : row.label !== rows[index - 1]?.label)"
                     class="border-b border-border bg-bg-muted px-3 py-1 text-fg"
                 >
                     <h3 class="section-label mb-0 text-fg">
                         <DSimilarityLabel
                             :label="groupLabel(index)"
                             size="xs"
+                            class="normal-case tracking-normal"
                         />
-                        <span v-if="index === divider">Weitere Fälle unterhalb der Trefferschwelle</span>
+                        <span
+                            v-if="index === divider"
+                            class="text-xs font-semibold normal-case tracking-normal"
+                        >Weitere Fälle unterhalb der Trefferschwelle</span>
                     </h3>
                 </li>
                 <li class="last:[&_article]:border-b-0">

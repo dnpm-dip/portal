@@ -177,4 +177,26 @@ describe('DSimilarityRadar', () => {
         expect(wrapper.get('[role=slider]').attributes('aria-valuemax')).toBe('2');
         wrapper.unmount();
     });
+    it('should title every axis and show a circular focus marker only during keyboard focus', async () => {
+        const fixture = cases[0];
+        const { wrapper } = mountComponent(DSimilarityRadar, {
+            descriptor: fixture.descriptor,
+            parameters: fixture.view.request.parameters,
+        });
+
+        await flushPromises();
+
+        const sliders = wrapper.findAll('[role=slider]');
+
+        expect(wrapper.findAll('title').map((title) => title.text())).toEqual(fixture.descriptor.modalities.map((m) => m.label));
+        expect(wrapper.find('[role=presentation]').exists()).toBe(false);
+        vi.spyOn(sliders[0].element, 'matches').mockReturnValue(true);
+        await sliders[0].trigger('focus');
+        expect(wrapper.get('[role=presentation]').attributes('aria-hidden')).toBe('true');
+        await sliders[0].trigger('blur');
+        expect(wrapper.find('[role=presentation]').exists()).toBe(false);
+        vi.spyOn(sliders[0].element, 'matches').mockReturnValue(false);
+        await sliders[0].trigger('focus');
+        expect(wrapper.find('[role=presentation]').exists()).toBe(false);
+    });
 });

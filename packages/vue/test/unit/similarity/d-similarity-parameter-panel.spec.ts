@@ -281,7 +281,7 @@ describe('DSimilarityParameterPanel', () => {
         const column = wrapper.findAllComponents(DSimilarityEqualizerColumn).find((c) => c.props('spec').id === spec.id)!;
 
         expect(column.get('[role=slider]').attributes('aria-label')).toBe(modality.label);
-        expect(column.findAll('span').filter((el) => el.text() === modality.label)).toHaveLength(0);
+        expect(column.text()).not.toContain(modality.label);
         spec.label = 'Eigenständige Gewichtsbeschriftung';
         await wrapper.setProps({ descriptor: structuredClone(descriptor) });
         expect(column.get('[role=slider]').attributes('aria-label')).toBe(spec.label);
@@ -299,7 +299,7 @@ describe('DSimilarityParameterPanel', () => {
 
         const labels = fixture.descriptor.modalities.map((m) => m.label).join(', ');
 
-        if (labels && fixture.descriptor.aggregation.kind === 'WEIGHTED_SUM') {
+        if (labels) {
             expect(wrapper.text()).toContain(`Keine vergleichbaren Angaben beim Indexpatienten: ${labels}`);
         } else {
             expect(wrapper.text()).not.toContain('Keine vergleichbaren Angaben');
@@ -317,15 +317,15 @@ describe('DSimilarityParameterPanel', () => {
 
         await flushPromises();
 
-        const columns = wrapper.findAll('.equalizer-modality');
+        const columns = wrapper.findAllComponents(DSimilarityEqualizerColumn);
 
         expect(wrapper.text()).toContain('Keine vergleichbaren Angaben beim Indexpatienten: Diagnose');
         expect(columns).toHaveLength(4);
 
         for (const column of columns) {
-            expect(column.find('.query-hint').exists()).toBe(false);
+            expect(column.text()).not.toContain('Keine vergleichbaren Angaben');
             expect(column.findAll('[role="slider"]')).toHaveLength(1);
-            expect(column.element.children.length).toBe(columns[0].element.children.length);
+            expect(column.get('[role=slider]').attributes('aria-valuetext')).toBeTruthy();
         }
 
         wrapper.unmount();

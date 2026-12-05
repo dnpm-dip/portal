@@ -56,7 +56,9 @@ describe('DSimilarityStatusBar', () => {
 
         await flushPromises();
 
-        expect(wrapper.get('[role="status"]').text()).toBe('Ähnliche Patienten werden gesucht …');
+        expect(wrapper.find('[role=status]').exists()).toBe(false);
+        await wrapper.setProps({ descriptor: cases[0].descriptor });
+        expect(wrapper.get('[role=status]').text()).toBe('Ähnliche Patienten werden gesucht …');
         await wrapper.setProps({ status: 'requerying' });
         expect(wrapper.get('[role="status"]').text()).toBe('Ergebnis wird aktualisiert …');
         wrapper.unmount();

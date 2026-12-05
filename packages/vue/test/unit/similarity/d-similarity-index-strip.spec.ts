@@ -36,9 +36,10 @@ describe('DSimilarityIndexStrip', () => {
 
         await flushPromises();
 
-        const flow = wrapper.get('.feature-flow');
+        const flow = wrapper.get('[aria-label="Merkmale des Indexpatienten"]');
 
-        Object.defineProperty(flow.element, 'scrollHeight', { configurable: true, value: 120 });
+        vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120);
+        expect(flow.attributes('aria-label')).toBe('Merkmale des Indexpatienten');
         await wrapper.setProps({ features: [{ ...feature }] });
         await flushPromises();
 
@@ -47,6 +48,10 @@ describe('DSimilarityIndexStrip', () => {
 
         expect(chip.attributes('aria-label')).toBe(`${feature.display}: berücksichtigt`);
         expect(chip.text()).toContain('nicht verglichen');
+        await wrapper.setProps({ states: { [feature.id]: 'IGNORE' } });
+        expect(chip.text()).toContain('nicht berücksichtigt');
+        expect(chip.text()).not.toContain('nicht verglichen');
+        await wrapper.setProps({ states: {} });
         await toggle.trigger('click');
         await chip.trigger('click');
         await flushPromises();
@@ -112,9 +117,10 @@ describe('DSimilarityIndexStrip', () => {
 
         await flushPromises();
 
-        const flow = wrapper.get('.feature-flow');
+        const flow = wrapper.get('[aria-label="Merkmale des Indexpatienten"]');
 
-        Object.defineProperty(flow.element, 'scrollHeight', { configurable: true, value: 120 });
+        vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120);
+        expect(flow.attributes('aria-label')).toBe('Merkmale des Indexpatienten');
         await wrapper.setProps({ features: [...fixture.view.queryFeatures] });
         await flushPromises();
 

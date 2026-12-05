@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { similarityFocus } from './utils';
 import type { ParameterSpec } from '@dnpm-dip/http-kit';
 import { computed, ref } from 'vue';
 
@@ -80,6 +81,7 @@ function pointer(event : MouseEvent) {
         >{{ spec.label }}</span>
         <div
             role="slider"
+            :class="similarityFocus"
             :tabindex="disabled ? -1 : 0"
             :aria-label="spec.label"
             :aria-valuemin="minimumIndex"
@@ -88,7 +90,7 @@ function pointer(event : MouseEvent) {
             :aria-valuetext="`${spec.options?.[index]?.label ?? ''}${preset !== undefined && preset !== value ? ` (${presetText})` : ''}`"
             :title="`${spec.options?.[index]?.label ?? ''}${preset !== undefined && preset !== value ? ` (${presetText})` : ''}`"
             :aria-disabled="disabled"
-            class="relative mx-auto flex h-18 w-8 cursor-pointer flex-col-reverse gap-1
+            class="relative mx-auto flex h-18 w-14 cursor-pointer flex-col-reverse gap-1
                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
             @keydown="key"
             @click="pointer"

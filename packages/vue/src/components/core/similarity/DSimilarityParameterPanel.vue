@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { extend } from '@vuecs/core';
+import { similarityFocus } from './utils';
 import type { MetricDescriptor, ParameterSpec } from '@dnpm-dip/http-kit';
 import { jsonEqual as similarityJsonEqual } from '@dnpm-dip/kit';
 import {
@@ -79,8 +81,14 @@ const ParameterControl = defineComponent({
     <section
         v-if="towers.length || rest.length || advanced.length || rules.length || filters?.some(f => f.visibility !== 'HIDDEN')"
         class="rounded-md border border-border bg-bg px-3 py-2 text-xs"
-        aria-label="Einstellungen"
     >
+        <p
+            v-if="!towers.length && descriptor.modalities.some(m => queryAssessable?.[m.id] === false)"
+            class="text-xs text-fg-muted"
+        >
+            Keine vergleichbaren Angaben beim Indexpatienten: {{ descriptor.modalities.filter(m => queryAssessable?.[m.id] === false)
+                .map(m => m.label).join(', ') }}
+        </p>
         <section
             v-if="filters?.some((f) => f.visibility !== 'HIDDEN')"
             class="mt-3 border-t border-border pt-3 first:mt-0 first:border-0 first:pt-0"
@@ -90,6 +98,7 @@ const ParameterControl = defineComponent({
                     Fallauswahl
                 </h3>
                 <VCButton
+                    :theme-class="{ root: extend(similarityFocus) }"
                     size="xs"
                     color="neutral"
                     variant="ghost"
@@ -138,16 +147,21 @@ const ParameterControl = defineComponent({
             <div
                 v-if="towers.length"
                 class="grid grid-cols-[repeat(var(--narrow-cols),minmax(0,1fr))] gap-x-2 gap-y-1 sm:grid-cols-[repeat(var(--cols),minmax(0,1fr))]"
-                :style="{ '--cols': towers.length <= 6 ? towers.length : Math.ceil(towers.length / 2), '--narrow-cols': Math.min(4, towers.length) }"
+                :style="{ '--cols': towers.length <= 6 ? towers.length : Math.ceil(towers.length / 2),
+                          '--narrow-cols': towers.length <= 4 ? towers.length : Math.ceil(towers.length / 2) }"
             >
                 <div
                     v-for="modality in towers"
                     :key="modality.id"
 
-                    class="equalizer-modality row-span-4 grid min-w-0 grid-rows-subgrid [&>p]:row-start-4"
+                    class="row-span-4 mx-auto grid w-14 min-w-0 grid-rows-subgrid [&>p]:row-start-4"
                 >
-                    <span class="text-xs font-semibold break-normal hyphens-auto">
-                        <VCIcon :name="similarityIcon(modality.icon)" /> {{ modality.label }}
+                    <span class="text-center text-xs font-semibold break-normal hyphens-auto">
+                        <span class="whitespace-nowrap"><VCIcon
+                            :name="similarityIcon(modality.icon)"
+                        /> {{ modality.label.split(' ')[0] }}</span>{{
+                            modality.label.includes(' ') ? ` ${modality.label.split(' ').slice(1).join(' ')}` : ''
+                        }}
                     </span>
                     <component
                         :is="registry.controls.get(modality.weight!.kind)"
@@ -198,6 +212,7 @@ const ParameterControl = defineComponent({
                     Vergleichsregeln
                 </h3><span class="text-xs text-fg-muted">{{ changedRules ? `${changedRules} geändert` : 'wie Vorgabe' }}</span>
                 <VCButton
+                    :theme-class="{ root: extend(similarityFocus) }"
                     size="xs"
                     color="neutral"
                     variant="ghost"
@@ -246,6 +261,7 @@ const ParameterControl = defineComponent({
                     Weitere Einstellungen
                 </h3>
                 <VCButton
+                    :theme-class="{ root: extend(similarityFocus) }"
                     size="xs"
                     color="neutral"
                     variant="ghost"
@@ -285,6 +301,7 @@ const ParameterControl = defineComponent({
                     Erweitert
                 </h3>
                 <VCButton
+                    :theme-class="{ root: extend(similarityFocus) }"
                     size="xs"
                     color="neutral"
                     variant="ghost"

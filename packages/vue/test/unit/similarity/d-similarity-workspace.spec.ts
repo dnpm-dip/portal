@@ -1,4 +1,5 @@
 /* eslint-disable vue/one-component-per-file */
+import DSimilarityParameterPanel from '../../../src/components/core/similarity/DSimilarityParameterPanel.vue';
 import DSimilarityCompare from '../../../src/components/core/similarity/DSimilarityCompare.vue';
 
 import DSimilarityResultRow from '../../../src/components/core/similarity/DSimilarityResultRow.vue';
@@ -161,7 +162,7 @@ describe('DSimilarityWorkspace', () => {
     });
 
     it.each([
-        [8, 10, '8 von 10 vergleichbaren Fällen angezeigt. Mehr Fälle über „Anzahl“.'],
+        [8, 10, '8 von 10 vergleichbaren Fällen angezeigt.'],
         [8, 8, '8 von 8 vergleichbaren Fällen angezeigt.'],
         [8, null, '8 Fälle angezeigt.'],
     ])('should explain the list end for %s returned and %s eligible cases', async (returned, eligible, text) => {
@@ -202,7 +203,8 @@ describe('DSimilarityWorkspace', () => {
         expect(overview).not.toHaveBeenCalled();
         expect(wrapper.find('article').exists()).toBe(false);
         expect(wrapper.text()).toContain('Kein Fall erfüllt die aktuellen Bedingungen.');
-        expect(wrapper.text()).toContain('0 Fälle angezeigt.');
+        expect(wrapper.text()).not.toContain('Fälle angezeigt.');
+        expect(wrapper.text()).not.toContain('vergleichbaren Fällen angezeigt.');
     });
 
     it.each(cases)('should render only populated controls and keep all sliders in their named group for $name', async (fixture) => {
@@ -215,7 +217,7 @@ describe('DSimilarityWorkspace', () => {
 
         await flushPromises();
 
-        const group = wrapper.get('[role=group][aria-label=Einstellungen]');
+        const group = wrapper.get('[role=group][aria-labelledby]');
 
         for (const slider of wrapper.findAll('[role=slider]')) {
             expect(group.element.contains(slider.element)).toBe(true);
@@ -963,7 +965,7 @@ describe('DSimilarityWorkspace', () => {
                 api,
                 useCase: 'MTB',
                 patientId: sample.view.patientId,
-            }, { summary: ({ variant }: { variant: string }) => h('p', variant === 'full' ? 'Ausführliche Patientendaten' : 'Kurze Patientendaten') }),
+            }, { summary: ({ variant }: { variant: string }) => h('p', { title: 'Kurze Patientendaten' }, variant === 'full' ? 'Ausführliche Patientendaten' : 'Kurze Patientendaten') }),
         });
         const { wrapper } = mountComponent(host);
 
@@ -980,6 +982,7 @@ describe('DSimilarityWorkspace', () => {
         const panel = wrapper.get('section[aria-label=Indexpatient]');
         const details = panel.findAll('button').find((button) => button.text().includes('Details'))!;
 
+        expect(panel.find('[title="Kurze Patientendaten"]').exists()).toBe(true);
         expect(panel.text()).not.toContain('Ausführliche Patientendaten');
         expect(details.attributes('aria-expanded')).toBe('false');
         await details.trigger('click');
@@ -1055,5 +1058,134 @@ describe('DSimilarityWorkspace', () => {
         expect(wrapper.text()).toContain(sentence);
         expect(wrapper.text()).not.toContain('So wird eingestuft:');
         wrapper.unmount();
+    });
+    it('should expose the legend disclosure state and exactly one settings group', async () => {
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(private callback : () => void) {}
+            observe() {
+                this.callback();
+            }
+            disconnect() {}
+        });
+        vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(200);
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(20);
+
+        const { api } = apiFor(cases[0]);
+        const { wrapper } = mountComponent(DSimilarityWorkspace, {
+            api,
+            useCase: 'MTB',
+            patientId: cases[0].view.patientId,
+        });
+
+        await flushPromises();
+
+        const toggle = wrapper.findAll('button').find((button) => button.text() === 'Mehr anzeigen')!;
+
+        expect(toggle.attributes('aria-expanded')).toBe('false');
+        expect(wrapper.get(`[id="${toggle.attributes('aria-controls')}"]`).text()).toContain('So wird eingestuft:');
+        await toggle.trigger('click');
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+
+        const group = wrapper.get('[role=group][aria-labelledby]');
+
+        expect(wrapper.get(`[id="${group.attributes('aria-labelledby')}"]`).text()).toBe('Einstellungen');
+        expect(wrapper.findAll('[aria-label=Einstellungen]')).toHaveLength(0);
+        expect(wrapper.get('article').text()).toContain('Rang 1');
+        vi.unstubAllGlobals();
+    });
+    it.each([true, false])('should place the missing-data hint without weights with controls %s', async (controls) => {
+        const fixture = cases[3];
+        const {
+            api,
+            cfg,
+            view,
+            result,
+        } = apiFor(fixture);
+        const descriptor = cfg.metrics.find((metric) => metric.id === fixture.descriptor.id)!;
+
+        if (!controls) {
+            descriptor.parameters = [];
+            cfg.filters = [];
+        }
+
+        view.queryAssessable = Object.fromEntries(descriptor.modalities.map((modality) => [modality.id, false]));
+        result.queryAssessable = view.queryAssessable;
+
+        const { wrapper } = mountComponent(DSimilarityWorkspace, {
+            api,
+            useCase: cfg.useCase,
+            patientId: view.patientId,
+        });
+
+        await flushPromises();
+
+        const hint = `Keine vergleichbaren Angaben beim Indexpatienten: ${descriptor.modalities.map((modality) => modality.label).join(', ')}`;
+
+        expect(wrapper.text()).toContain(hint);
+
+        const panel = wrapper.findComponent(DSimilarityParameterPanel);
+
+        if (controls) {
+            expect(panel.text()).toContain(hint);
+        } else {
+            expect(panel.text()).not.toContain(hint);
+        }
+    });
+
+    it.each([
+        [8, 10, true],
+        [8, 8, false],
+        [7, 10, false],
+    ])('should offer more cases only at the requested limit with more minimum-label matches: %s %s', async (returned, hits, more) => {
+        const fixture = cases[4];
+        const {
+            api,
+            cfg,
+            result,
+        } = apiFor(fixture);
+        const descriptor = cfg.metrics.find((metric) => metric.id === fixture.descriptor.id)!;
+
+        cfg.limits.defaultLimit = 8;
+        result.counts.returned = returned;
+        result.counts.eligible = 20;
+        result.counts.byLabel = Object.fromEntries(descriptor.labels.map((label) => [label.id, label.rank >= descriptor.hitMinRank ? hits : 0]));
+
+        const { wrapper } = mountComponent(DSimilarityWorkspace, {
+            api,
+            useCase: cfg.useCase,
+            patientId: fixture.view.patientId,
+        });
+
+        await flushPromises();
+        expect(wrapper.text().includes('Mehr Fälle über „Anzahl“.')).toBe(more);
+    });
+    it('should omit the preset separator when no preset is available and preserve the status control names', async () => {
+        const fixture = cases[0];
+        const { api } = apiFor(fixture);
+        let store! : SimilarityWorkspaceStore;
+        const { wrapper } = mountComponent(DSimilarityWorkspace, {
+            api,
+            useCase: 'MTB',
+            patientId: fixture.view.patientId,
+        }, {}, {
+            onApp: (app) => {
+                store = useSimilarityWorkspaceStore(undefined, app);
+            },
+        });
+
+        await flushPromises();
+        store.config = {
+            ...store.config!,
+            metrics: store.config!.metrics.map((metric) => ({ ...metric, presets: [] })),
+        };
+        await flushPromises();
+
+        const toggle = wrapper.findAll('button').find((button) => button.text().startsWith('Profil anpassen'))!;
+
+        expect(toggle.text()).toBe('Profil anpassen');
+        expect(toggle.text()).not.toContain(' · ');
+        expect(toggle.attributes('aria-expanded')).toBe('false');
+        expect(wrapper.get('[role=combobox][aria-label=Mindestübereinstimmung]').attributes('aria-label')).toBe('Mindestübereinstimmung');
+        expect(wrapper.get('input[aria-label=Anzahl]').attributes('aria-label')).toBe('Anzahl');
     });
 });

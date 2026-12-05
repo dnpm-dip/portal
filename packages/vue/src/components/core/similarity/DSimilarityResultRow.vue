@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { numberText } from './utils';
+import { extend } from '@vuecs/core';
+import { numberText, similarityFocus  } from './utils';
 import type { CompactRow, MetricDescriptor } from '@dnpm-dip/http-kit';
 import { computed, onUpdated, ref } from 'vue';
 import { VCButton } from '@vuecs/button';
@@ -69,7 +70,6 @@ function modalityTitle(modality : typeof modalities.value[number]) {
     >
         <span
             class="col-start-1 row-start-1 text-right tabular-nums text-fg-muted"
-            :aria-label="`Rang ${row.rank}`"
         ><span class="sr-only">Rang </span>{{ row.rank }}</span>
         <DSimilarityLabel
             class="col-start-2 row-start-1 justify-self-start"
@@ -79,6 +79,7 @@ function modalityTitle(modality : typeof modalities.value[number]) {
         <DSimilarityRowItems
             class="col-span-3 col-start-1 row-start-2 min-w-0 sm:col-span-2 sm:col-start-3 sm:row-start-1"
             :items="rowItems"
+            :row-items="row.rowItems"
         />
         <div
             ref="summaryElement"
@@ -95,6 +96,7 @@ function modalityTitle(modality : typeof modalities.value[number]) {
             </slot>
         </div>
         <VCButton
+            :theme-class="{ root: extend(similarityFocus) }"
             class="col-start-3 row-start-1 sm:col-start-4 sm:row-start-2"
             color="neutral"
             variant="outline"
@@ -126,7 +128,7 @@ function modalityTitle(modality : typeof modalities.value[number]) {
                         scoreText(modality.score.s) : '–' }}</span>
                 </div>
                 <div
-                    class="relative my-px hidden h-1.5 sm:block"
+                    class="relative hidden h-1.5 sm:block"
                     aria-hidden="true"
                 >
                     <div

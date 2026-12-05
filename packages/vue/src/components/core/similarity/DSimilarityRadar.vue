@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MetricDescriptor } from '@dnpm-dip/http-kit';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { jsonEqual as similarityJsonEqual } from '@dnpm-dip/kit';
 import { vertexOf } from './radar-geometry';
 import { VCIcon } from '@vuecs/icon';
@@ -12,6 +12,10 @@ const props = defineProps<{
     parameters : Record<string, unknown>,
     preset? : Record<string, unknown>
 }>();
+const focusedAxis = ref<number>();
+function focusVertex(event : FocusEvent, index : number) {
+    focusedAxis.value = (event.target as Element).matches(':focus-visible') ? index : undefined;
+}
 const emit = defineEmits<{ 'update:parameter' : [id : string, value : unknown] }>();
 const axes = computed(() => props.descriptor.modalities.map((m, i) => ({
     ...m,
@@ -188,7 +192,7 @@ function key(event : KeyboardEvent, index : number) {
                     r="6"
                 />
                 <circle
-                    class="fill-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+                    class="fill-transparent outline-none!"
                     :cx="vertex(index, parameters).x"
                     :cy="vertex(index, parameters).y"
                     r="17"
@@ -200,20 +204,33 @@ function key(event : KeyboardEvent, index : number) {
                     :aria-valuemax="(axis.spec.options?.length ?? 1) - 1"
                     :aria-valuenow="step(index, parameters)"
                     :aria-valuetext="valueText(index)"
+                    @focus="focusVertex($event, index)"
+                    @blur="focusedAxis = undefined"
                     @keydown="key($event, index)"
                 />
-                <foreignObject
+                <circle
+                    v-if="focusedAxis === index"
+                    :cx="vertex(index, parameters).x"
+                    :cy="vertex(index, parameters).y"
+                    r="17"
+                    fill="none"
+                    class="stroke-primary-500 pointer-events-none"
+                    stroke-width="2"
+                    role="presentation"
+                    aria-hidden="true"
+                />
+                <g><title>{{ axis.label }}</title><foreignObject
                     :x="vertexOf(1, 1, index, axes.length, 92).x - 10"
                     :y="vertexOf(1, 1, index, axes.length, 92).y - 10"
                     width="20"
                     height="20"
                     class="text-sm text-fg-muted"
                 >
-                    <title>{{ axis.label }}</title><VCIcon
+                    <VCIcon
                         :name="similarityIcon(axis.icon)"
                         aria-hidden="true"
                     />
-                </foreignObject>
+                </foreignObject></g>
             </g>
         </svg>
         <p

@@ -11,9 +11,9 @@ import {
     watch,
 } from 'vue';
 
-const props = defineProps<{ items : RowItems[] }>();
-const collections = computed(() => props.items.flatMap((items, index) => [
-    index === 0 ? items.notes.map((n) => ({
+const props = defineProps<{ items : RowItems[], rowItems? : RowItems | null }>();
+const collections = computed(() => props.items.flatMap((items) => [
+    items === props.rowItems ? items.notes.map((n) => ({
         tone: n.tone,
         text: n.text,
         note: true,
@@ -26,10 +26,9 @@ const collections = computed(() => props.items.flatMap((items, index) => [
         tone: 'NONE',
         text: `${f.label}: ${f.query ?? '–'} / ${f.candidate ?? '–'}`,
     })),
-    index === 0 ? [] : items.notes.map((n) => ({
+    items === props.rowItems ? [] : items.notes.map((n) => ({
         tone: n.tone,
         text: n.text,
-        note: true,
     })),
 ]));
 const container = ref<HTMLElement>();
@@ -43,8 +42,17 @@ function measure() {
 
     const chips = [...container.value.querySelectorAll<HTMLElement>('[data-chip]')];
     const available = container.value.clientWidth;
-    const widths = chips.map((chip) => Math.max(chip.scrollWidth, chip.getBoundingClientRect().width));
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const widths = chips.map((chip) => {
+        const style = getComputedStyle(chip);
+        const border = Number.parseFloat(style.borderLeftWidth || '0') + Number.parseFloat(style.borderRightWidth || '0');
+        const text = chip.querySelector<HTMLElement>('[data-text]');
+        const padding = Number.parseFloat(style.paddingLeft || '0') + Number.parseFloat(style.paddingRight || '0');
+        const natural = Math.max(chip.scrollWidth + border, (text?.scrollWidth ?? 0) + padding + border, chip.getBoundingClientRect().width);
 
+        return Math.min(natural, chip.dataset.note === 'true' ? available * 0.6 : Math.min(22 * rem, available));
+    });
+    const reserve = (counterMeasure.value?.getBoundingClientRect().width ?? 0) + 4;
     const totalWidth = widths.reduce((sum, width) => sum + width, 0) + Math.max(0, widths.length - 1) * 4;
 
     if (totalWidth <= available) {
@@ -57,18 +65,18 @@ function measure() {
     let count = 0;
 
     for (const [index, width] of widths.entries()) {
-        const remaining = chips.length - index - 1;
+        const gap = index ? 4 : 0;
+        const free = available - used - gap - reserve;
 
-        if (counterMeasure.value) {
-            counterMeasure.value.textContent = `+${remaining}`;
+        if (free <= 0) {
+            break;
         }
 
-        const reserve = remaining ? (counterMeasure.value?.getBoundingClientRect().width ?? 0) + 4 : 0;
+        count = index + 1;
+        used += gap + Math.min(width, free);
 
-        used += width + (index ? 4 : 0);
-
-        if (used + reserve <= available) {
-            count = index + 1;
+        if (width > free) {
+            break;
         }
     }
 
@@ -106,10 +114,12 @@ function hiddenInRow(collection : number, index : number) {
             <span
                 v-for="(item, index) in items"
                 :key="index"
-                class="row-chip min-w-0 max-w-[min(22rem,100%)] truncate text-xs"
+                class="row-chip inline-flex items-center min-w-0 truncate text-xs"
                 :class="[item.tone === 'NONE' ? 'text-fg' : toneClass(item.tone),
-                         'note' in item ? 'max-w-[60%]' : 'rounded-full border border-border px-1',
-                         { 'absolute invisible pointer-events-none': hiddenInRow(collection, index) }]"
+                         'note' in item ? 'max-w-[60%]' : 'max-w-[min(22rem,100%)] rounded-full border border-border px-1',
+                         { 'absolute invisible pointer-events-none': hiddenInRow(collection, index),
+                           'shrink-0': collections.slice(0, collection).flat().length + index < visibleCount - 1 }]"
+                :data-note="'note' in item"
                 data-chip
                 :aria-hidden="hiddenInRow(collection, index) ? true : undefined"
                 :data-tone="item.tone"
@@ -121,7 +131,11 @@ function hiddenInRow(collection : number, index : number) {
                     :class="{ 'text-warning-700 dark:text-warning-300': item.tone === 'WARN' }"
                     aria-hidden="true"
                 />
-                {{ marker(item.tone) }}{{ item.text }}
+                <span
+                    data-text
+                    :title="`${marker(item.tone)}${item.text}`"
+                    class="min-w-0 truncate"
+                >{{ marker(item.tone) }}{{ item.text }}</span>
             </span>
         </template>
         <template
@@ -144,9 +158,9 @@ function hiddenInRow(collection : number, index : number) {
         </template>
         <span
             ref="counterMeasure"
-            class="absolute invisible pointer-events-none"
+            class="absolute invisible pointer-events-none font-semibold"
             aria-hidden="true"
-        />
+        >+{{ Math.max(0, collections.flat().length - 1) }} weitere</span>
         <span
             v-if="collections.flat().length > visibleCount"
             class="shrink-0 font-semibold"

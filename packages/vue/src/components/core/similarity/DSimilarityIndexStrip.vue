@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { featureStateText } from './utils';
+import { featureStateText, similarityFocus } from './utils';
 import type { FeatureState, MetricDescriptor, QueryFeature } from '@dnpm-dip/http-kit';
 import { similarityIcon } from './icons';
 import {
@@ -85,16 +85,21 @@ const groups = computed(() => {
         aria-label="Merkmale des Indexpatienten"
         class="mt-1 min-w-0 text-xs"
     >
-        <div class="flex flex-wrap items-center justify-between gap-2 text-fg-muted sm:flex-nowrap">
+        <div class="flex flex-wrap items-center justify-between gap-1 text-fg-muted sm:flex-nowrap">
             <p>Merkmale des Indexpatienten – zum Festlegen anklicken</p>
             <button
                 v-if="overflow"
                 type="button"
-                class="shrink-0 text-xs font-semibold text-fg hover:underline"
+                :class="similarityFocus"
+                class="min-w-0 text-xs font-semibold text-fg hover:underline"
                 :aria-expanded="expanded"
                 @click="expanded = !expanded"
             >
                 {{ expanded ? 'Weniger anzeigen' : `Alle ${features.length} Merkmale anzeigen` }}
+                <VCIcon
+                    :name="expanded ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'"
+                    aria-hidden="true"
+                />
             </button>
         </div>
         <div
@@ -102,18 +107,19 @@ const groups = computed(() => {
             class="feature-flow flex flex-wrap gap-x-3 gap-y-1"
             :class="{ 'max-h-12 overflow-hidden': !expanded }"
         >
-            <template
+            <span
                 v-for="(group, index) in groups"
                 :key="index"
+                class="inline-flex min-w-0 max-w-full flex-wrap gap-1"
             >
                 <span
                     v-for="(feature, featureIndex) in group.features"
                     :key="feature.id"
-                    class="inline-flex max-w-full items-center gap-1 whitespace-nowrap"
+                    class="inline-flex min-w-0 max-w-full items-center gap-1 whitespace-nowrap"
                 >
                     <span
                         v-if="featureIndex === 0"
-                        class="shrink-0 text-xs text-fg-muted"
+                        class="text-xs text-fg-muted"
                     >
                         <span
                             v-if="index === 0 || groups[index - 1]?.modality.id !== group.modality.id"
@@ -128,12 +134,12 @@ const groups = computed(() => {
                         <VCDropdownMenuTrigger as-child>
                             <button
                                 type="button"
-                                class="inline-flex min-w-0 max-w-full items-center overflow-hidden whitespace-nowrap
+                                class="inline-flex min-w-0 max-w-full items-center gap-1 overflow-hidden whitespace-nowrap
                                        rounded-full border border-border bg-bg px-2 py-0.5 text-xs
                                        hover:border-primary-500 hover:bg-bg-muted focus-visible:outline-2
                                        focus-visible:outline-offset-2 focus-visible:outline-primary-500"
-                                :class="{ 'border-2 border-primary-500 py-px': states[feature.id] === 'MUST',
-                                          'text-fg-muted': states[feature.id] === 'IGNORE' || !feature.active }"
+                                :class="[similarityFocus, { 'border-2 border-primary-500 py-px': states[feature.id] === 'MUST',
+                                                            'text-fg-muted': states[feature.id] === 'IGNORE' || !feature.active }]"
                                 :title="`${feature.display}${!feature.active ? ' · Wird mit den aktuellen Einstellungen nicht verglichen' : ''}`"
                                 :disabled="!feature.settable || !descriptor.featureStates.states.length"
                                 :aria-label="`${feature.display}: ${stateText(feature.id)}`"
@@ -148,8 +154,8 @@ const groups = computed(() => {
                                     :class="{ 'line-through': states[feature.id] === 'IGNORE' }"
                                     :title="feature.display"
                                 >{{ feature.display }}</span>
-                                <span v-if="states[feature.id] && states[feature.id] !== 'ON'"> · {{ stateText(feature.id) }}</span>
-                                <span v-if="!feature.active"> · nicht verglichen</span>
+                                <span v-if="states[feature.id] && states[feature.id] !== 'ON'">· {{ stateText(feature.id) }}</span>
+                                <span v-if="!feature.active && states[feature.id] !== 'IGNORE'">· nicht verglichen</span>
                                 <VCIcon
                                     v-if="feature.settable && descriptor.featureStates.states.length"
                                     class="ms-1 shrink-0"
@@ -167,6 +173,7 @@ const groups = computed(() => {
                                     v-for="state in (['ON', ...descriptor.featureStates.states] as FeatureState[])"
                                     :key="state"
                                     :value="state"
+                                    :class="similarityFocus"
                                     class="text-xs data-[highlighted]:bg-bg-muted focus:ring-0 focus:[box-shadow:none]!
                                            focus-visible:outline-2 focus-visible:outline-solid
                                            focus-visible:outline-offset-2 focus-visible:outline-primary-500"
@@ -181,7 +188,7 @@ const groups = computed(() => {
                         </VCDropdownMenuContent>
                     </VCDropdownMenu>
                 </span>
-            </template>
+            </span>
         </div>
     </section>
 </template>

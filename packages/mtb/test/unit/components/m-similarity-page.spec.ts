@@ -60,6 +60,8 @@ describe('MSimilarityPage', () => {
 
             const link = wrapper.findAll('a[href]').find((node) => node.text().includes(label))!;
 
+            expect(wrapper.findAll('a[aria-label]').map((node) => node.attributes('aria-label'))).toEqual([label, label]);
+
             expect(link.exists()).toBe(true);
             expect(link.attributes('href')).toBe(destination);
         } finally {
@@ -84,6 +86,8 @@ describe('MSimilarityPage', () => {
             await flushPromises();
 
             const link = wrapper.findAll('a[href]').find((node) => node.text().includes(label))!;
+
+            expect(wrapper.findAll('a[aria-label]').map((node) => node.attributes('aria-label'))).toEqual([label, label]);
 
             expect(link.exists()).toBe(true);
             expect(link.attributes('href')).toBe(from ?? '/mtb');
@@ -157,7 +161,7 @@ describe('MSimilarityPage', () => {
 
         const status = wrapper.get('[role="status"]');
 
-        expect(status.text()).toContain('Ähnliche Patienten werden gesucht …');
+        expect(status.text()).not.toContain('Ähnliche Patienten werden gesucht …');
         expect(wrapper.get('main h1').text()).toBe('Ähnliche Patienten');
         expect(status.find('h1').exists()).toBe(false);
         expect(wrapper.findAll('main')).toHaveLength(1);

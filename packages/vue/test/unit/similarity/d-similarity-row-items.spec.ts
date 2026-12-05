@@ -45,39 +45,35 @@ describe('DSimilarityRowItems', () => {
                 group: null,
             })),
         };
-        const { wrapper } = mountComponent(DSimilarityRowItems, { items: [explanation] });
+        const { wrapper } = mountComponent(DSimilarityRowItems, { items: [explanation], rowItems: explanation });
 
         await flushPromises();
-
-        // Vue owns no text child in this span: only measure() fills it.
-        expect(wrapper.get('[aria-hidden=true]').text()).toBe('');
 
         let width = 400;
 
         Object.defineProperty(wrapper.element, 'clientWidth', { get: () => width });
-        wrapper.findAll('[title]').forEach((chip) => {
+        wrapper.findAll('[title]').filter((chip) => chip.attributes('title').startsWith('Vollständiger Hinweis')).forEach((chip) => {
             vi.spyOn(chip.element, 'getBoundingClientRect').mockReturnValue({ width: 100 } as DOMRect);
         });
-        vi.spyOn(wrapper.get('[aria-hidden=true]').element, 'getBoundingClientRect').mockReturnValue({ width: 20 } as DOMRect);
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 20 } as DOMRect);
         resize();
         await flushPromises();
-        expect(wrapper.text()).toContain('+2');
-        expect(wrapper.findAll('[data-chip][aria-hidden=true]')).toHaveLength(2);
-        expect(wrapper.findAll('.sr-only').map((chip) => chip.text())).toEqual(['Vollständiger Hinweis 3', 'Vollständiger Hinweis 4']);
-        expect(wrapper.findAll('[data-chip]')[0].attributes('title')).toBe('Vollständiger Hinweis 0');
+        expect(wrapper.text()).toContain('+1 weitere');
+        expect(wrapper.get('[title="Vollständiger Hinweis 4"]').attributes('aria-hidden')).toBe('true');
+        expect(wrapper.get('[title="Vollständiger Hinweis 0"]').text()).toBe('Vollständiger Hinweis 0');
         width = 440;
         resize();
         await flushPromises();
-        expect(wrapper.findAll('[data-chip][aria-hidden=true]')).toHaveLength(1);
+        expect(wrapper.text()).toContain('+1 weitere');
         width = 10;
         resize();
         await flushPromises();
-        expect(wrapper.findAll('[data-chip]:not([aria-hidden=true])').map((chip) => chip.text())).toEqual(['Vollständiger Hinweis 0']);
+        expect(wrapper.get('[title="Vollständiger Hinweis 0"]').attributes('aria-hidden')).toBeUndefined();
         expect(wrapper.text()).toContain('+4 weitere');
         width = 700;
         resize();
         await flushPromises();
-        expect(wrapper.findAll('[data-chip][aria-hidden=true]')).toHaveLength(0);
+        expect(wrapper.findAll('[title][aria-hidden=true]')).toHaveLength(0);
         wrapper.unmount();
         expect(disconnect).toHaveBeenCalledOnce();
         vi.unstubAllGlobals();
@@ -116,19 +112,51 @@ describe('DSimilarityRowItems', () => {
 
         await flushPromises();
 
-        const chips = wrapper.findAll('[data-chip]');
+        const chips = wrapper.findAll('[title]').filter((chip) => chip.element !== wrapper.element);
 
-        expect(chips.map((chip) => chip.text())).toEqual([
-            'Widerspruch: Gesamthinweis',
-            'Indexmerkmal · Verwandt',
+        expect([...new Set(chips.map((chip) => chip.text()))]).toEqual([
+            '≈ Indexmerkmal · Verwandt',
             '–',
             'Messwert: – / zwei',
-            'Modalitätsmerkmal · Identisch',
+            'Widerspruch: Gesamthinweis',
+            '= Modalitätsmerkmal · Identisch',
             'Hinweis: Weitere Notiz',
         ]);
-        expect(chips.map((chip) => chip.attributes('data-tone'))).toEqual(['CONFLICT', 'PARTIAL', 'NONE', 'NONE', 'EXACT', 'WARN']);
         expect(chips.map((chip) => chip.attributes('title'))).toEqual(chips.map((chip) => chip.text()));
-        expect(wrapper.find('h4').exists()).toBe(false);
+        expect(wrapper.find('[role=heading]').exists()).toBe(false);
         wrapper.unmount();
+    });
+    it('should fit matches after a capped row note and keep a null row note distinct from modality notes', async () => {
+        const rowItems = {
+            notes: [{ text: 'Langer vollständiger Serverhinweis', tone: 'INFO' }],
+            matches: [],
+            facts: [],
+        };
+        const modality = {
+            notes: [{ text: 'Modalitätshinweis', tone: 'INFO' }],
+            matches: ['eins', 'zwei', 'drei'].map((display) => ({
+                display,
+                relation: 'gleich',
+                tone: 'EXACT',
+            })),
+            facts: [],
+        };
+
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500);
+        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function () {
+            return this.textContent?.includes('Langer vollständiger') ? 1000 : 80;
+        });
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 60 } as DOMRect);
+
+        const { wrapper } = mountComponent(DSimilarityRowItems, { items: [rowItems, modality], rowItems });
+
+        await flushPromises();
+        expect(wrapper.get('[title="= eins · gleich"]').attributes('aria-hidden')).toBeUndefined();
+        expect(wrapper.text()).toContain('+2 weitere');
+        await wrapper.setProps({ items: [modality], rowItems: null });
+        await flushPromises();
+        expect(wrapper.find('[title="Langer vollständiger Serverhinweis"]').exists()).toBe(false);
+        expect(wrapper.get('[title="Modalitätshinweis"]').text()).toBe('Modalitätshinweis');
+        expect(wrapper.text().startsWith('= eins · gleich')).toBe(true);
     });
 });

@@ -2,7 +2,7 @@
 import { VCButton } from '@vuecs/button';
 import { extend } from '@vuecs/core';
 import { similarityFocus } from './utils';
-import { VCAlert, VCEmptyState } from '@vuecs/elements';
+import { VCAlert, VCAlertTitle, VCEmptyState } from '@vuecs/elements';
 import { VCPlaceholder } from '@vuecs/placeholder';
 import { VCIcon } from '@vuecs/icon';
 import type { ISimilarityAPI, UseCase } from '@dnpm-dip/http-kit';
@@ -12,6 +12,7 @@ import {
     onMounted,
     onUnmounted,
     ref,
+    useId,
     watch,
     watchEffect,
 } from 'vue';
@@ -36,6 +37,7 @@ const props = defineProps<{
     patientId : string,
 }>();
 const store = useSimilarityWorkspaceStore();
+const prefix = useId();
 const results = ref<InstanceType<typeof DSimilarityResultList>>();
 const statusBar = ref<InstanceType<typeof DSimilarityStatusBar>>();
 const wide = ref(false);
@@ -93,7 +95,9 @@ async function requery() {
 }
 
 const baseline = computed(() => {
-    if (!store.descriptor || !store.view || !store.profile || !store.config) {
+    const preset = store.descriptor?.presets.find((candidate) => candidate.id === store.profile?.preset);
+
+    if (!store.descriptor || !store.view || !store.profile || !store.config || !preset) {
         return null;
     }
 
@@ -138,47 +142,68 @@ const sortSentence = computed(() => {
     return hasWeights.value ? 'Sortiert nach der Gewichtung. Die Einstufung folgt festen Regeln und ändert sich mit der Gewichtung nicht.' :
         'Sortiert nach dem Rangwert.';
 });
+const moreAtMinimum = computed(() => {
+    if (!store.result?.counts.byLabel || !store.descriptor) {
+        return false;
+    }
+
+    const minimum = store.descriptor.labels.find((l) => l.id === store.minLabel)?.rank ?? 0;
+    const count = store.descriptor.labels.filter((l) => l.rank >= minimum)
+        .reduce((sum, label) => sum + (store.result?.counts.byLabel?.[label.id] ?? 0), 0);
+
+    return count > store.result.counts.returned;
+});
+const hasControls = computed(() => store.descriptor?.parameters.some((p) => p.visibility !== 'HIDDEN') ||
+    store.config?.filters.some((p) => p.visibility !== 'HIDDEN'));
+const missingLabels = computed(() => store.descriptor?.modalities.filter((m) =>
+    (store.result?.queryAssessable ?? store.view?.queryAssessable)?.[m.id] === false).map((m) => m.label).join(', '));
 const features = computed(() => store.result?.queryFeatures ?? store.view?.queryFeatures ?? []);
 </script>
 <template>
     <div
-        class="space-y-2 text-sm font-normal break-normal hyphens-auto
-               [&_:focus]:ring-0 [&_:focus]:[box-shadow:none]! [&_:focus:not(:focus-visible)]:outline-none
-               [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-solid
-               [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-primary-500"
+        class="min-w-0 space-y-2 text-sm font-normal break-normal hyphens-auto"
         lang="de"
     >
         <template v-if="store.config && store.profile && store.descriptor && store.view">
             <div class="grid min-w-0 gap-4 xl:grid-cols-[24rem_minmax(0,1fr)] xl:items-start">
                 <div
-                    class="min-w-0 space-y-2 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto"
+                    class="min-w-0 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto"
                 >
                     <VCButton
                         type="button"
                         size="sm"
                         color="neutral"
                         variant="outline"
-                        class="w-full justify-between text-left font-semibold xl:hidden"
+                        class="w-full min-w-0 xl:hidden"
+                        :theme-class="{ root: extend(similarityFocus), label: extend('min-w-0 flex-1 truncate text-left') }"
                         :aria-expanded="profileOpen"
                         @click="profileOpen = !profileOpen"
                     >
-                        Profil anpassen · {{ selectedPreset?.label }}{{ customised ? ' (angepasst)' : '' }}
-                        <VCIcon
-                            :name="profileOpen ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'"
-                            class="ms-auto shrink-0"
-                            aria-hidden="true"
-                        />
+                        Profil anpassen<span
+                            v-if="selectedPreset"
+                            class="text-fg-muted font-normal"
+                        > · {{ selectedPreset.label }}{{ customised ? ' (angepasst)' : '' }}</span>
+                        <template #trailing>
+                            <VCIcon
+                                :name="profileOpen ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'"
+                                class="shrink-0"
+                                aria-hidden="true"
+                            />
+                        </template>
                     </VCButton>
                     <div
                         v-show="wide || profileOpen"
                         class="space-y-2"
                     >
-                        <h2 class="section-label">
+                        <h2
+                            :id="`${prefix}-settings`"
+                            class="section-label"
+                        >
                             Einstellungen
                         </h2>
                         <div
                             role="group"
-                            aria-label="Einstellungen"
+                            :aria-labelledby="`${prefix}-settings`"
                             class="space-y-2"
                         >
                             <DSimilarityMetricPicker
@@ -190,7 +215,6 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                                 :descriptor="store.descriptor"
                                 :value="store.profile.preset"
                                 :customised="customised"
-                                :parameters-customised="!!baseline && !similarityJsonEqual(baseline.parameters, store.profile.parameters)"
                                 @update:value="store.setPreset"
                             />
                             <div
@@ -208,13 +232,13 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         </div>
                     </div>
                 </div>
-                <div class="min-w-0 space-y-1">
+                <div class="min-w-0 flex flex-col gap-1">
                     <section
-                        class="min-w-0 rounded-md border border-border bg-bg px-3 py-2"
+                        class="mb-2 min-w-0 rounded-md border border-border bg-bg px-3 py-2"
                         aria-label="Indexpatient"
                     >
                         <div class="flex min-w-0 items-center gap-2">
-                            <div class="min-w-0 flex-1 [&_p]:line-clamp-1 sm:[&_p]:line-clamp-none">
+                            <div class="min-w-0 flex-1 overflow-hidden [&_p]:block [&_p]:truncate">
                                 <slot
                                     name="summary"
                                     :summary="store.view.patient"
@@ -225,6 +249,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             </div>
                             <button
                                 type="button"
+                                :class="similarityFocus"
                                 class="shrink-0 text-xs font-semibold text-fg hover:underline"
                                 :aria-expanded="detailsOpen"
                                 @click="detailsOpen = !detailsOpen"
@@ -254,6 +279,12 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             @update:state="store.setFeatureState"
                         />
                     </section>
+                    <p
+                        v-if="!hasWeights && !hasControls && missingLabels"
+                        class="px-[calc(0.75rem+1px)] text-xs text-fg-muted"
+                    >
+                        Keine vergleichbaren Angaben beim Indexpatienten: {{ missingLabels }}
+                    </p>
                     <h2 class="sr-only">
                         Ähnliche Patienten
                     </h2>
@@ -270,11 +301,10 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         <div class="flex flex-wrap items-center gap-2">
                             <VCFormGroup
                                 label-content="Mindestübereinstimmung"
-                                :theme-class="{ label: 'text-xs font-semibold' }"
-                                class="flex items-center gap-2 text-xs font-semibold"
+                                :theme-class="{ root: 'flex min-w-0 flex-row items-center gap-2', label: 'text-xs font-semibold mb-0' }"
                             >
                                 <VCFormSelect
-                                    :theme-class="{ item: extend(similarityFocus) }"
+                                    :theme-class="{ trigger: extend(similarityFocus), item: extend(similarityFocus) }"
                                     aria-label="Mindestübereinstimmung"
                                     :model-value="store.minLabel"
                                     :options="store.descriptor.labels.map(label => ({ value: label.id, label: `${label.symbol} ${label.text}` }))"
@@ -284,11 +314,11 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             </VCFormGroup>
                             <VCFormGroup
                                 label-content="Anzahl"
-                                :theme-class="{ label: 'text-xs font-semibold' }"
-                                class="flex items-center gap-2 text-xs font-semibold"
+                                :theme-class="{ root: 'flex min-w-0 flex-row items-center gap-2', label: 'text-xs font-semibold mb-0' }"
                             >
                                 <VCFormInput
                                     v-model="limitInput"
+                                    :theme-class="{ root: extend(similarityFocus) }"
                                     aria-label="Anzahl"
                                     type="number"
                                     :disabled="store.status === 'loading'"
@@ -301,7 +331,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                     </DSimilarityStatusBar>
                     <ul
                         aria-label="Hinweise zur Suche"
-                        class="min-h-4 px-3 text-xs text-fg"
+                        class="min-h-4 px-[calc(0.75rem+1px)] text-xs text-fg"
                     >
                         <li
                             v-for="warning in (store.result?.warnings ?? store.view.warnings)"
@@ -316,7 +346,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                     </ul>
                     <div
                         v-if="store.result?.results.length"
-                        class="px-3"
+                        class="px-[calc(0.75rem+1px)]"
                     >
                         <slot
                             name="overview"
@@ -325,9 +355,10 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             variant="compact"
                         />
                     </div>
-                    <div class="px-3 text-xs text-fg-muted">
+                    <div class="px-[calc(0.75rem+1px)] text-xs text-fg-muted">
                         <p
                             v-if="store.result?.labelLegend ?? store.view.labelLegend"
+                            :id="`${prefix}-legend`"
                             ref="legend"
                             :class="{ 'line-clamp-3': !legendExpanded }"
                             class="whitespace-pre-line"
@@ -336,9 +367,13 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         </p>
                         <VCButton
                             v-if="legendOverflow"
+                            :theme-class="{ root: extend(similarityFocus) }"
                             size="sm"
                             color="neutral"
                             variant="ghost"
+                            :aria-expanded="legendExpanded"
+                            :aria-controls="`${prefix}-legend`"
+                            class="-ms-2"
                             @click="legendExpanded = !legendExpanded"
                         >
                             {{ legendExpanded ? 'Weniger anzeigen' : 'Mehr anzeigen' }}
@@ -351,14 +386,9 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         color="error"
                         variant="soft"
                         size="sm"
+                        icon="fa6-solid:circle-exclamation"
                     >
-                        <VCIcon
-                            name="fa6-solid:circle-exclamation"
-                            aria-hidden="true"
-                        />
-                        <p class="font-semibold">
-                            Die Suche konnte nicht ausgeführt werden.
-                        </p>
+                        <VCAlertTitle>Die Suche konnte nicht ausgeführt werden.</VCAlertTitle>
                         <p v-if="store.message !== 'Die Suche konnte nicht ausgeführt werden.'">
                             {{ store.message }}
                         </p>
@@ -366,6 +396,8 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             Die Liste zeigt noch das Ergebnis der vorherigen Einstellungen.
                         </p>
                         <VCButton
+                            class="self-start"
+                            :theme-class="{ root: extend(similarityFocus) }"
                             color="neutral"
                             variant="outline"
                             size="sm"
@@ -377,6 +409,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                     <DSimilarityResultList
                         v-if="store.result || store.status === 'loading'"
                         ref="results"
+                        class="mt-1"
                         :loading="store.status === 'loading' || store.status === 'requerying'"
                         :failed="store.status === 'error'"
                         :sort-mode="store.descriptor.presets.find((p) => p.id === store.profile?.preset)?.sortMode"
@@ -395,13 +428,16 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         </template>
                     </DSimilarityResultList>
                     <p
-                        v-if="store.result"
-                        class="px-3 pt-2 text-xs tabular-nums text-fg-muted"
+                        v-if="store.result?.results.length"
+                        class="px-[calc(0.75rem+1px)] pt-2 text-xs tabular-nums text-fg-muted"
                     >
                         <template v-if="store.result.counts.eligible !== null">
                             {{ store.result.counts.returned.toLocaleString('de-DE') }} von
                             {{ store.result.counts.eligible.toLocaleString('de-DE') }} vergleichbaren Fällen angezeigt.
-                            <template v-if="store.result.counts.returned < store.result.counts.eligible">
+                            <template
+                                v-if="store.result.counts.returned === store.limit &&
+                                    moreAtMinimum"
+                            >
                                 Mehr Fälle über „Anzahl“.
                             </template>
                         </template>
@@ -452,9 +488,13 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
         <VCEmptyState
             v-if="store.status === 'error' && !store.view && store.availability[useCase.toUpperCase()] === 'no'"
             role="status"
-            :title="store.message"
-            :theme-class="{ title: 'text-sm font-semibold' }"
+            :theme-class="{ root: 'rounded-md border border-border' }"
         >
+            <template #default>
+                <p class="text-sm font-semibold text-fg">
+                    {{ store.message }}
+                </p>
+            </template>
             <template #icon>
                 <VCIcon
                     name="fa6-solid:power-off"
@@ -468,13 +508,14 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
             color="error"
             variant="soft"
             size="sm"
-            :title="store.errorTitle"
+            icon="fa6-solid:circle-exclamation"
         >
-            <VCIcon
-                name="fa6-solid:circle-exclamation"
-                aria-hidden="true"
-            />
+            <VCAlertTitle v-if="store.errorTitle">
+                {{ store.errorTitle }}
+            </VCAlertTitle>
             <p>{{ store.message }}</p><VCButton
+                class="self-start"
+                :theme-class="{ root: extend(similarityFocus) }"
                 color="neutral"
                 variant="outline"
                 size="sm"
@@ -486,7 +527,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
         <div
             v-if="store.status === 'loading' && !store.view"
             role="status"
-            class="grid gap-4 xl:grid-cols-[24rem_minmax(0,1fr)]"
+            class="grid gap-4 xl:grid-cols-[24rem_minmax(0,1fr)] xl:items-start"
         >
             <div
                 class="space-y-2 rounded-md border border-border bg-bg px-3 py-2"
@@ -511,7 +552,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         class="h-4 w-full"
                     />
                 </div>
-                <p>
+                <p v-if="store.config">
                     <VCIcon
                         name="fa6-solid:spinner"
                         class="animate-spin"
@@ -519,8 +560,10 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                     /> Ähnliche Patienten werden gesucht …
                 </p>
                 <VCPlaceholder
+                    v-if="store.config"
                     animation="wave"
-                    class="h-4 w-80 max-w-full"
+                    width="20rem"
+                    class="h-4 max-w-full"
                 />
                 <DSimilaritySkeletonRows />
             </div>

@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { VCIcon } from '@vuecs/icon';
+import { extend } from '@vuecs/core';
 import {
     marker,
     numberText,
+    similarityFocus,
     toneIcon,
 } from './utils';
+import { VCIcon } from '@vuecs/icon';
 import type { Explanation } from '@dnpm-dip/http-kit';
 import { computed, ref, watch } from 'vue';
 import { VCButton } from '@vuecs/button';
@@ -99,17 +101,23 @@ const collections = computed(() => [
                     :key="side"
                 >
                     <VCButton
+                        :theme-class="{ root: extend(similarityFocus) }"
                         size="sm"
                         color="neutral"
                         variant="ghost"
                         :aria-expanded="opened[side]"
                         @click="opened[side] = !opened[side]"
                     >
-                        {{ side === 'query' ? 'Nur beim Indexpatienten' : 'Nur beim Vergleichsfall' }} ({{ oneSided.filter((m) => m[side]).length }})
-                        <VCIcon
-                            :name="opened[side] ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'"
-                            aria-hidden="true"
-                        />
+                        <span class="whitespace-nowrap">
+                            {{ side === 'query' ? 'Nur beim Indexpatienten' : 'Nur beim Vergleichsfall' }}
+                            ({{ oneSided.filter((m) => m[side]).length }})
+                        </span>
+                        <template #trailing>
+                            <VCIcon
+                                :name="opened[side] ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'"
+                                aria-hidden="true"
+                            />
+                        </template>
                     </VCButton>
                     <div v-if="opened[side]">
                         <template

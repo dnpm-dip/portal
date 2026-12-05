@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { similarityFocus } from './utils';
 import type { ParameterSpec } from '@dnpm-dip/http-kit';
 import { VCIcon } from '@vuecs/icon';
 import { jsonEqual as similarityJsonEqual } from '@dnpm-dip/kit';
@@ -58,7 +59,7 @@ function keyboard(event : KeyboardEvent, index : number) {
                 :key="index"
                 type="button"
                 class="rounded-full border border-border px-2 py-0.5 text-xs whitespace-nowrap"
-                :class="{ 'border-primary-500 bg-primary-500/10 font-semibold text-fg': similarityJsonEqual(value, option.value) }"
+                :class="[similarityFocus, { 'border-primary-500 bg-primary-500/10 font-semibold text-fg': similarityJsonEqual(value, option.value) }]"
                 :role="spec.ordered ? 'radio' : undefined"
                 :aria-checked="spec.ordered ? similarityJsonEqual(value, option.value) : undefined"
                 :aria-pressed="!spec.ordered ? similarityJsonEqual(value, option.value) : undefined"

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { extend } from '@vuecs/core';
+import { similarityFocus } from './utils';
 import type { Explanation } from '@dnpm-dip/http-kit';
 import { computed, ref, watch } from 'vue';
 import { VCButton } from '@vuecs/button';
@@ -151,18 +153,24 @@ function feature(value : Explanation['matches'][number]['query']) {
             >
                 <template v-if="oneSided.some(m => m[side])">
                     <VCButton
+                        :theme-class="{ root: extend(similarityFocus) }"
                         size="sm"
                         color="neutral"
                         variant="ghost"
-                        class="max-w-full whitespace-normal text-left"
+                        class="-ms-2 max-w-full text-left"
                         :aria-expanded="opened[side]"
                         @click="opened[side] = !opened[side]"
                     >
-                        {{ side === 'query' ? 'Nur beim Indexpatienten' : 'Nur beim Vergleichsfall' }} ({{ oneSided.filter(m => m[side]).length }})
-                        <VCIcon
-                            :name="opened[side] ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'"
-                            aria-hidden="true"
-                        />
+                        <span class="whitespace-nowrap">
+                            {{ side === 'query' ? 'Nur beim Indexpatienten' : 'Nur beim Vergleichsfall' }}
+                            ({{ oneSided.filter(m => m[side]).length }})
+                        </span>
+                        <template #trailing>
+                            <VCIcon
+                                :name="opened[side] ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'"
+                                aria-hidden="true"
+                            />
+                        </template>
                     </VCButton>
                     <div
                         v-if="opened[side]"

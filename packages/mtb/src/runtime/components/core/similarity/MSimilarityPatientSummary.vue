@@ -51,7 +51,20 @@ const compact = computed(() => {
         return '';
     }
 
-    const values = [p.mainDiagnosis?.code ?? '–'];
+    const values = [];
+
+    if (p.mainDiagnosis) {
+        values.push(p.mainDiagnosis.code);
+    }
+
+    if (p.bestResponse) {
+        const response = p.bestResponse.response.code || p.bestResponse.response.display;
+
+        values.push(`Bestes Ansprechen: ${response}${p.bestResponse.date ? ` (${p.bestResponse.date})` : ''}`);
+    }
+
+    values.push((p.vitalStatus.display || p.vitalStatus.code).toLocaleLowerCase('de-DE'));
+
     const recommendation = p.lastRecommendation;
 
     if (recommendation) {
@@ -59,22 +72,17 @@ const compact = computed(() => {
         const grade = evidence.value ? ` (${evidence.value})` : '';
 
         values.push(`Empfehlung: ${medications}${grade}`);
-    } else {
-        values.push('keine Empfehlung dokumentiert');
     }
 
-    if (p.bestResponse) {
-        const response = p.bestResponse.response.code || p.bestResponse.response.display;
-
-        values.push(`Bestes Ansprechen: ${response} · ${p.bestResponse.date ?? '–'}`);
-    } else {
-        values.push('Ansprechen: –');
+    if (p.ageYears !== null) {
+        values.push(`${p.ageYears} J.`);
     }
 
-    values.push(p.ageYears === null ? '–' : `${p.ageYears} J.`);
     values.push((p.sex.display || p.sex.code).toLocaleLowerCase('de-DE'));
-    values.push((p.vitalStatus.display || p.vitalStatus.code).toLocaleLowerCase('de-DE'));
-    values.push(p.managingSite ?? '–');
+
+    if (p.managingSite) {
+        values.push(p.managingSite);
+    }
 
     return values.join(' · ');
 });
@@ -94,7 +102,10 @@ const compact = computed(() => {
             <span
                 role="rowheader"
                 class="col-span-2 text-xs font-medium text-fg-muted sm:col-span-1"
-            >{{ label }}</span>
+            ><span
+                v-if="value != null && value === candidateFields[index]?.[1]"
+                class="text-fg-muted"
+            ><span aria-hidden="true">= </span><span class="sr-only">gleich </span></span>{{ label }}</span>
             <span
                 role="cell"
                 class="text-sm font-light"
@@ -116,7 +127,8 @@ const compact = computed(() => {
         <p
             v-if="variant === 'compact'"
             class="line-clamp-2 text-sm font-light sm:line-clamp-none sm:truncate"
-            :title="`${fields.map(([label, value]) => `${label}: ${value ?? '–'}`).join(' · ')} · ${patient.bestResponse?.response.display ?? ''}`"
+            :title="[compact, ...fields.filter(([, value]) => value != null).map(([label, value]) => `${label}: ${value}`),
+                     patient.bestResponse?.response.display].filter(Boolean).join(' · ')"
         >
             {{ compact }}
         </p>

@@ -50,7 +50,7 @@ describe('DSimilarityCompare', () => {
 
         await flushPromises();
 
-        const table = wrapper.get('[role=table]');
+        const table = wrapper.get('[role=table][aria-label=Patientenvergleich]');
 
         expect(table.findAll('[role=columnheader]').map((cell) => cell.text()).filter(Boolean)).toEqual(['Indexpatient', 'Vergleichsfall']);
 
@@ -431,5 +431,49 @@ describe.each(cases)('DSimilarityCompare', (fixture) => {
         }
 
         wrapper.unmount();
+    });
+    it('should compare the first three candidate matches in separate cells before disclosure', async () => {
+        const fixture = cases.find((c) => c.name === 'unseen-empty')!;
+        const row = structuredClone(fixture.explained.row);
+
+        row.explanation = {
+            matches: Array.from({ length: 25 }, (_, index) => ({
+                query: {
+                    display: `Indexmerkmal ${index}`,
+                    code: null,
+                    system: null,
+                    detail: null,
+                },
+                candidate: {
+                    display: `Fallmerkmal ${index}`,
+                    code: null,
+                    system: null,
+                    detail: null,
+                },
+                relation: {
+                    tone: 'EXACT',
+                    text: 'gleiche Angabe',
+                    level: null,
+                },
+                group: null,
+                score: null,
+            })),
+            facts: [],
+            notes: [],
+            extra: null,
+        };
+
+        const { wrapper } = mountComponent(DSimilarityCompare, {
+            descriptor: fixture.descriptor,
+            patient: fixture.view.patient,
+            comparison: comparisonFor(fixture, row),
+        });
+
+        await flushPromises();
+        expect(wrapper.get('[role=table][aria-label=Einstufung]').findAll('[role=row]').filter((item) => item.text().includes('gleiche Angabe'))).toHaveLength(3);
+        expect(wrapper.text()).toContain('Indexmerkmal 2');
+        expect(wrapper.text()).not.toContain('Indexmerkmal 3');
+        expect(wrapper.text()).not.toContain('Indexmerkmal 0 / Fallmerkmal 0');
+        expect(wrapper.findAll('button').some((button) => button.text() === 'Alle 25 anzeigen')).toBe(true);
     });
 });

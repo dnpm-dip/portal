@@ -64,11 +64,37 @@ describe('DSimilarityResultList', () => {
 
         await flushPromises();
 
-        expect(wrapper.findAll('h3').filter((p) => p.text().includes('Weitere Fälle'))).toHaveLength(1);
-        expect(wrapper.findAll('h3')).toHaveLength(3);
+        expect(wrapper.findAll('[role=heading], h3').filter((p) => p.text().includes('Weitere Fälle'))).toHaveLength(1);
+        expect(wrapper.findAll('[role=heading], h3')).toHaveLength(3);
         await wrapper.setProps({ sortMode: 'SCORE' });
-        expect(wrapper.findAll('h3')).toHaveLength(0);
+        expect(wrapper.findAll('[role=heading], h3')).toHaveLength(0);
         expect(wrapper.text()).not.toContain('Weitere Fälle');
         wrapper.unmount();
+    });
+    it('should mark the first row only when it is below the threshold', async () => {
+        const { descriptor } = sample;
+        const low = descriptor.labels.find((l) => l.rank < descriptor.hitMinRank)!;
+        const high = descriptor.labels.find((l) => l.rank >= descriptor.hitMinRank)!;
+        const row = { ...sample.result.results[0], label: low.id };
+        const { wrapper } = mountComponent(DSimilarityResultList, {
+            descriptor,
+            rows: [row],
+            sortMode: 'LABEL',
+        });
+
+        await flushPromises();
+        expect(wrapper.get('h3').text()).toContain(low.text);
+        expect(wrapper.get('h3').text()).toContain('Weitere Fälle unterhalb der Trefferschwelle');
+        await wrapper.setProps({ rows: [{ ...row, label: high.id }] });
+        expect(wrapper.find('h3').exists()).toBe(false);
+    });
+
+    it('should replace an empty list with a title and description without a heading', async () => {
+        const { wrapper } = mountComponent(DSimilarityResultList, { descriptor: sample.descriptor, rows: [] });
+
+        await flushPromises();
+        expect(wrapper.get('[role=status]').text()).toContain('Kein Fall erfüllt die aktuellen Bedingungen.');
+        expect(wrapper.get('[role=status]').text()).toContain('Nehmen Sie „muss übereinstimmen“');
+        expect(wrapper.find('h1, h2, h3, [role=heading]').exists()).toBe(false);
     });
 });

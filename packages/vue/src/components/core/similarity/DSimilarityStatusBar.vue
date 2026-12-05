@@ -20,27 +20,29 @@ defineProps<{
 </script>
 <template>
     <section
-        class="px-3 tabular-nums grid grid-cols-1 items-center gap-x-3 gap-y-1 text-xs sm:grid-cols-[auto_minmax(0,1fr)]"
+        class="min-w-0 px-[calc(0.75rem+1px)] tabular-nums grid grid-cols-1 items-center gap-x-3 gap-y-1 text-xs sm:grid-cols-[auto_minmax(0,1fr)]"
     >
         <div
             aria-live="polite"
             class="contents"
         >
             <div class="col-span-full flex flex-wrap items-center gap-x-3 gap-y-1">
-                <p
-                    v-if="filters?.some((f) => f.kind === 'BOOLEAN' && parameters?.[f.id] === false) &&
-                        filters.some((f) => f.kind === 'BOOLEAN' && parameters?.[f.id] === true)"
-                >
-                    Durchsucht: {{ filters.filter((f) => f.kind === 'BOOLEAN' && parameters?.[f.id] === true).map((f) => f.label).join(' und ') }}
-                </p>
                 <p v-if="counts">
+                    <template
+                        v-if="filters?.some((f) => f.kind === 'BOOLEAN' && parameters?.[f.id] === false) &&
+                            filters.some((f) => f.kind === 'BOOLEAN' && parameters?.[f.id] === true)"
+                    >
+                        Durchsucht: {{ filters.filter((f) => f.kind === 'BOOLEAN' && parameters?.[f.id] === true)
+                            .map((f) => f.label).join(' und ') }} ·
+                    </template>
                     {{ counts.checked.toLocaleString('de-DE') }} Fälle geprüft<span v-if="counts.eligible !== null">, davon
                         {{ counts.eligible.toLocaleString('de-DE') }} vergleichbar</span> · {{ counts.returned.toLocaleString('de-DE') }} angezeigt
                 </p>
                 <VCPlaceholder
-                    v-else-if="status === 'loading'"
+                    v-else-if="descriptor && status === 'loading'"
                     animation="wave"
-                    class="h-4 w-80 max-w-full"
+                    width="20rem"
+                    class="h-4 max-w-full"
                 />
                 <p
                     v-if="counts && descriptor"
@@ -58,7 +60,7 @@ defineProps<{
                 </p>
             </div>
             <p
-                v-if="status === 'loading' || status === 'requerying'"
+                v-if="descriptor && (status === 'loading' || status === 'requerying')"
                 role="status"
                 class="col-start-1 row-start-3 min-w-0 whitespace-normal sm:col-start-2 sm:row-start-2"
             >
@@ -70,7 +72,7 @@ defineProps<{
                 {{ status === 'loading' ? 'Ähnliche Patienten werden gesucht …' : 'Ergebnis wird aktualisiert …' }}
             </p>
             <p
-                v-else
+                v-else-if="reason"
                 class="col-start-1 row-start-3 min-w-0 whitespace-normal sm:col-start-2 sm:row-start-2"
                 :title="reason"
             >
@@ -84,7 +86,7 @@ defineProps<{
                 {{ message }}
             </p>
         </div>
-        <div class="col-start-1 row-start-2">
+        <div class="col-span-full min-w-0 sm:col-span-1 col-start-1 row-start-2">
             <slot />
         </div>
     </section>

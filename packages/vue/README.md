@@ -258,18 +258,22 @@ Compared numbers use `tabular-nums`, decimal commas, two decimals for unit score
 | MUST feature | `border-2 border-primary-500` | Same token | Lock and state words |
 | IGNORE / inactive feature | `text-fg-muted` | Same token | Strike through feature only / “nicht verglichen” |
 | Selected preset / rule | Primary solid / primary tinted border | Same tokens | Check and pressed / checked state |
-| Focus | `outline-2 outline-offset-2 outline-primary-500` | Same token | Keyboard outline |
+| Focus | `outline-2 outline-offset-2 outline-primary-500` | Same token | Immediate keyboard outline; radar vertices use a 2 px circle |
 | Hover / group strip | `bg-bg-muted`, primary border | Same tokens | Border or segment preview |
 | Rank flash | `bg-primary-500/10` | Same token | Live feedback |
 | Error / warning / info | vuecs semantic alert tokens | Theme mapping | Icon and message |
 
 The 10 rem radar sits below the towers, with a dashed preset outline only when customised; there is no share bar and no modality colour palette.
 
-The dialog `Patientenvergleich` contains a `table` with `rowgroup`, `row`, `rowheader` and `cell` roles, sticky `columnheader`s `Indexpatient` and `Vergleichsfall`, and the icon button `Schließen`. The optional `comparison` slot receives `summary` and `candidate`; the MTB/RD summaries render `variant="compare"` as one row per full fact. Without that slot, two full summaries remain available. One-sided disclosures use buttons with `aria-expanded` in their patient's column; closing restores focus to `Vergleichen`.
+The index summary truncates at every width; compact result summaries keep two lines below 640 px. Their titles retain the full text. Compact MTB summaries put diagnosis, response/date and vital status before recommendation and demographics; RD summaries start with diagnosis, verification and genes. Null compact facts render nothing.
+
+Row why-items start with explicitly supplied row notes, capped at 60% of the available width. Matches use text markers `= ` and `≈ `; only the last visible item can shrink, and overflow is counted as `+n weitere`. Server relation text, including a molecular partner’s ` (nicht gewertet)`, passes through unchanged. Compact fact items have no `used` member; the comparison renders that flag from full facts.
+
+The dialog `Patientenvergleich` contains a `table` with `rowgroup`, `row`, `rowheader` and `cell` roles, sticky `columnheader`s `Indexpatient` and `Vergleichsfall`, and the icon button `Schließen`. The optional `comparison` slot receives `summary` and `candidate`; the MTB/RD summaries render `variant="compare"` as one row per full fact, with the accessible marker `gleich` on equal non-null values. Without that slot, two full summaries remain available. One-sided disclosures use buttons with `aria-expanded` in their patient's column; closing restores focus to `Vergleichen`.
 
 | State | Presentation |
 | --- | --- |
-| Loading configuration | Header remains; index/control placeholders, counts placeholder and three 89 px skeleton rows; spinner status. |
+| Loading configuration | Header remains with index/control placeholders and three skeleton rows. Counts and search spinner text wait for configuration. |
 | First search | Counts placeholder, three skeleton rows and `Ähnliche Patienten werden gesucht …`; status controls disabled. |
 | Re-search | Previous rows remain; list `aria-busy="true"` and dimmed only while pending; `Ergebnis wird aktualisiert …`. |
 | Search failed without rows | Error alert `Die Suche konnte nicht ausgeführt werden.` with `Erneut suchen` inside. |
@@ -277,3 +281,5 @@ The dialog `Patientenvergleich` contains a `table` with `rowgroup`, `row`, `rowh
 | Empty result | Empty-state status `Kein Fall erfüllt die aktuellen Bedingungen.` with advice to relax a feature or the minimum; overview absent. |
 | Not enabled | Empty-state status `Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.`; no controls. |
 | Configuration error | Error alert `Die Suche nach ähnlichen Patienten ist gerade nicht erreichbar.` with `Erneut versuchen` inside; no controls. |
+
+The legend disclosure exposes `aria-expanded` and `aria-controls`. One group named `Einstellungen` contains the controls. Label-order lists mark a below-threshold first row; empty results have no list-end line. The extra “Mehr Fälle über „Anzahl“.” advice appears only at the requested limit when more cases reach the selected minimum label.
