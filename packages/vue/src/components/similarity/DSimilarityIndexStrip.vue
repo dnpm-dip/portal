@@ -73,7 +73,9 @@ function select(state: FeatureState) {
 }
 let observer: ResizeObserver | undefined;
 function measure() {
-    overflow.value = (flow.value?.scrollHeight ?? 0) > 52;
+    if (!expanded.value) {
+        overflow.value = (flow.value?.scrollHeight ?? 0) > (flow.value?.clientHeight ?? 0);
+    }
 }
 onMounted(() => {
     document.addEventListener('pointerdown', outside);

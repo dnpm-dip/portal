@@ -25,6 +25,20 @@ function labelValues(group: DOMWrapper<Element>) {
 }
 
 describe('MTB patient summaries', () => {
+    it('should fall back to sex and vital status codes in compact and full summaries', () => {
+        const summary = {
+            ...view.patient, 
+            sex: { code: 'female', display: '' }, 
+            vitalStatus: { code: 'alive', display: '' }, 
+        };
+
+        for (const variant of ['compact', 'full']) {
+            const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, { summary, variant });
+
+            expect(wrapper.text()).toContain('female');
+            expect(wrapper.text()).toContain('alive');
+        }
+    });
     it.each(['compact', 'full'] as const)('G3 treats the undefined evidence code as missing in %s summaries', (variant) => {
         const summary = {
             ...view.patient,

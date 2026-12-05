@@ -2,7 +2,12 @@
 import { VCAlert } from '@vuecs/elements';
 import { VCButton } from '@vuecs/button';
 import { DSimilarityWorkspace, PageMetaKey, useSimilarityWorkspaceStore } from '@dnpm-dip/vue';
-import { computed, onMounted, ref } from 'vue';
+import { 
+    computed, 
+    onMounted, 
+    ref, 
+    resolveComponent, 
+} from 'vue';
 import { useRoute } from '#app';
 import { definePageMeta } from '#imports';
 import { injectHTTPClient } from '../../core/http-client';
@@ -12,6 +17,7 @@ import MSimilarityOverview from '../../components/core/similarity/MSimilarityOve
 
 definePageMeta({
     [PageMetaKey.NAVIGATION_TOP_ID]: 'mtb',
+    [PageMetaKey.NAVIGATION_SIDE_ID]: 'mtb-search',
     [PageMetaKey.REQUIRED_LOGGED_IN]: true,
     [PageMetaKey.REQUIRED_PERMISSIONS]: [PermissionName.SIMILARITY_SEARCH],
 });
@@ -20,7 +26,25 @@ const api = injectHTTPClient().similarity;
 const store = useSimilarityWorkspaceStore();
 const route = useRoute();
 const available = ref<boolean | null>(null);
-const backLink = computed(() => typeof route.query?.from === 'string' && route.query?.from.startsWith('/mtb/query/') ? route.query?.from : '/mtb');
+const NuxtLink = resolveComponent('NuxtLink');
+const backLink = computed(() => {
+    const from = route.query?.from;
+
+    if (typeof from === 'string') {
+        try {
+            const url = new URL(from, window.location.origin);
+
+            if (url.origin === window.location.origin && url.pathname.startsWith('/mtb/query/')) {
+                return url.pathname + url.search + url.hash;
+            }
+        } catch {
+            return '/mtb';
+        }
+    }
+
+    return '/mtb';
+});
+const backLabel = computed(() => backLink.value === '/mtb' ? 'Zur Suche' : 'Zum Patienten');
 
 onMounted(async () => {
     await store.ensureConfig(api, 'MTB');
@@ -35,6 +59,7 @@ onMounted(async () => {
         :patient-id="String(route.params.patientId)"
         subtitle="Molekulares Tumorboard"
         :back-link="backLink"
+        :back-label="backLabel"
     >
         <template #patient="{ summary, variant }">
             <MSimilarityPatientSummary
@@ -56,27 +81,27 @@ onMounted(async () => {
             />
         </template>
     </DSimilarityWorkspace>
-    <main
-        v-else
-        role="status"
-    >
+    <main v-else>
         <h1>Ähnliche Patienten</h1>
         <VCAlert
             v-if="available === false"
-            role="presentation"
+            role="alert"
         >
             <p>Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.</p>
             <VCButton
-                as="a"
-                :href="backLink"
+                :as="NuxtLink"
+                :to="backLink"
                 color="neutral"
                 variant="soft"
                 size="sm"
             >
-                ← Zum Patienten
+                ← {{ backLabel }}
             </VCButton>
         </VCAlert>
-        <p v-if="available !== false">
+        <p
+            v-if="available !== false"
+            role="status"
+        >
             Ähnliche Patienten werden gesucht …
         </p>
     </main>

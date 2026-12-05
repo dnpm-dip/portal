@@ -45,7 +45,7 @@ it('P1-1 P1-7 selects IGNORE from ON without expanding the strip and Escape rest
     wrapper.unmount();
 });
 
-it('P1-2 P1-6 P2-2 row shows only its label, incomplete coverage and a single match bar', async () => {
+it('should expose rank, label, incomplete coverage and a single match bar', async () => {
     const row = structuredClone(sample.result.results[0]);
 
     row.S = 0.581;
@@ -55,7 +55,7 @@ it('P1-2 P1-6 P2-2 row shows only its label, incomplete coverage and a single ma
 
     const { wrapper } = mountComponent(DSimilarityResultRow, { descriptor: sample.descriptor, row });
 
-    expect(wrapper.attributes('title')).toBe('Rangwert 0,58');
+    expect(wrapper.text()).toContain('Rangwert 0,58');
     expect(wrapper.attributes('data-score')).toBe('0.581');
     expect(wrapper.text()).not.toMatch(/Gesamt:|Abdeckung:|Treffer/);
     expect(wrapper.text()).toContain('vergleichbar in');
@@ -284,7 +284,7 @@ it('P1-11 P2-11 shows selected case filters and readable counts without zero lab
     wrapper.unmount();
 });
 
-it('P1-3 P1-5 P2-5 P2-6 shows the legend and scope header, reserves warning space and closes patient details outside', async () => {
+it('should show the legend and scope header and close patient details outside', async () => {
     const { api } = apiFor(sample);
     const { wrapper } = mountComponent(DSimilarityWorkspace, {
         api,
@@ -297,14 +297,13 @@ it('P1-3 P1-5 P2-5 P2-6 shows the legend and scope header, reserves warning spac
     await flushPromises();
     expect(wrapper.get('h1').text()).toBe('Ähnliche Patienten');
     expect(wrapper.text()).toContain(`Molekulares Tumorboard · Indexpatient ${sample.view.patientId}`);
-    expect(wrapper.get('a').attributes('href')).toBe('/patient');
+    expect(wrapper.get('[to="/patient"]').text()).toContain('Zur Suche');
     expect(wrapper.text()).toContain(`So wird eingestuft: ${sample.result.labelLegend}`);
     expect(wrapper.findAll('summary').some((s) => s.text() === 'Legende')).toBe(false);
 
     const { sortMode } = (sample.descriptor.presets.find((p) => p.id === sample.result.request.preset)!);
 
     expect(wrapper.text()).toContain(sortMode === 'LABEL' ? 'Sortiert nach Einstufung, innerhalb einer Stufe nach der Gewichtung links.' : 'Sortiert nach der Gewichtung links. Die Einstufung folgt festen Regeln und ändert sich mit der Gewichtung nicht.');
-    expect(wrapper.get('.h-4.overflow-hidden').classes()).toContain('h-4');
 
     const details = wrapper.findAll('details').find((d) => d.get('summary').text() === 'Details')!;
 
@@ -356,7 +355,7 @@ it('P2-7 P2-8 offers retry on search failure and disables status controls with t
     wrapper.unmount();
 });
 
-it('P2-9 marks a changed tower at its preset height and describes the preset option', async () => {
+it('should describe the preset option when the tower value changes', async () => {
     const spec = sample.descriptor.parameters.find((p) => p.kind === 'WEIGHT_STEP')!;
     const { wrapper } = mountComponent(DSimilarityEqualizerColumn, {
         spec,
@@ -364,10 +363,9 @@ it('P2-9 marks a changed tower at its preset height and describes the preset opt
         preset: spec.options![1].value,
     });
 
-    expect(wrapper.get('[role=slider]').attributes('title')).toBe(`Vorgabe: ${spec.options![1].label}`);
-    expect(wrapper.find('.pointer-events-none').exists()).toBe(true);
+    expect(wrapper.get('[role=slider]').attributes('aria-valuetext')).toContain(`Vorgabe: ${spec.options![1].label}`);
     await wrapper.setProps({ value: spec.options![1].value });
-    expect(wrapper.find('.pointer-events-none').exists()).toBe(false);
+    expect(wrapper.get('[role=slider]').attributes('aria-valuetext')).toBe(`${spec.options![1].label}; Vorgabe: ${spec.options![1].label}`);
     wrapper.unmount();
 });
 

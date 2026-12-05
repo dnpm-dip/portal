@@ -9,7 +9,8 @@ const props = defineProps<{
     api: ISimilarityAPI,
     useCase: UseCase | Lowercase<UseCase>,
     patientId: string,
-    managingSite?: string | { code: string } | null
+    managingSite?: string | { code: string } | null,
+    size?: 'xs' | 'sm'
 }>();
 const store = useSimilarityWorkspaceStore();
 const http = injectHTTPClient();
@@ -33,7 +34,7 @@ onMounted(async () => {
         :to="`/${useCase.toLowerCase()}/similarity/${encodeURIComponent(patientId)}${returnTo ? `?from=${encodeURIComponent(returnTo)}` : ''}`"
         color="neutral"
         variant="soft"
-        size="sm"
+        :size="size ?? 'sm'"
     >
         Ähnliche Patienten
     </VCButton>

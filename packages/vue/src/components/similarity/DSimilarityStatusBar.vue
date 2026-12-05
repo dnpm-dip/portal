@@ -26,7 +26,10 @@ defineProps<{
             class="contents"
         >
             <div class="status-counts flex flex-wrap items-center gap-x-3 gap-y-1">
-                <p v-if="filters?.some((f) => f.kind === 'BOOLEAN' && parameters?.[f.id] === false)">
+                <p
+                    v-if="filters?.some((f) => f.kind === 'BOOLEAN' && parameters?.[f.id] === false) &&
+                        filters.some((f) => f.kind === 'BOOLEAN' && parameters?.[f.id] === true)"
+                >
                     Durchsucht: {{ filters.filter((f) => f.kind === 'BOOLEAN' && parameters?.[f.id] === true).map((f) => f.label).join(' und ') }}
                 </p>
                 <p v-if="counts">

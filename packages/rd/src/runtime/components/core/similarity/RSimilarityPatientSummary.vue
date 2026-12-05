@@ -21,9 +21,9 @@ const compact = computed(() => {
         return '';
     }
 
-    const diagnosis = p.diagnoses?.find((d) => d.system === 'ORPHANET');
+    const diagnosis = p.diagnoses?.find((d) => d.system === 'ORPHANET') ?? p.diagnoses?.[0];
 
-    return [diagnosis ? `${diagnosis.code.startsWith('ORPHA:') ? diagnosis.code : `ORPHA:${diagnosis.code}`} ${diagnosis.display}` : '–', p.verificationStatus?.display || p.verificationStatus?.code || '–', `Gene: ${p.genes?.join(', ') || '–'}`, p.ageBand ?? '–', (p.sex.display || p.sex.code).toLocaleLowerCase('de-DE'), (p.vitalStatus.display || p.vitalStatus.code).toLocaleLowerCase('de-DE'), p.managingSite ?? '–'].join(' · ');
+    return [diagnosis ? `${diagnosis.system === 'ORPHANET' && !diagnosis.code.startsWith('ORPHA:') ? `ORPHA:${diagnosis.code}` : diagnosis.code} ${diagnosis.display}` : '–', p.verificationStatus?.display || p.verificationStatus?.code || '–', `Gene: ${p.genes?.join(', ') || '–'}`, p.ageBand ?? '–', (p.sex.display || p.sex.code).toLocaleLowerCase('de-DE'), (p.vitalStatus.display || p.vitalStatus.code).toLocaleLowerCase('de-DE'), p.managingSite ?? '–'].join(' · ');
 });
 </script>
 <template>

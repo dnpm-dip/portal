@@ -22,8 +22,8 @@ const fields = computed<Array<[string, string | number | null | undefined]>>(() 
 
     return [
         ['Alter bei Diagnose', p.ageYears === null ? null : `${p.ageYears} Jahre`],
-        ['Geschlecht', p.sex.display],
-        ['Vitalstatus', p.vitalStatus.display],
+        ['Geschlecht', (p.sex.display || p.sex.code)],
+        ['Vitalstatus', (p.vitalStatus.display || p.vitalStatus.code)],
         ['Standort', p.managingSite],
         ['Hauptdiagnose', p.mainDiagnosis ? `${p.mainDiagnosis.code} · ${p.mainDiagnosis.display}` : null],
         ['Letzte Empfehlung', p.lastRecommendation ? `${p.lastRecommendation.issuedOn} · ${p.lastRecommendation.medications.map((m) => m.display).join(', ')}` : null],
@@ -40,7 +40,7 @@ const compact = computed(() => {
 
     const date = p.bestResponse?.date;
 
-    return [p.mainDiagnosis?.code ?? '–', p.lastRecommendation ? `Empfehlung: ${p.lastRecommendation.medications.map((m) => m.display).join(', ')}${evidence.value ? ` (${evidence.value})` : ''}` : 'keine Empfehlung dokumentiert', p.bestResponse ? `Bestes Ansprechen: ${p.bestResponse.response.code || p.bestResponse.response.display} (${date ? `${date.slice(5, 7)}/${date.slice(0, 4)}` : '–'})` : 'Ansprechen: –', p.ageYears === null ? '–' : `${p.ageYears} J.`, p.sex.display.toLocaleLowerCase('de-DE'), p.vitalStatus.display.toLocaleLowerCase('de-DE'), p.managingSite ?? '–'].join(' · ');
+    return [p.mainDiagnosis?.code ?? '–', p.lastRecommendation ? `Empfehlung: ${p.lastRecommendation.medications.map((m) => m.display).join(', ')}${evidence.value ? ` (${evidence.value})` : ''}` : 'keine Empfehlung dokumentiert', p.bestResponse ? `Bestes Ansprechen: ${p.bestResponse.response.code || p.bestResponse.response.display} (${date ? `${date.slice(5, 7)}/${date.slice(0, 4)}` : '–'})` : 'Ansprechen: –', p.ageYears === null ? '–' : `${p.ageYears} J.`, (p.sex.display || p.sex.code).toLocaleLowerCase('de-DE'), (p.vitalStatus.display || p.vitalStatus.code).toLocaleLowerCase('de-DE'), p.managingSite ?? '–'].join(' · ');
 });
 </script>
 <template>

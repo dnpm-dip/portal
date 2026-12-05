@@ -64,11 +64,6 @@ function share(id: string) {
 function disabled(spec: ParameterSpec) {
     return !!spec.enabledWhen && similarityJsonEqual(props.parameters[spec.enabledWhen.parameter], spec.enabledWhen.notEquals);
 }
-const violations = computed(() =>
-    props.constraintTexts ?? [...props.descriptor.constraints, ...(props.filterConstraints ?? [])].filter((c) =>
-        c.kind === 'AT_LEAST_ONE_TRUE' && c.parameters.every((id) =>
-            !(props.parameters[id] === true))).map((c) =>
-        c.text));
 </script>
 <template>
     <section
@@ -251,13 +246,6 @@ const violations = computed(() =>
                 </div>
             </div>
         </details>
-        <p
-            v-for="text in violations"
-            :key="text"
-            role="alert"
-        >
-            {{ text }}
-        </p>
     </section>
 </template>
 

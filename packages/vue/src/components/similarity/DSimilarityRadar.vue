@@ -12,12 +12,12 @@ const props = defineProps<{
     preset?: Record<string, unknown>
 }>();
 const emit = defineEmits<{ 'update:parameter': [id: string, value: unknown] }>();
-const visible = computed(() => props.descriptor.aggregation.kind === 'WEIGHTED_SUM' && props.descriptor.modalities.length >= 3);
 const axes = computed(() => props.descriptor.modalities.map((m, i) => ({
     ...m,
     i,
-    spec: props.descriptor.parameters.find((p) => p.kind === 'WEIGHT_STEP' && p.modality === m.id)!,
-})));
+    spec: props.descriptor.parameters.find((p) => p.kind === 'WEIGHT_STEP' && p.modality === m.id && p.visibility === 'USER')!,
+})).filter((axis) => axis.spec));
+const visible = computed(() => props.descriptor.aggregation.kind === 'WEIGHTED_SUM' && axes.value.length >= 3);
 const maxStep = computed(() => (axes.value[0]?.spec.options?.length ?? 1) - 1);
 function disabled(index: number) {
     const condition = axes.value[index]?.spec.enabledWhen;
@@ -30,7 +30,7 @@ function minimum(index: number) {
     return Math.max(0, spec.options?.findIndex((o) => similarityJsonEqual(o.value, weightMinimum(props.descriptor, props.parameters, spec))) ?? 0);
 }
 function step(index: number, values: Record<string, unknown>) {
-    return axes.value[index]!.spec.options?.findIndex((o) => similarityJsonEqual(o.value, values[axes.value[index]!.spec.id])) ?? 0;
+    return Math.max(0, axes.value[index]!.spec.options?.findIndex((o) => similarityJsonEqual(o.value, values[axes.value[index]!.spec.id])) ?? 0);
 }
 function vertex(index: number, values: Record<string, unknown>) {
     return vertexOf(step(index, values), (axes.value[index]!.spec.options?.length ?? 1) - 1, index, axes.value.length, 70);
@@ -152,7 +152,7 @@ function key(event: KeyboardEvent, index: number) {
                     :cx="vertex(index, parameters).x"
                     :cy="vertex(index, parameters).y"
                     r="5"
-                    :fill="similarityColor(index)"
+                    :fill="similarityColor(axis.i)"
                     :tabindex="disabled(index) ? -1 : 0"
                     :aria-disabled="disabled(index)"
                     role="slider"

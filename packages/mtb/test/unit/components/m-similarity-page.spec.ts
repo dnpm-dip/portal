@@ -3,6 +3,7 @@ import {
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils';
 import { DSimilarityWorkspace, PageMetaKey } from '@dnpm-dip/vue';
@@ -13,6 +14,7 @@ import MSimilarityOverview from '../../../src/runtime/components/core/similarity
 import { PermissionName } from '../../../src/runtime/domains';
 import { mountModuleComponent } from '../../utils';
 import { definePageMeta } from '../../utils/nuxt';
+import * as nuxt from '../../utils/nuxt';
 import config from '../../fixtures/similarity/mtb-config.json';
 import view from '../../fixtures/similarity/mtb-index-patient.json';
 import explanation from '../../fixtures/similarity/mtb-explanation-result.json';
@@ -21,6 +23,27 @@ import result from '../../fixtures/similarity/mtb-search-result.json';
 enableAutoUnmount(afterEach);
 
 describe('MTB similarity page', () => {
+    it.each([
+        [undefined, '/mtb', 'Zur Suche'],
+        ['/mtb/query/q/patients/P', '/mtb/query/q/patients/P', 'Zum Patienten'],
+        ['/mtb/query/../query/q/patients/P', '/mtb/query/q/patients/P', 'Zum Patienten'],
+        ['/mtb/query/../../logout', '/mtb', 'Zur Suche'],
+        ['/mtb/query/%2e%2e/%2e%2e/logout', '/mtb', 'Zur Suche'],
+        ['https://outside.test/mtb/query/q', '/mtb', 'Zur Suche'],
+        ['/rd/query/q', '/mtb', 'Zur Suche'],
+    ])('should normalise the return path %s and label its destination', async (from, destination, label) => {
+        const route = vi.spyOn(nuxt, 'useRoute').mockReturnValue({ params: { patientId: 'MTB-Q1' }, query: { from } } as never);
+
+        try {
+            const { wrapper } = mountModuleComponent(SimilarityPage, {}, { 'GET /mtb/similarity/config': () => fakeResponse(404) });
+
+            await flushPromises();
+            expect(wrapper.get(`[to="${destination}"]`).text()).toContain(label);
+            expect(wrapper.find('[href]').exists()).toBe(false);
+        } finally {
+            route.mockRestore();
+        }
+    });
     it('renders the actual workspace with patient, row and overview slots', async () => {
         const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, {
             'GET /mtb/similarity/config': () => config,
@@ -33,6 +56,7 @@ describe('MTB similarity page', () => {
 
         expect(definePageMeta).toHaveBeenLastCalledWith({
             [PageMetaKey.NAVIGATION_TOP_ID]: 'mtb',
+            [PageMetaKey.NAVIGATION_SIDE_ID]: 'mtb-search',
             [PageMetaKey.REQUIRED_LOGGED_IN]: true,
             [PageMetaKey.REQUIRED_PERMISSIONS]: [PermissionName.SIMILARITY_SEARCH],
         });
@@ -60,32 +84,29 @@ describe('MTB similarity page', () => {
         expect(client.requests).toHaveLength(1);
     });
 
-    it('mounts the workspace for config 500 and reports its configuration error', async () => {
+    it('should cache an unavailable configuration after a server error', async () => {
         const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, { 'GET /mtb/similarity/config': () => fakeResponse(500) });
 
         await flushPromises();
-
-        expect(wrapper.findComponent(DSimilarityWorkspace).exists()).toBe(true);
-        expect(wrapper.text()).toContain('Die Suche nach ähnlichen Patienten ist gerade nicht erreichbar.');
-        expect(wrapper.text()).not.toContain('Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.');
-        expect(client.requests.map((request) => new URL(request.url).pathname)).toEqual([
-            '/mtb/similarity/config',
-            '/mtb/similarity/config',
-        ]);
+        expect(wrapper.findComponent(DSimilarityWorkspace).exists()).toBe(false);
+        expect(wrapper.text()).toContain('Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.');
+        expect(client.requests).toHaveLength(1);
     });
 
-    it('keeps one status container from loading through config 403 with an unavailable heading', async () => {
+    it('should preserve the main landmark and announce only the loading text', async () => {
         const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, { 'GET /mtb/similarity/config': () => fakeResponse(403) });
         const status = wrapper.get('[role="status"]');
 
         expect(status.text()).toContain('Ähnliche Patienten werden gesucht …');
-        expect(status.get('h1').text()).toBe('Ähnliche Patienten');
+        expect(wrapper.get('main h1').text()).toBe('Ähnliche Patienten');
+        expect(status.find('h1').exists()).toBe(false);
         expect(wrapper.findAll('main')).toHaveLength(1);
         await flushPromises();
 
-        expect(wrapper.findAll('[role="status"]')).toHaveLength(1);
-        expect(wrapper.get('[role="status"]').element).toBe(status.element);
-        expect(status.get('h1').text()).toBe('Ähnliche Patienten');
+        expect(wrapper.findAll('[role="status"]')).toHaveLength(0);
+        expect(wrapper.get('main').attributes('role')).toBeUndefined();
+        expect(wrapper.get('main h1').text()).toBe('Ähnliche Patienten');
+        expect(status.find('h1').exists()).toBe(false);
         expect(wrapper.findComponent(DSimilarityWorkspace).exists()).toBe(false);
         expect(client.requests).toHaveLength(1);
     });

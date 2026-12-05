@@ -51,7 +51,7 @@ describe.each(cases)('components $name', (fixture) => {
         config,
     } = fixture;
 
-    it('G1.1 towers follow descriptor options and keyboard emits exactly once', async () => {
+    it('should follow descriptor weight options and emit each keyboard change once', async () => {
         const { wrapper } = mountComponent(DSimilarityParameterPanel, {
             descriptor,
             parameters: view.request.parameters,
@@ -69,26 +69,26 @@ describe.each(cases)('components $name', (fixture) => {
             expect(column.findAll('[data-segment]')).toHaveLength(spec.options!.length - 1);
             expect(slider.findAll('button, [tabindex]')).toHaveLength(0);
             expect(column.findAll('[data-segment][aria-hidden="true"]')).toHaveLength(spec.options!.length - 1);
-            expect(slider.attributes('aria-valuetext')).toBe(spec.options!.find((o) => o.value === column.props('value'))!.label);
+            expect(slider.attributes('aria-valuetext')).toContain(spec.options!.find((o) => o.value === column.props('value'))!.label);
             await slider.trigger('keydown', { key: 'Home' });
 
             const count = wrapper.emitted('update:parameter')?.length ?? 0;
 
             await wrapper.setProps({ parameters: { ...view.request.parameters, [spec.id]: spec.options![0].value } });
             expect(slider.attributes('aria-valuenow')).toBe('0');
-            expect(slider.attributes('aria-valuetext')).toBe(spec.options![0].label);
+            expect(slider.attributes('aria-valuetext')).toContain(spec.options![0].label);
             await slider.trigger('keydown', { key: 'ArrowUp' });
             expect(wrapper.emitted('update:parameter')).toHaveLength(count + 1);
             expect(wrapper.emitted('update:parameter')!.at(-1)).toEqual([spec.id, spec.options![1].value]);
             await wrapper.setProps({ parameters: { ...view.request.parameters, [spec.id]: spec.options![1].value } });
             expect(slider.attributes('aria-valuenow')).toBe('1');
-            expect(slider.attributes('aria-valuetext')).toBe(spec.options![1].label);
+            expect(slider.attributes('aria-valuetext')).toContain(spec.options![1].label);
             await slider.trigger('keydown', { key: 'ArrowDown' });
             expect(wrapper.emitted('update:parameter')!.at(-1)).toEqual([spec.id, spec.options![0].value]);
             await wrapper.setProps({ parameters: { ...view.request.parameters, [spec.id]: spec.options![0].value } });
 
             expect(slider.attributes('aria-valuenow')).toBe('0');
-            expect(slider.attributes('aria-valuetext')).toBe(spec.options![0].label);
+            expect(slider.attributes('aria-valuetext')).toContain(spec.options![0].label);
 
             const beforeClick = wrapper.emitted('update:parameter')!.length;
 

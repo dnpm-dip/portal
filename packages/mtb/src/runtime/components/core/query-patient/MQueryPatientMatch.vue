@@ -122,6 +122,7 @@ export default defineComponent({
 
             <div class="flex shrink-0 gap-1">
                 <DSimilarityEntryButton
+                    size="xs"
                     :api="similarity"
                     use-case="MTB"
                     :patient-id="entity.id"

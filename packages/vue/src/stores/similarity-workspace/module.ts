@@ -160,8 +160,8 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
                 }
 
                 return parsed;
-            } catch (error) {
-                if (epoch === session && [403, 404].includes(statusCode(error) ?? 0)) {
+            } catch {
+                if (epoch === session) {
                     configs.set(uc, null); availability.value[uc] = 'no';
                 }
 
@@ -409,7 +409,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         ) as EffectiveProfile;
         await search(true);
 
-        if (replaced) {
+        if (replaced && status.value === 'current') {
             message.value = `Ihre Festlegungen zu Merkmalen wurden durch die Vorgabe „${descriptor.value.presets.find((p) => p.id === id)?.label}“ ersetzt.`;
         }
     }
@@ -612,13 +612,18 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
             }
         }
     }
-    function reset() {
+    function clearResult() {
         closeComparison();
         feedback('');
         ranked.value = null;
-        generation++; session++; api = undefined;
+        generation++; api = undefined;
         config.value = null; view.value = null; profile.value = null; applied.value = null; result.value = null;
         status.value = 'idle'; message.value = ''; requeryReason.value = '';
+        errorTitle.value = ''; patientId = '';
+    }
+    function reset() {
+        clearResult();
+        session++;
         configs.clear(); probes.clear(); selected.clear(); siteProbes.clear(); sites.value = {}; availability.value = {};
     }
 
@@ -664,5 +669,6 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         setLimit: safe(setLimit),
         apply: safe(() => search()),
         reset,
+        clearResult,
     };
 }

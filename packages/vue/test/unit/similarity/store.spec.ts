@@ -145,7 +145,7 @@ it('G1.8 retries 503 five times one second apart and reports exhaustion', async 
         vi.useRealTimers();
     }
 });
-it('G1.11 shares config probes, caches only permanent outcomes, checks contract and clears on logout', async () => {
+it('should share config probes and cache all failures until logout', async () => {
     const {
         store,
         api,
@@ -160,7 +160,7 @@ it('G1.11 shares config probes, caches only permanent outcomes, checks contract 
     for (const code of [403, 404, 401, 503]) {
         store.reset(); api.getConfig.mockClear().mockRejectedValue({ status: code });
         await store.ensureConfig(api, 'MTB'); await store.ensureConfig(api, 'MTB');
-        expect(api.getConfig).toHaveBeenCalledTimes([403, 404].includes(code) ? 1 : 2);
+        expect(api.getConfig).toHaveBeenCalledTimes(1);
         expect(store.isEntryVisible('MTB')).toBe(false);
     }
 

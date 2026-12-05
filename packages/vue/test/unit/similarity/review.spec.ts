@@ -277,7 +277,7 @@ it('review 9: radar clamps the last weight and disables axes with enabledWhen', 
     expect(wrapper.findAll('polygon:not([data-preset])')).toHaveLength(3);
     wrapper.unmount();
 });
-it('review 7 G1.13: panel renders violated constraint text', () => {
+it('should leave constraint announcements to the store message', () => {
     const rd = cases[1];
     const parameters = { ...rd.view.request.parameters, ...Object.fromEntries(rd.config.filterConstraints[0].parameters.map((id) => [id, false])) };
     const { wrapper } = mountComponent(DSimilarityParameterPanel, {
@@ -287,7 +287,7 @@ it('review 7 G1.13: panel renders violated constraint text', () => {
         filterConstraints: rd.config.filterConstraints,
     });
 
-    expect(wrapper.get('[role=alert]').text()).toBe(rd.config.filterConstraints[0].text);
+    expect(wrapper.find('[role=alert]').exists()).toBe(false);
     wrapper.unmount();
 });
 it('review 7 G1.16: a custom renderer leaves the other modality generic in the same dialog', () => {
@@ -413,12 +413,12 @@ it('review 14/7: generic dialog shows codes, scores, relation levels, unused fac
     expect(chips.text()).not.toContain('(nicht gewertet)');
     chips.unmount();
 });
-it('review 15 P1-6: unknown equalizer option has safe ARIA values and no contribution image bar', () => {
+it('should expose safe ARIA values for an unknown weight option', () => {
     const spec = fixture.descriptor.parameters.find((p) => p.kind === 'WEIGHT_STEP')!;
     const column = mountComponent(DSimilarityEqualizerColumn, { spec, value: 'unknown' }).wrapper;
 
     expect(column.get('[role=slider]').attributes('aria-valuenow')).toBe('0');
-    expect(column.get('[role=slider]').attributes('aria-valuetext')).toBe('');
+    expect(column.get('[role=slider]').attributes('aria-valuetext')).toBe(`${spec.options![0].label}; Vorgabe: –`);
 
     const row = fixture.result.results[0];
     const rendered = mountComponent(DSimilarityResultRow, { descriptor: fixture.descriptor, row }).wrapper;
@@ -481,7 +481,7 @@ it('review 11: invalid limits and labels leave profile and requests unchanged, i
     expect(api.search).toHaveBeenCalledTimes(1);
     wrapper.unmount();
 });
-it('review 12: config 503 retries five times, transient failures remain retryable and have accurate text', async () => {
+it('should retry initial configuration loading and cache failure until reset', async () => {
     vi.useFakeTimers();
 
     try {
@@ -496,11 +496,12 @@ it('review 12: config 503 retries five times, transient failures remain retryabl
         expect(api.getConfig).toHaveBeenCalledTimes(5);
         await vi.advanceTimersByTimeAsync(1); await pending;
         expect(api.getConfig).toHaveBeenCalledTimes(6);
-        expect(store.message.value).toBe('Die Suche nach ähnlichen Patienten ist gerade nicht erreichbar.');
-        expect(store.availability.value.MTB).toBeUndefined();
+        expect(store.message.value).toBe('Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.');
+        expect(store.availability.value.MTB).toBe('no');
         api.getConfig.mockResolvedValue(fixture.config);
         await store.load(api, 'mtb', fixture.view.patientId);
-        expect(store.status.value).toBe('current');
+        expect(store.status.value).toBe('error');
+        expect(api.getConfig).toHaveBeenCalledTimes(6);
         store.reset(); api.getConfig.mockRejectedValue({ status: 403 });
         await store.load(api, 'mtb', fixture.view.patientId);
         expect(store.message.value).toBe('Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.');

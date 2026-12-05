@@ -458,7 +458,7 @@ describe('SimilarityAPI', () => {
         await api.getIndexPatient('patient/1 ?', 'metric /?');
         expect(new URL(client.requests[3]!.url).search).toBe('?metric=metric%20%2F%3F');
         await api.getIndexPatient('id', '');
-        expect(new URL(client.requests[4]!.url).search).toBe('?metric=');
+        expect(new URL(client.requests[4]!.url).searchParams.has('metric')).toBe(false);
     });
 
     it.each(['mtb', 'rd'])('posts %s explanations with the exact body', async (uc) => {

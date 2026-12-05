@@ -9,6 +9,7 @@ import {
     onMounted,
     onUnmounted,
     ref,
+    resolveComponent,
     watch,
 } from 'vue';
 import { effectiveProfile, similarityJsonEqual } from '@dnpm-dip/kit';
@@ -31,8 +32,10 @@ const props = defineProps<{
     useCase: UseCase | Lowercase<UseCase>,
     patientId: string,
     subtitle?: string,
-    backLink?: string
+    backLink?: string,
+    backLabel?: string
 }>();
+const NuxtLink = resolveComponent('NuxtLink');
 const store = useSimilarityWorkspaceStore();
 const results = ref<InstanceType<typeof DSimilarityResultList>>();
 const statusBar = ref<InstanceType<typeof DSimilarityStatusBar>>();
@@ -66,7 +69,7 @@ onUnmounted(() => {
     document.removeEventListener('pointerdown', closeDetails);
     document.removeEventListener('keydown', escapeDetails);
     media?.removeEventListener('change', resize);
-    store.closeComparison();
+    store.clearResult();
 });
 
 onMounted(() => {
@@ -82,7 +85,6 @@ async function requery() {
     await nextTick();
     results.value?.$el.focus({ preventScroll: true });
     statusBar.value?.$el.scrollIntoView({ block: 'nearest' });
-    window.scrollTo({ top: 0 });
 }
 
 const baseline = computed(() => {
@@ -139,14 +141,14 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
             </div>
             <VCButton
                 v-if="backLink"
-                as="a"
-                :href="backLink"
+                :as="NuxtLink"
+                :to="backLink"
                 color="neutral"
                 variant="soft"
                 size="sm"
                 class="ms-auto"
             >
-                ← Zum Patienten
+                ← {{ backLabel ?? 'Zur Suche' }}
             </VCButton>
         </header>
         <template v-if="store.config && store.profile && store.descriptor && store.view">
@@ -296,15 +298,17 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             Erneut suchen
                         </VCButton>
                     </VCAlert>
-                    <div
-                        class="h-4 overflow-hidden text-xs text-fg-muted"
-                        :title="(store.result?.warnings ?? store.view.warnings).map((w) => [w.text, ...w.items].join(' · ')).join(' ')"
+                    <ul
+                        aria-label="Hinweise zur Suche"
+                        class="text-xs text-fg-muted"
                     >
-                        <span
+                        <li
                             v-for="warning in (store.result?.warnings ?? store.view.warnings)"
                             :key="warning.code"
-                        >⚠ {{ warning.text }} {{ warning.items.join(' · ') }}</span>
-                    </div>
+                        >
+                            ⚠ {{ warning.text }} {{ warning.items.join(' · ') }}
+                        </li>
+                    </ul>
                     <DSimilarityResultList
                         v-if="store.result || store.status === 'loading'"
                         ref="results"
@@ -387,8 +391,6 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
 </template>
 
 <style scoped>
-main { --vc-color-fg-muted: var(--vc-color-fg); }
-main :deep(h2), main :deep(.text-fg-muted) { color: var(--vc-color-fg); }
 .similarity-index-band { padding: 0.375rem 0.5rem; }
 .similarity-legend { font-size: 0.6875rem; line-height: 0.875rem; }
 .similarity-layout { display: grid; gap: 1rem; min-width: 0; }

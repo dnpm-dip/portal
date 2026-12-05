@@ -4,6 +4,36 @@ import type { KitParameter } from '../../../src';
 import { descriptor } from './helpers';
 
 describe('effectiveProfile and request form', () => {
+    it('should omit unchanged string lists after normalising preset and default baselines', () => {
+        for (const usePreset of [true, false]) {
+            const descriptorWithList = descriptor(['x']);
+
+            descriptorWithList.parameters.push({
+                id: 'genes', 
+                kind: 'STRING_LIST', 
+                visibility: 'USER', 
+                modality: null, 
+                default: ['b', 'a', 'b'], 
+            });
+
+            if (usePreset) {
+                descriptorWithList.presets[0]!.values.genes = ['b', 'a', 'b'];
+            }
+
+            const profile = effectiveProfile(descriptorWithList, 'test-preset', { limit: 5 }, {}, []);
+            const request = buildSearchRequest({
+                descriptor: descriptorWithList, 
+                profile, 
+                useCase: 'MTB', 
+                indexPatientId: 'P', 
+                queryFeatures: [], 
+            });
+
+            expect(profile.parameters.genes).toEqual(['a', 'b']);
+            expect(request.parameters).toEqual({});
+        }
+    });
+
     const d = descriptor(['x']);
 
     d.parameters.push({

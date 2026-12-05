@@ -49,9 +49,9 @@ function modalityTitle(score: CompactRow['modalities'][number] | undefined) {
     <article
         class="similarity-row entity-card min-w-0 px-2 py-1"
         :data-score="row.S"
-        :title="`Rangwert ${numberText(row.S)}`"
     >
         <div class="flex flex-wrap items-center gap-2">
+            <span class="sr-only">Rangwert {{ numberText(row.S) }}</span>
             <span class="text-fg-muted">{{ row.rank }}.</span>
             <DSimilarityLabel :label="label" />
             <span
@@ -88,9 +88,9 @@ function modalityTitle(score: CompactRow['modalities'][number] | undefined) {
                 :key="modality.id"
                 class="min-w-0 text-xs"
                 :class="{ 'text-fg-muted': modality.score?.w === 0 || modality.score?.step === 0 }"
-                :title="modalityTitle(modality.score)"
                 :style="{ '--similarity-color': similarityColor(modality.i) }"
             >
+                <span class="sr-only">{{ modalityTitle(modality.score) }}</span>
                 <div class="modality-caption">
                     <span class="min-w-0 truncate">
                         <VCIcon :name="similarityIcon(modality.icon)" /> {{ modality.label }}

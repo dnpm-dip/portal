@@ -13,6 +13,7 @@ const props = defineProps<{
 const emit = defineEmits<{ 'update:value': [value: unknown] }>();
 const index = computed(() => Math.max(0, props.spec.options?.findIndex((o) => o.value === props.value) ?? 0));
 const minimumIndex = computed(() => Math.max(0, props.spec.options?.findIndex((o) => o.value === props.minimum) ?? 0));
+const presetIndex = computed(() => Math.max(0, props.spec.options?.findIndex((o) => o.value === props.preset) ?? 0));
 function set(i: number) {
     const options = props.spec.options ?? [];
     const option = options[Math.max(minimumIndex.value, Math.min(options.length - 1, i))];
@@ -71,26 +72,26 @@ function pointer(event: MouseEvent) {
             :aria-valuemin="minimumIndex"
             :aria-valuemax="(spec.options?.length ?? 1) - 1"
             :aria-valuenow="index"
-            :aria-valuetext="spec.options?.find((o) => o.value === value)?.label ?? ''"
+            :aria-valuetext="`${spec.options?.[index]?.label ?? ''}; Vorgabe: ${spec.options?.find((o) => o.value === preset)?.label ?? '–'}`"
             :aria-disabled="disabled"
             class="relative flex cursor-pointer flex-col-reverse gap-1 rounded border border-border p-2 focus:outline-2"
-            :title="`Vorgabe: ${spec.options?.find((o) => o.value === preset)?.label ?? '–'}`"
             @keydown="key"
             @click="pointer"
         >
-            <span
-                v-if="preset !== undefined && preset !== value"
-                class="pointer-events-none absolute inset-x-0 border-t-2 border-border-strong"
-                :style="{ bottom: `${8 + Math.max(0, (spec.options?.findIndex((o) => o.value === preset) ?? 0) - 0.5) * 24}px` }"
-            />
             <span
                 v-for="segment in (spec.options?.length ?? 1) - 1"
                 :key="segment"
                 aria-hidden="true"
                 :data-segment="segment"
-                class="h-5 rounded border border-border"
+                class="relative h-5 rounded border border-border"
                 :style="{ background: segment <= index ? 'var(--similarity-color, var(--vc-color-primary-500))' : undefined }"
-            />
+            >
+                <span
+                    v-if="preset !== undefined && preset !== value && segment === Math.max(1, presetIndex)"
+                    class="pointer-events-none absolute inset-x-0 border-t-2 border-border-strong"
+                    :class="presetIndex === 0 ? 'bottom-0' : 'bottom-1/2'"
+                />
+            </span>
         </div>
         <span class="text-sm">{{ spec.options?.[index]?.label }}</span>
         <slot />

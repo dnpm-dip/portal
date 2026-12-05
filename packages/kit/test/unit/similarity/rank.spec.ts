@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     compareSimilarityIds,
+    createAggregatorRegistry,
     rerank,
     sortKey,
     weightedSumAggregator,
@@ -100,6 +101,40 @@ describe('WEIGHTED_SUM aggregate', () => {
     });
 });
 describe('rerank', () => {
+    it('should merge reordered fallback modality scores by id', () => {
+        const d = descriptor(['a', 'b']);
+        const p = profile([1, 2], d);
+        const candidate = row('P', [.2, .8], 'HIGH', p, d);
+
+        candidate.modalities[0]!.w = 1;
+        candidate.modalities[0]!.contribution = .05;
+        candidate.modalities[1]!.w = 3;
+        candidate.modalities[1]!.contribution = .6;
+        candidate.modalities.reverse();
+
+        const ranked = rerank(pool([candidate], d), p, d, createAggregatorRegistry().get('FUTURE'));
+
+        expect(ranked[0]!.modalities.map(({
+            modality, 
+            w, 
+            contribution, 
+        }) => ({
+            modality, 
+            w, 
+            contribution, 
+        }))).toEqual([
+            {
+                modality: 'b', 
+                w: 3, 
+                contribution: .6, 
+            },
+            {
+                modality: 'a', 
+                w: 1, 
+                contribution: .05, 
+            },
+        ]);
+    });
     it('uses score keys, descriptor label ranks, code-point ties, minLabel and limit', () => {
         const d = descriptor(['x']);
         const p = profile([1], d);

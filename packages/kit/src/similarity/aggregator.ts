@@ -14,10 +14,14 @@ export function createAggregatorRegistry(): AggregatorRegistry {
         get(kind) {
             return aggregators.get(kind) ?? {
                 kind,
-                aggregate: (row) => ({
+                aggregate: (row, _profile, descriptor) => ({
                     S: row.S,
                     C: row.C,
-                    perModality: row.modalities.map(({ w, contribution }) => ({ w, contribution })),
+                    perModality: descriptor.modalities.map(({ id }) => {
+                        const score = row.modalities.find((modality) => modality.modality === id);
+
+                        return { w: score?.w ?? null, contribution: score?.contribution ?? null };
+                    }),
                 }),
                 needsRequery: () => true,
             };

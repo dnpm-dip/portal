@@ -1,5 +1,10 @@
 import { flushPromises } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { 
+    describe, 
+    expect, 
+    it, 
+    vi, 
+} from 'vitest';
 import { Suspense, defineComponent, h } from 'vue';
 import { fakeResponse } from '@dnpm-dip/http-kit/testing';
 import { DFact, DSimilarityStatusBar, PageMetaKey } from '@dnpm-dip/vue';
@@ -14,8 +19,24 @@ import explanation from '../../fixtures/similarity/rd-explanation-result.json';
 import result from '../../fixtures/similarity/rd-search-result.json';
 import { mountModuleComponent } from '../../utils';
 import { pageMeta } from '../../utils/nuxt';
+import * as nuxt from '../../utils/nuxt';
 
 describe('RD patient summaries', () => {
+    it('should use the first diagnosis when no Orphanet diagnosis is available', () => {
+        const summary = {
+            ...patient.patient,
+            diagnoses: [{
+                system: 'ICD10GM', 
+                code: 'G40.9', 
+                display: 'Epilepsie', 
+            }], 
+        };
+        const { wrapper } = mountModuleComponent(RSimilarityPatientSummary, { summary, variant: 'compact' });
+
+        expect(wrapper.text()).toContain('G40.9 Epilepsie');
+        expect(wrapper.text()).not.toContain('ORPHA:G40.9');
+        wrapper.unmount();
+    });
     it.each([patient.patient, ...result.results.map((row) => row.summary)])('renders contract summaries', (summary) => {
         const { wrapper } = mountModuleComponent(RSimilarityPatientSummary, { summary });
 
@@ -111,6 +132,32 @@ describe('RD patient summaries', () => {
 
         expect(wrapper.text()).toContain('Diagnosen–');
         expect(wrapper.text()).toContain('Gene–');
+    });
+});
+
+describe('RD similarity return navigation', () => {
+    it.each([
+        [undefined, '/rd', 'Zur Suche'],
+        ['/rd/query/q/patients/P', '/rd/query/q/patients/P', 'Zum Patienten'],
+        ['/rd/query/../query/q/patients/P', '/rd/query/q/patients/P', 'Zum Patienten'],
+        ['/rd/query/../../logout', '/rd', 'Zur Suche'],
+        ['/rd/query/%2e%2e/%2e%2e/logout', '/rd', 'Zur Suche'],
+        ['https://outside.test/rd/query/q', '/rd', 'Zur Suche'],
+        ['/mtb/query/q', '/rd', 'Zur Suche'],
+    ])('should normalise the return path %s and label its destination', async (from, destination, label) => {
+        const route = vi.spyOn(nuxt, 'useRoute').mockReturnValue({ params: { patientId: 'RD-Q1' }, query: { from } } as never);
+
+        try {
+            const { wrapper } = mountModuleComponent(SimilarityPage, {}, { 'GET /rd/similarity/config': () => fakeResponse(404) });
+
+            await flushPromises();
+            expect(wrapper.get(`[to="${destination}"]`).text()).toContain(label);
+            expect(wrapper.find('[href]').exists()).toBe(false);
+            expect(pageMeta[PageMetaKey.NAVIGATION_SIDE_ID]).toBe('rd-search');
+            wrapper.unmount();
+        } finally {
+            route.mockRestore();
+        }
     });
 });
 
@@ -283,8 +330,8 @@ describe('RD similarity page', () => {
     it.each([
         {
             status: 500,
-            message: 'Die Suche nach ähnlichen Patienten ist gerade nicht erreichbar.',
-            requests: 2,
+            message: 'Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.',
+            requests: 1,
         },
         {
             status: 403,
@@ -300,10 +347,6 @@ describe('RD similarity page', () => {
 
         await flushPromises();
         expect(wrapper.text()).toContain(message);
-
-        if (status === 500) {
-            expect(wrapper.text()).not.toContain('Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.');
-        }
 
         expect(client.requests).toHaveLength(requests);
         wrapper.unmount();
@@ -326,12 +369,18 @@ it.each([patient.patient, ...result.results.map((row) => row.summary), {
     verificationStatus: null,
     diagnoses: null,
     genes: null,
-}])('P1-10 compact RD summary preserves every full fact %#', (summary) => {
+}])('should preserve every fact in compact summaries %#', (summary) => {
     const compact = mountModuleComponent(RSimilarityPatientSummary, { summary, variant: 'compact' }).wrapper;
 
-    const diagnosis = summary.diagnoses?.find((d) => d.system === 'ORPHANET');
+    const diagnosis = summary.diagnoses?.find((d) => d.system === 'ORPHANET') ?? summary.diagnoses?.[0];
 
-    expect(compact.text().startsWith(diagnosis ? `ORPHA:${diagnosis.code.replace('ORPHA:', '')}` : '–')).toBe(true);
+    let diagnosisCode = '–';
+
+    if (diagnosis) {
+        diagnosisCode = diagnosis.system === 'ORPHANET' ? `ORPHA:${diagnosis.code.replace('ORPHA:', '')}` : diagnosis.code;
+    }
+
+    expect(compact.text().startsWith(diagnosisCode)).toBe(true);
     expect(compact.text()).toContain(`Gene: ${summary.genes?.join(', ') || '–'}`);
     expect(compact.get('p').attributes('title')).toContain(compact.text());
 });
@@ -369,17 +418,19 @@ it.each([result.overview, {
     }
 });
 
-it('keeps the RD status landmark through an unavailable response', async () => {
+it('should preserve the main landmark and announce only loading text', async () => {
     const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, { 'GET /rd/similarity/config': () => fakeResponse(403) });
     const status = wrapper.get('[role="status"]');
 
     expect(status.text()).toContain('Ähnliche Patienten werden gesucht …');
-    expect(status.get('h1').text()).toBe('Ähnliche Patienten');
+    expect(wrapper.get('main h1').text()).toBe('Ähnliche Patienten');
+    expect(status.find('h1').exists()).toBe(false);
     expect(wrapper.findAll('main')).toHaveLength(1);
     await flushPromises();
-    expect(wrapper.get('[role="status"]').element).toBe(status.element);
-    expect(wrapper.findAll('[role="status"]')).toHaveLength(1);
-    expect(status.get('h1').text()).toBe('Ähnliche Patienten');
+    expect(wrapper.get('main').attributes('role')).toBeUndefined();
+    expect(wrapper.findAll('[role="status"]')).toHaveLength(0);
+    expect(wrapper.get('main h1').text()).toBe('Ähnliche Patienten');
+    expect(status.find('h1').exists()).toBe(false);
     expect(client.requests).toHaveLength(1);
     wrapper.unmount();
 });

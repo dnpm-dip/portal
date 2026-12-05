@@ -53,6 +53,7 @@ export function rerank<T extends KitRow>(pool: KitPool<T>, profile: KitProfile, 
 
     return pool.entries.map((row) => {
         const scores = aggregator.aggregate(row, profile, descriptor);
+        const byModality = new Map(descriptor.modalities.map(({ id }, index) => [id, scores.perModality[index]]));
 
         return {
             ...row,
@@ -60,12 +61,11 @@ export function rerank<T extends KitRow>(pool: KitPool<T>, profile: KitProfile, 
             C: scores.C,
             modalities: row.modalities.map((modality) => {
                 const parameter = descriptor.parameters.find((p) => p.kind === 'WEIGHT_STEP' && p.modality === modality.modality);
-                const index = descriptor.modalities.findIndex(({ id }) => id === modality.modality);
 
                 return {
                     ...modality,
                     step: parameter && modality.step !== null ? profile.parameters[parameter.id] as number : modality.step,
-                    ...scores.perModality[index],
+                    ...byModality.get(modality.modality),
                 };
             }),
         };
