@@ -88,6 +88,7 @@ export interface Aggregator {
     aggregate(row: KitRow, profile: KitProfile, descriptor: KitDescriptor): {
         S: number | null,
         C: number | null,
+        /** Contributions follow descriptor.modalities order. */
         perModality: { w: number | null, contribution: number | null }[]
     };
     needsRequery(prev: KitProfile, next: KitProfile, result: KitResult, descriptor: KitDescriptor): boolean;

@@ -1,5 +1,4 @@
-import { canonicalSimilarityFeatureStates } from './profile';
-import { compareSimilarityIds } from './rank';
+import { canonicalSimilarityFeatureStates, normalizeParameterValue } from './profile';
 import type { KitExplanationRequest, KitProfile, KitRequestInput } from './types';
 
 export const similarityContract = 'v0.3';
@@ -25,8 +24,6 @@ export function similarityJsonEqual(a: unknown, b: unknown): boolean {
         Object.keys(left).every((key) => Object.hasOwn(right, key) && similarityJsonEqual(left[key], right[key]));
 }
 
-export function buildSearchRequest(input: KitRequestInput & { afterPresetChange: false }): Omit<KitExplanationRequest, 'rerank' | 'patientId'>;
-export function buildSearchRequest(input: KitRequestInput): Omit<KitExplanationRequest, 'rerank' | 'patientId' | 'featureStates'> & { featureStates?: Record<string, string> };
 export function buildSearchRequest(input: KitRequestInput) {
     const { descriptor, profile } = input;
     const preset = descriptor.presets.find(({ id }) => id === profile.preset);
@@ -39,11 +36,7 @@ export function buildSearchRequest(input: KitRequestInput) {
 
     if (!input.afterPresetChange) {
         for (const spec of [...descriptor.parameters, ...(input.filters ?? [])]) {
-            let baseline = Object.hasOwn(preset.values, spec.id) ? preset.values[spec.id] : spec.default;
-
-            if (spec.kind === 'STRING_LIST' && Array.isArray(baseline)) {
-                baseline = [...new Set(baseline as string[])].sort(compareSimilarityIds);
-            }
+            const baseline = normalizeParameterValue(spec, Object.hasOwn(preset.values, spec.id) ? preset.values[spec.id] : spec.default);
 
             const value = profile.parameters[spec.id];
 
@@ -81,6 +74,7 @@ export function buildExplanationRequest(input: KitRequestInput & { ranked: KitPr
 
     return {
         ...buildSearchRequest({ ...input, afterPresetChange: false }),
+        featureStates: canonicalSimilarityFeatureStates(input.profile.featureStates, input.queryFeatures),
         rerank,
         patientId: input.patientId,
     };

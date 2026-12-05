@@ -6,6 +6,10 @@ import type {
     KitProfileOverrides,
 } from './types';
 
+export function normalizeParameterValue(spec: KitParameter, value: unknown): unknown {
+    return spec.kind === 'STRING_LIST' && Array.isArray(value) ? [...new Set(value as string[])].sort(compareSimilarityIds) : value;
+}
+
 /** Canonical states for known query features; ON entries are omitted. */
 export function canonicalSimilarityFeatureStates(states: Record<string, string>, queryFeatures?: readonly { id: string }[]) {
     const ids = queryFeatures ? new Set(queryFeatures.map(({ id }) => id)) : undefined;
@@ -38,13 +42,8 @@ export function effectiveProfile(
     const parameters = Object.fromEntries([...descriptor.parameters, ...filters].map((spec) => {
         const sources = spec.visibility === 'HIDDEN' ? [preset.values] : [overrides.parameters, preset.values];
         const source = sources.find((values) => values && Object.hasOwn(values, spec.id) && typeof values[spec.id] !== 'undefined');
-        let value = source ? source[spec.id] : spec.default;
 
-        if (spec.kind === 'STRING_LIST' && Array.isArray(value)) {
-            value = [...new Set(value as string[])].sort(compareSimilarityIds);
-        }
-
-        return [spec.id, value];
+        return [spec.id, normalizeParameterValue(spec, source ? source[spec.id] : spec.default)];
     }));
 
     return {
