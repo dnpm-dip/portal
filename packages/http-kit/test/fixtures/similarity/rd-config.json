@@ -7,7 +7,7 @@
       "id": "dip-rd-v0",
       "version": "0.2.0",
       "label": "DIP-Standard SE",
-      "description": "Regelbasierter Vergleich nach Diagnose, Phänotyp, Genotyp und Klinik (Spezifikation v0).",
+      "description": "Vergleicht Diagnose, Phänotyp, Genotyp und Klinik nach festen Regeln.",
       "exhaustive": true,
       "modalities": [
         {
@@ -50,7 +50,7 @@
             },
             {
               "value": 1,
-              "label": "niedrig"
+              "label": "schwach"
             },
             {
               "value": 2,
@@ -58,7 +58,7 @@
             },
             {
               "value": 3,
-              "label": "hoch"
+              "label": "stark"
             }
           ],
           "ordered": true,
@@ -83,7 +83,7 @@
             },
             {
               "value": 1,
-              "label": "niedrig"
+              "label": "schwach"
             },
             {
               "value": 2,
@@ -91,7 +91,7 @@
             },
             {
               "value": 3,
-              "label": "hoch"
+              "label": "stark"
             }
           ],
           "ordered": true,
@@ -106,17 +106,17 @@
           "id": "phenotype.mode",
           "kind": "ENUM",
           "modality": "phenotype",
-          "label": "Phänotyp: Vergleichsart",
+          "label": "Phänotyp-Abgleich",
           "description": null,
           "unit": null,
           "options": [
             {
               "value": "SYMMETRIC",
-              "label": "symmetrisch"
+              "label": "Begriffe beider Patienten"
             },
             {
               "value": "ONE_SIDED",
-              "label": "einseitig"
+              "label": "nur Begriffe des Indexpatienten"
             }
           ],
           "ordered": false,
@@ -132,7 +132,7 @@
           "kind": "STRING_LIST",
           "modality": "phenotype",
           "label": "Ausgeschlossene Begriffe",
-          "description": "HPO-Terme, die beim Kandidaten nicht vorliegen sollen.",
+          "description": "HPO-Begriffe, die beim Vergleichsfall nicht vorliegen dürfen.",
           "unit": null,
           "options": null,
           "ordered": false,
@@ -157,7 +157,7 @@
             },
             {
               "value": 1,
-              "label": "niedrig"
+              "label": "schwach"
             },
             {
               "value": 2,
@@ -165,7 +165,7 @@
             },
             {
               "value": 3,
-              "label": "hoch"
+              "label": "stark"
             }
           ],
           "ordered": true,
@@ -180,7 +180,7 @@
           "id": "genotype.maxRung",
           "kind": "ENUM",
           "modality": "genotype",
-          "label": "Genotyp: tiefste Stufe",
+          "label": "Genotyp zählt bis einschließlich",
           "description": null,
           "unit": null,
           "options": [
@@ -205,8 +205,8 @@
           "id": "matchmaking",
           "kind": "BOOLEAN",
           "modality": "genotype",
-          "label": "Matchmaking (Gen zuerst)",
-          "description": "Nur Kandidaten mit einem gemeinsamen Gen; die Einstufung richtet sich zuerst nach dem Genotyp.",
+          "label": "Nur Fälle mit gemeinsamem Gen",
+          "description": "Nur Vergleichsfälle mit mindestens einem gemeinsamen Gen; die Einstufung richtet sich zuerst nach dem Genotyp.",
           "unit": null,
           "options": null,
           "ordered": false,
@@ -231,7 +231,7 @@
             },
             {
               "value": 1,
-              "label": "niedrig"
+              "label": "schwach"
             },
             {
               "value": 2,
@@ -239,7 +239,7 @@
             },
             {
               "value": 3,
-              "label": "hoch"
+              "label": "stark"
             }
           ],
           "ordered": true,
@@ -286,8 +286,8 @@
           "id": "allModalitiesMustMatch",
           "kind": "BOOLEAN",
           "modality": null,
-          "label": "Alle gewichteten Bereiche müssen passen",
-          "description": "Nur Patienten, die in jedem Bereich mit mindestens mittlerem Gewicht einen Wert ≥ 0,3 erreichen.",
+          "label": "Nur Fälle, die in jedem gewichteten Bereich übereinstimmen",
+          "description": "Jeder Bereich mit Gewicht „mittel“ oder „stark“ muss mindestens teilweise übereinstimmen (Teilwert ab 0,3).",
           "unit": null,
           "options": null,
           "ordered": false,
@@ -433,8 +433,8 @@
       "id": "pools.solved",
       "kind": "BOOLEAN",
       "modality": null,
-      "label": "Gelöste Fälle",
-      "description": "Kandidaten mit mindestens einer bestätigten, teilweise bestätigten oder vorläufigen Diagnose.",
+      "label": "Fälle mit (Verdachts-)Diagnose",
+      "description": "Mindestens eine bestätigte, teilweise bestätigte oder vorläufige Diagnose.",
       "unit": null,
       "options": null,
       "ordered": false,
@@ -449,8 +449,8 @@
       "id": "pools.unsolved",
       "kind": "BOOLEAN",
       "modality": null,
-      "label": "Ungelöste Fälle",
-      "description": "Kandidaten mit mindestens einer nicht bestätigten, teilweise bestätigten oder vorläufigen Diagnose.",
+      "label": "Fälle mit offener Diagnose",
+      "description": "Mindestens eine nicht bestätigte, teilweise bestätigte oder vorläufige Diagnose. Teilweise bestätigte und vorläufige Fälle gehören zu beiden Gruppen.",
       "unit": null,
       "options": null,
       "ordered": false,
@@ -469,7 +469,7 @@
         "pools.solved",
         "pools.unsolved"
       ],
-      "text": "Mindestens ein Fallpool muss ausgewählt sein."
+      "text": "Wählen Sie mindestens eine Fallgruppe."
     }
   ],
   "limits": {

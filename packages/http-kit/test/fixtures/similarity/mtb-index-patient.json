@@ -77,7 +77,7 @@
     {
       "id": "bio:msi",
       "modality": "biomarker",
-      "display": "Stabil",
+      "display": "MSI stabil",
       "group": null,
       "state": "ON",
       "active": true,
@@ -87,7 +87,7 @@
     {
       "id": "bio:tmb",
       "modality": "biomarker",
-      "display": "Hoch",
+      "display": "TMB hoch",
       "group": null,
       "state": "ON",
       "active": true,
@@ -97,7 +97,7 @@
     {
       "id": "clin:age",
       "modality": "clinical",
-      "display": "62",
+      "display": "62 Jahre",
       "group": null,
       "state": "ON",
       "active": true,
@@ -122,7 +122,7 @@
     "therapy": false,
     "clinical": true
   },
-  "labelLegend": "Hoch: gleiche Variante oder Allelgruppe bei passender Entität. Mittel: gleiches Gen oder gemeinsamer definierender Biomarker. Gering: gleicher Signalweg, passende Entität, gemeinsame Therapie oder sehr ähnliche Klinik.",
+  "labelLegend": "●●● hoch: gleiche Variante oder Allelgruppe bei passender Entität. ●●○ mittel: gleiches Gen oder gemeinsamer definierender Biomarker. ●○○ gering: gleicher Signalweg, passende Entität, gemeinsame Therapie oder sehr ähnliche Klinik.",
   "warnings": [],
   "patient": {
     "ageYears": 62,

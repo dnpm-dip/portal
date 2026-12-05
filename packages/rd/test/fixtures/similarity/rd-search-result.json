@@ -97,7 +97,7 @@
     "genotype": true,
     "clinical": true
   },
-  "labelLegend": "Hoch: starke Phänotyp-Evidenz und kompatibles gemeinsames Gen. Mittel: mittlere Phänotyp-Evidenz mit gemeinsamem Gen oder starke Phänotyp-Evidenz. Gering: schwache Phänotyp-Evidenz oder gemeinsames Gen.",
+  "labelLegend": "●●● hoch: starke Phänotyp-Evidenz und kompatibles gemeinsames Gen. ●●○ mittel: mittlere Phänotyp-Evidenz mit gemeinsamem Gen oder starke Phänotyp-Evidenz. ●○○ gering: schwache Phänotyp-Evidenz oder gemeinsames Gen.",
   "counts": {
     "checked": 2,
     "eligible": 2,
@@ -146,7 +146,16 @@
         "label": "MEDIUM",
         "S": 1.0,
         "C": 1.0,
-        "rowItems": null,
+        "rowItems": {
+          "matches": [],
+          "facts": [],
+          "notes": [
+            {
+              "text": "mittel: gemeinsames Gen SCN1A (gleiche Variante); Phänotyp-Evidenz mittel",
+              "tone": "INFO"
+            }
+          ]
+        },
         "modalities": [
           {
             "modality": "diagnosis",
@@ -248,7 +257,16 @@
         "label": "LOW",
         "S": 0.5491769547325103,
         "C": 1.0,
-        "rowItems": null,
+        "rowItems": {
+          "matches": [],
+          "facts": [],
+          "notes": [
+            {
+              "text": "gering: gemeinsames Gen SCN1A (gleiches Gen); Phänotyp-Evidenz keine",
+              "tone": "INFO"
+            }
+          ]
+        },
         "modalities": [
           {
             "modality": "diagnosis",
@@ -388,7 +406,16 @@
       "label": "MEDIUM",
       "S": 1.0,
       "C": 1.0,
-      "rowItems": null,
+      "rowItems": {
+        "matches": [],
+        "facts": [],
+        "notes": [
+          {
+            "text": "mittel: gemeinsames Gen SCN1A (gleiche Variante); Phänotyp-Evidenz mittel",
+            "tone": "INFO"
+          }
+        ]
+      },
       "modalities": [
         {
           "modality": "diagnosis",
@@ -490,7 +517,16 @@
       "label": "LOW",
       "S": 0.5491769547325103,
       "C": 1.0,
-      "rowItems": null,
+      "rowItems": {
+        "matches": [],
+        "facts": [],
+        "notes": [
+          {
+            "text": "gering: gemeinsames Gen SCN1A (gleiches Gen); Phänotyp-Evidenz keine",
+            "tone": "INFO"
+          }
+        ]
+      },
       "modalities": [
         {
           "modality": "diagnosis",

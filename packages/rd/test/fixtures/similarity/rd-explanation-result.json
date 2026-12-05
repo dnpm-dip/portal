@@ -31,7 +31,20 @@
     "label": "LOW",
     "S": 0.5491769547325103,
     "C": 1.0,
-    "explanation": null,
+    "explanation": {
+      "matches": [],
+      "facts": [],
+      "notes": [
+        {
+          "code": "LABEL_REASON",
+          "text": "gering: gemeinsames Gen SCN1A (gleiches Gen); Phänotyp-Evidenz keine",
+          "tone": "INFO",
+          "inRow": true,
+          "group": null
+        }
+      ],
+      "extra": null
+    },
     "modalities": [
       {
         "modality": "diagnosis",
@@ -61,7 +74,7 @@
           "facts": [
             {
               "key": "verificationStatus",
-              "label": "Verifikationsstatus des Kandidaten",
+              "label": "Verifikationsstatus des Vergleichsfalls",
               "query": null,
               "candidate": {
                 "code": "confirmed",
@@ -76,7 +89,7 @@
           "notes": [
             {
               "code": "NO_QUERY_DATA",
-              "text": "Keine Angaben beim Indexpatienten.",
+              "text": "Die Diagnose des Indexpatienten ist nicht gesichert und wird nicht verglichen.",
               "tone": "INFO",
               "inRow": false,
               "group": null
@@ -178,7 +191,7 @@
           "facts": [
             {
               "key": "level",
-              "label": "Phänotyp-Evidenz gegen Zufallsprofile (−log10 p)",
+              "label": "Phänotyp-Übereinstimmung gegenüber Zufall",
               "query": null,
               "candidate": {
                 "code": "NONE",

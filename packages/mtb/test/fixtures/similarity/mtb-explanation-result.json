@@ -34,7 +34,20 @@
     "label": "HIGH",
     "S": 0.7042857142857143,
     "C": 1.0,
-    "explanation": null,
+    "explanation": {
+      "matches": [],
+      "facts": [],
+      "notes": [
+        {
+          "code": "LABEL_REASON",
+          "text": "hoch: gleiche Variante KRAS G12C; Entität gleiche Kategorie (C34)",
+          "tone": "INFO",
+          "inRow": true,
+          "group": null
+        }
+      ],
+      "extra": null
+    },
     "modalities": [
       {
         "modality": "entity",
@@ -75,7 +88,7 @@
           "notes": [
             {
               "code": "ENTITY_CONCORDANT",
-              "text": "Entität konkordant (gleicher Code oder gleiche Kategorie).",
+              "text": "Entität passt (gleicher Code oder gleicher Dreisteller).",
               "tone": "INFO",
               "inRow": false,
               "group": null

@@ -101,7 +101,7 @@
     "genotype": true,
     "clinical": true
   },
-  "labelLegend": "Hoch: kompatibles gemeinsames Gen und mindestens mittlere Phänotyp-Evidenz. Mittel: kompatibles gemeinsames Gen. Gering: gemeinsames Gen ohne kompatiblen Erbgang.",
+  "labelLegend": "●●● hoch: kompatibles gemeinsames Gen und mindestens mittlere Phänotyp-Evidenz. ●●○ mittel: kompatibles gemeinsames Gen. ●○○ gering: gemeinsames Gen ohne kompatiblen Erbgang.",
   "warnings": [
     {
       "code": "UNKNOWN_TERMS",

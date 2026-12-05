@@ -7,7 +7,7 @@
       "id": "dip-mtb-v0",
       "version": "0.2.0",
       "label": "DIP-Standard MTB",
-      "description": "Regelbasierter Vergleich nach Entität, Molekularbefund, Biomarkern, Therapie und Klinik (Spezifikation v0).",
+      "description": "Vergleicht Entität, Molekularbefund, Biomarker, Therapie und Klinik nach festen Regeln.",
       "exhaustive": true,
       "modalities": [
         {
@@ -55,7 +55,7 @@
             },
             {
               "value": 1,
-              "label": "niedrig"
+              "label": "schwach"
             },
             {
               "value": 2,
@@ -63,7 +63,7 @@
             },
             {
               "value": 3,
-              "label": "hoch"
+              "label": "stark"
             }
           ],
           "ordered": true,
@@ -78,21 +78,21 @@
           "id": "entity.granularity",
           "kind": "ENUM",
           "modality": "entity",
-          "label": "Entität: Vergleichstiefe",
+          "label": "Entität gilt als gleich bei",
           "description": null,
           "unit": null,
           "options": [
             {
               "value": "CODE",
-              "label": "gleicher Code"
+              "label": "gleichem ICD-10-Code"
             },
             {
               "value": "CATEGORY",
-              "label": "gleiche Kategorie"
+              "label": "gleichem Dreisteller"
             },
             {
               "value": "BLOCK",
-              "label": "gleicher Block"
+              "label": "gleichem ICD-10-Block"
             }
           ],
           "ordered": true,
@@ -117,7 +117,7 @@
             },
             {
               "value": 1,
-              "label": "niedrig"
+              "label": "schwach"
             },
             {
               "value": 2,
@@ -125,7 +125,7 @@
             },
             {
               "value": 3,
-              "label": "hoch"
+              "label": "stark"
             }
           ],
           "ordered": true,
@@ -140,7 +140,7 @@
           "id": "molecular.maxRung",
           "kind": "ENUM",
           "modality": "molecular",
-          "label": "Molekular: tiefste Stufe",
+          "label": "Molekularbefund zählt bis einschließlich",
           "description": null,
           "unit": null,
           "options": [
@@ -183,7 +183,7 @@
             },
             {
               "value": 1,
-              "label": "niedrig"
+              "label": "schwach"
             },
             {
               "value": 2,
@@ -191,7 +191,7 @@
             },
             {
               "value": 3,
-              "label": "hoch"
+              "label": "stark"
             }
           ],
           "ordered": true,
@@ -264,7 +264,7 @@
             },
             {
               "value": 1,
-              "label": "niedrig"
+              "label": "schwach"
             },
             {
               "value": 2,
@@ -272,7 +272,7 @@
             },
             {
               "value": 3,
-              "label": "hoch"
+              "label": "stark"
             }
           ],
           "ordered": true,
@@ -287,17 +287,17 @@
           "id": "therapy.granularity",
           "kind": "ENUM",
           "modality": "therapy",
-          "label": "Therapie: Vergleichstiefe",
+          "label": "Therapie gilt als gleich bei",
           "description": null,
           "unit": null,
           "options": [
             {
               "value": "EXACT",
-              "label": "gleicher Wirkstoff"
+              "label": "gleichem Wirkstoff"
             },
             {
               "value": "ATC4",
-              "label": "gleiche ATC-Gruppe"
+              "label": "gleicher ATC-Gruppe"
             }
           ],
           "ordered": true,
@@ -322,7 +322,7 @@
             },
             {
               "value": 1,
-              "label": "niedrig"
+              "label": "schwach"
             },
             {
               "value": 2,
@@ -330,7 +330,7 @@
             },
             {
               "value": 3,
-              "label": "hoch"
+              "label": "stark"
             }
           ],
           "ordered": true,
@@ -409,8 +409,8 @@
           "id": "allModalitiesMustMatch",
           "kind": "BOOLEAN",
           "modality": null,
-          "label": "Alle gewichteten Bereiche müssen passen",
-          "description": "Nur Patienten, die in jedem Bereich mit mindestens mittlerem Gewicht einen Wert ≥ 0,3 erreichen.",
+          "label": "Nur Fälle, die in jedem gewichteten Bereich übereinstimmen",
+          "description": "Jeder Bereich mit Gewicht „mittel“ oder „stark“ muss mindestens teilweise übereinstimmen (Teilwert ab 0,3).",
           "unit": null,
           "options": null,
           "ordered": false,

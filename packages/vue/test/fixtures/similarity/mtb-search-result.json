@@ -75,7 +75,7 @@
     {
       "id": "bio:msi",
       "modality": "biomarker",
-      "display": "Stabil",
+      "display": "MSI stabil",
       "group": null,
       "state": "ON",
       "active": true,
@@ -85,7 +85,7 @@
     {
       "id": "bio:tmb",
       "modality": "biomarker",
-      "display": "Hoch",
+      "display": "TMB hoch",
       "group": null,
       "state": "ON",
       "active": true,
@@ -95,7 +95,7 @@
     {
       "id": "clin:age",
       "modality": "clinical",
-      "display": "62",
+      "display": "62 Jahre",
       "group": null,
       "state": "ON",
       "active": true,
@@ -120,7 +120,7 @@
     "therapy": false,
     "clinical": true
   },
-  "labelLegend": "Hoch: gleiche Variante oder Allelgruppe bei passender Entität. Mittel: gleiches Gen oder gemeinsamer definierender Biomarker. Gering: gleicher Signalweg, passende Entität, gemeinsame Therapie oder sehr ähnliche Klinik.",
+  "labelLegend": "●●● hoch: gleiche Variante oder Allelgruppe bei passender Entität. ●●○ mittel: gleiches Gen oder gemeinsamer definierender Biomarker. ●○○ gering: gleicher Signalweg, passende Entität, gemeinsame Therapie oder sehr ähnliche Klinik.",
   "counts": {
     "checked": 2,
     "eligible": 2,
@@ -157,7 +157,16 @@
         "label": "HIGH",
         "S": 0.6683333333333333,
         "C": 1.0,
-        "rowItems": null,
+        "rowItems": {
+          "matches": [],
+          "facts": [],
+          "notes": [
+            {
+              "text": "hoch: gleiche Variante KRAS G12C; Entität gleiche Kategorie (C34)",
+              "tone": "INFO"
+            }
+          ]
+        },
         "modalities": [
           {
             "modality": "entity",
@@ -280,7 +289,16 @@
         "label": "LOW",
         "S": 0.2283333333333333,
         "C": 0.3333333333333333,
-        "rowItems": null,
+        "rowItems": {
+          "matches": [],
+          "facts": [],
+          "notes": [
+            {
+              "text": "gering: passende Entität: gleiche Kategorie (C34)",
+              "tone": "INFO"
+            }
+          ]
+        },
         "modalities": [
           {
             "modality": "entity",
@@ -426,7 +444,16 @@
       "label": "HIGH",
       "S": 0.6683333333333333,
       "C": 1.0,
-      "rowItems": null,
+      "rowItems": {
+        "matches": [],
+        "facts": [],
+        "notes": [
+          {
+            "text": "hoch: gleiche Variante KRAS G12C; Entität gleiche Kategorie (C34)",
+            "tone": "INFO"
+          }
+        ]
+      },
       "modalities": [
         {
           "modality": "entity",
@@ -549,7 +576,16 @@
       "label": "LOW",
       "S": 0.2283333333333333,
       "C": 0.3333333333333333,
-      "rowItems": null,
+      "rowItems": {
+        "matches": [],
+        "facts": [],
+        "notes": [
+          {
+            "text": "gering: passende Entität: gleiche Kategorie (C34)",
+            "tone": "INFO"
+          }
+        ]
+      },
       "modalities": [
         {
           "modality": "entity",

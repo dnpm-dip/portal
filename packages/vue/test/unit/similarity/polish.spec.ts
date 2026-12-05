@@ -191,7 +191,7 @@ it('renders informational notes without an unsupported Unicode marker', () => {
             extra: null,
             notes: [{
                 code: 'note',
-                text: 'Entität konkordant',
+                text: 'Entität passt (gleicher Code oder gleicher Dreisteller).',
                 tone: 'INFO',
                 inRow: false,
                 group: null,
@@ -199,7 +199,7 @@ it('renders informational notes without an unsupported Unicode marker', () => {
         },
     });
 
-    expect(wrapper.get('[data-tone=INFO]').text()).toBe('Entität konkordant');
+    expect(wrapper.get('[data-tone=INFO]').text()).toBe('Entität passt (gleicher Code oder gleicher Dreisteller).');
     wrapper.unmount();
 });
 
