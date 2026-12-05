@@ -1,63 +1,51 @@
-# W15-fix2 — sticky workspace controls and review fixes
+# DF7 — zero-threshold pool lists
 
-Implemented all four portal items from `reviews/Wave4-gate.md` section 2.
-The starting worktree was clean on branch `similarity`. The previous root
-report is preserved byte-for-byte as `reports/D56-fix.md`.
+Implemented on branch `similarity`; the starting worktree was clean. The
+previous root report is preserved unchanged in `reports/W15-fix2.md`.
 
 ## Changes
 
-- Changed only `.page-content`'s `overflow-x: hidden` to `overflow-x: clip`
-  in the theme, following amended Workspace-Layout rule 1. The workspace's
-  sticky top offset, maximum height and `overflow-y: auto` remain in place,
-  as do the controls' native keyboard interaction and document order.
-- Moved the status bar's polite live region to a wrapper of the counts and
-  state texts. Minimum-label select, result-count input and legend disclosure
-  are outside it, in the wrapping status row allowed by amended rule 6.
-- Added one modality-control filter used by disclosure visibility, rendered
-  controls and summary choices. It excludes weight steps, STRING_LIST and
-  non-USER parameters. Modalities without such controls have no disclosure.
-- Moved the RD zero-hit branch ahead of the compact branch, matching MTB.
-  Both variants show “Keine Treffer” instead of a populated overview.
+- `weightedSumAggregator.needsRequery` excludes exactly `tau === 0` lists
+  from the excessive-tie check. Positive thresholds and null thresholds
+  retain their previous behavior. Bound arithmetic, relevance checks,
+  score-key equality, short-list checks and blocking conditions are unchanged.
+- Added seven regression cases: the compact structural data from JSON
+  Contract v0.3 section 5.4 with an injected overflow of 299; a constructed
+  ten-candidate universe with six relevant candidates outside its four-row
+  union pool in both LABEL and SCORE modes; and overflowing positive or
+  null thresholds, including the smallest positive number.
+- The constructed pool comprises the old top-score list and two top-modality
+  lists of size three. Changing weights changes the visible order from
+  `a,b,c` to `b,c,a`, identical to independent full-universe ordering and
+  full recomputation. Equality with the bound and insufficient pool rows
+  still require a request.
+- Existing rerank tests are unchanged. The existing overflow boundary test
+  now uses a positive threshold, preserving its original purpose under the
+  amended rule. Production code remains framework-free and names no metric,
+  parameter, modality, preset or label id (D4).
+
+## Binding-document decision
+
+Decisions 57 and Compact-Rows v0.3's final-review addendum item 3 override
+the unconditional overflow wording in JSON Contract v0.3 section 3.6 and
+Design-Addendum section 6.2. Null still means one, so only an exact zero
+gets the exception. No other ambiguity required a decision. The contract
+example test transcribes only kit's structural fields and injects overflow
+to exercise this regression; the constructed universe supplies a coherent
+truncated-pool scenario with actual outside candidates. No live server was
+needed: ordering is checked against independent scoring of the full universe.
 
 ## Verification
 
-- Confirmed `@dnpm-dip/theme` with `npx nx show projects`.
-- Required targeted kit/http-kit/vue/theme build: 4 tasks succeeded.
-- `npx nuxt-module-build prepare` in mtb, rd and admin: all three passed.
-- `npx nx run-many -t test --output-style=static`: 85 files, 941 tests passed.
-  No package count is below the previous report (934 tests total).
+- Baseline `npm run test --workspace=packages/kit`: 7 files, 54 tests passed.
+- After the change, the same command: 8 files, 61 tests passed (seven added).
+  The three zero-threshold cases failed against the original overflow rule.
+- `npx nx run-many -t build --projects=@dnpm-dip/kit`: passed, one task.
+- `npx eslint packages/kit`: passed without warnings or errors.
+- `git diff --check`: passed. Reviewed the production diff and checked for
+  framework imports and metric-specific ids; none were introduced.
+- The archived previous report was compared byte-for-byte with `HEAD`'s
+  original root report. Only the brief's allowed paths changed. Final
+  `git status --short` is checked after committing this report and code.
 
-| Package | Files | Tests | Previous tests |
-| --- | ---: | ---: | ---: |
-| kit | 7 | 54 | 54 |
-| http-kit | 20 | 187 | 187 |
-| vue | 25 | 411 | 405 |
-| mtb | 12 | 120 | 120 |
-| rd | 15 | 148 | 147 |
-| admin | 4 | 15 | 15 |
-| portal | 2 | 6 | 6 |
-
-- New G1 assertions cover all five descriptor fixtures: each status select,
-  input and disclosure has no `[aria-live]` ancestor, while counts and loading
-  state text remain in the polite region. The RD default descriptor test
-  asserts that the diagnosis tower has a slider but no empty disclosure.
-- RD zero-hit coverage now checks both full and compact variants, including
-  the status text and absence of overview detail groups.
-- `npm run build`: all nine build tasks passed, including portal build and
-  type checking. `npm run lint`: zero problems after correcting test formatting.
-- `git diff --check` passed; the archived report matches the previous root
-  report byte-for-byte. All changes are committed; final status is clean.
-- Ancestor-style review: the similarity pages render the workspace directly
-  through the default layout. The controls' ancestor chain includes
-  `.similarity-layout`, the workspace main, `.page-content`, `.page-wrapper`,
-  `#app` and the Nuxt shell.
-  None besides the repaired `.page-content` defines scrolling overflow. The
-  sidebar's mobile `overflow: hidden` belongs to a sibling, not an ancestor.
-
-## Decisions and open points
-
-- The brief explicitly defers GUI verification until the v0.3 recordings are
-  replaced. No Playwright, GUI screenshots or browser geometry claims are
-  included here. Sticky positioning, final-control visibility and horizontal
-  overflow on the other portal pages remain for that later GUI suite.
-- No open implementation points; the four changes remain descriptor-driven.
+No open implementation points. No push or GitHub access was performed.

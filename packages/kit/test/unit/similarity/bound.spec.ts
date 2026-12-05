@@ -83,7 +83,7 @@ describe('WEIGHTED_SUM pool bound and re-query', () => {
             lists: [{
                 modality: 'x',
                 size: 0,
-                tau: 0,
+                tau: .1,
                 tieOverflow: 200,
             }],
         };
@@ -93,7 +93,7 @@ describe('WEIGHTED_SUM pool bound and re-query', () => {
             lists: [{
                 modality: 'x',
                 size: 0,
-                tau: 0,
+                tau: .1,
                 tieOverflow: 201,
             }],
         };

@@ -109,7 +109,8 @@ export const weightedSumAggregator: Aggregator = Object.freeze<Aggregator>({
 
         const poolLists = lists(pool);
 
-        const excessiveTies = poolLists.some((list) => (list.tieOverflow ?? 0) > (descriptor.aggregation.poolListSize ?? 0));
+        const excessiveTies = poolLists.some((list) => list.tau !== 0 &&
+            (list.tieOverflow ?? 0) > (descriptor.aggregation.poolListSize ?? 0));
 
         if (excessiveTies) {
             return true;
