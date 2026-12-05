@@ -120,11 +120,7 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         uc: UseCase,
         token?: number,
     ): Promise<SimilarityConfig | null> {
-        if (typeof token === 'number' && availability.value[uc] === 'error') {
-            configs.delete(uc);
-        }
-
-        if (configs.has(uc)) {
+        if (configs.has(uc) && !(typeof token === 'number' && availability.value[uc] === 'error')) {
             return configs.get(uc)!;
         }
 

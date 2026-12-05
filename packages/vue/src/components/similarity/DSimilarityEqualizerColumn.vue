@@ -97,6 +97,7 @@ function pointer(event: MouseEvent) {
         <span class="text-sm">{{ spec.options?.[index]?.label }}</span>
         <span
             v-if="preset !== undefined"
+            aria-hidden="true"
             class="text-sm text-fg-muted"
             :title="presetText"
         >{{ presetText }}</span>

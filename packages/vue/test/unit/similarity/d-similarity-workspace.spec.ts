@@ -195,7 +195,7 @@ describe('similarity controls', () => {
         expect(wrapper.text()).not.toContain('Durchsucht:');
     });
 
-    it('should show score, contributions, missing evidence and preset values alongside their tooltips', () => {
+    it.each(['score', 'reason', 'contribution'])('should show the %s text outside the visually hidden utility', (kind) => {
         const row = structuredClone(sample.result.results[0]);
 
         row.modalities[0].assessable = false;
@@ -207,23 +207,24 @@ describe('similarity controls', () => {
         expect(rendered.text()).toContain(`Rangwert ${row.S.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
         const scoreText = `Rangwert ${row.S.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-        const score = rendered.get(`[title="${scoreText}"]`);
 
-        expect(score.text()).toBe(scoreText);
-        expect(score.isVisible()).toBe(true);
         expect(rendered.text().split(scoreText)).toHaveLength(2);
 
-        const reason = rendered.get('[title="nicht vergleichbar: Angaben fehlen bei einem der beiden Patienten"]');
+        const reasonText = 'nicht vergleichbar: Angaben fehlen bei einem der beiden Patienten';
+        const text = rendered.findAll('span').find((node) => {
+            if (kind === 'score') {
+                return node.text() === scoreText;
+            }
 
-        expect(reason.text()).toBe(reason.attributes('title'));
-        expect(reason.isVisible()).toBe(true);
-        expect(rendered.text().indexOf(sample.descriptor.modalities[0].label)).toBeLessThan(rendered.text().indexOf(reason.text()));
+            return kind === 'reason' ? node.text() === reasonText : node.text().startsWith('Beitrag zur Reihenfolge:');
+        })!;
 
-        const contribution = rendered.findAll('[title]').find((node) => node.attributes('title').startsWith('Beitrag zur Reihenfolge:'))!;
+        expect(text.exists()).toBe(true);
+        expect(text.element.closest('.sr-only')).toBeNull();
+        expect(rendered.text().indexOf(sample.descriptor.modalities[0].label)).toBeLessThan(rendered.text().indexOf(reasonText));
+    });
 
-        expect(contribution.text()).toBe(contribution.attributes('title'));
-        expect(contribution.isVisible()).toBe(true);
-
+    it('should show the preset text while announcing it through the slider', () => {
         const spec = sample.descriptor.parameters.find((parameter) => parameter.kind === 'WEIGHT_STEP')!;
         const column = mountComponent(DSimilarityEqualizerColumn, {
             spec, 
@@ -232,7 +233,26 @@ describe('similarity controls', () => {
         }).wrapper;
 
         expect(column.get('[role="slider"]').attributes('aria-valuetext')).toBe(`${spec.options![2].label}; Vorgabe: ${spec.options![1].label}`);
-        expect(column.get(`[title="Vorgabe: ${spec.options![1].label}"]`).text()).toBe(`Vorgabe: ${spec.options![1].label}`);
+
+        const preset = column.findAll('span').find((node) => node.text() === `Vorgabe: ${spec.options![1].label}`)!;
+
+        expect(preset.exists()).toBe(true);
+        expect(preset.element.closest('.sr-only')).toBeNull();
+        expect(preset.attributes('aria-hidden')).toBe('true');
+    });
+
+    it('should state the weight-off fact once in the modality cell accessible text', () => {
+        const row = structuredClone(sample.result.results[0]);
+
+        row.modalities[0].w = 0;
+        row.modalities[0].step = 0;
+
+        const { wrapper } = mountComponent(DSimilarityResultRow, { row, descriptor: sample.descriptor });
+        const badge = wrapper.findAll('span').find((node) => node.text() === 'nicht gewichtet')!;
+        const cell = badge.element.parentElement!.parentElement!;
+
+        expect(cell.textContent).toContain(sample.descriptor.modalities[0].label);
+        expect(cell.textContent.match(/nicht gewichtet|Gewicht „aus“: zählt nicht für die Reihenfolge/g)).toEqual(['nicht gewichtet']);
     });
 
     it('should offer expansion only when features exceed their measured container', async () => {
@@ -262,6 +282,50 @@ describe('similarity controls', () => {
 });
 
 describe('similarity workspace store', () => {
+    it('should retain a cached failure when a workspace probe is superseded during backoff', async () => {
+        vi.useFakeTimers();
+
+        try {
+            let status = 500;
+            const client = createFakeClient({ handlers: { 'GET /mtb/similarity/config': () => fakeResponse(status) } });
+            const api = new SimilarityAPI({ client, useCase: 'mtb' });
+            const store = createSimilarityWorkspaceStore();
+
+            await store.ensureConfig(api, 'MTB');
+            status = 503;
+
+            const pending = store.load(api, 'MTB', sample.view.patientId);
+
+            await vi.advanceTimersByTimeAsync(0);
+            expect(client.requests).toHaveLength(2);
+            store.clearResult();
+            await vi.advanceTimersByTimeAsync(1000);
+            await pending;
+            await store.ensureConfig(api, 'MTB');
+            expect(client.requests).toHaveLength(2);
+            expect(store.availability.value.MTB).toBe('error');
+            expect(store.isEntryVisible('MTB')).toBe(false);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('should retain a cached failure when a workspace probe is unauthenticated', async () => {
+        let status = 500;
+        const client = createFakeClient({ handlers: { 'GET /mtb/similarity/config': () => fakeResponse(status) } });
+        const api = new SimilarityAPI({ client, useCase: 'mtb' });
+        const store = createSimilarityWorkspaceStore();
+
+        await store.ensureConfig(api, 'MTB');
+        status = 401;
+        await store.load(api, 'MTB', sample.view.patientId);
+        expect(client.requests).toHaveLength(2);
+        await store.ensureConfig(api, 'MTB');
+        expect(client.requests).toHaveLength(2);
+        expect(store.availability.value.MTB).toBe('error');
+        expect(store.isEntryVisible('MTB')).toBe(false);
+    });
+
     it.each([400, 403, 404, 500, 503])('should cache a failed configuration probe with HTTP %s until reset', async (status) => {
         const client = createFakeClient({ handlers: { 'GET /mtb/similarity/config': () => fakeResponse(status) } });
         const api = new SimilarityAPI({ client, useCase: 'mtb' });

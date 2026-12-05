@@ -94,6 +94,7 @@ function modalityTitle(score: CompactRow['modalities'][number] | undefined) {
                     <span
                         v-if="modality.score?.w === 0 || modality.score?.step === 0"
                         class="modality-value"
+                        :title="modalityTitle(modality.score)"
                     >nicht gewichtet</span>
                     <span
                         v-else-if="!modality.score?.assessable"
@@ -105,7 +106,10 @@ function modalityTitle(score: CompactRow['modalities'][number] | undefined) {
                         class="modality-value"
                     >{{ scoreText(modality.score.s) }}</span>
                 </div>
-                <span :title="modalityTitle(modality.score)">{{ modalityTitle(modality.score) }}</span>
+                <span
+                    v-if="modality.score?.w !== 0 && modality.score?.step !== 0"
+                    :title="modalityTitle(modality.score)"
+                >{{ modalityTitle(modality.score) }}</span>
                 <div
                     v-if="modality.score?.assessable && modality.score.s !== null &&
                         descriptor.modalityScale.kind !== 'NONE'"
