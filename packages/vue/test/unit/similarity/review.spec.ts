@@ -418,7 +418,7 @@ it('should expose safe ARIA values for an unknown weight option', () => {
     const column = mountComponent(DSimilarityEqualizerColumn, { spec, value: 'unknown' }).wrapper;
 
     expect(column.get('[role=slider]').attributes('aria-valuenow')).toBe('0');
-    expect(column.get('[role=slider]').attributes('aria-valuetext')).toBe(`${spec.options![0].label}; Vorgabe: –`);
+    expect(column.get('[role=slider]').attributes('aria-valuetext')).toBe(spec.options![0].label);
 
     const row = fixture.result.results[0];
     const rendered = mountComponent(DSimilarityResultRow, { descriptor: fixture.descriptor, row }).wrapper;
@@ -481,7 +481,7 @@ it('review 11: invalid limits and labels leave profile and requests unchanged, i
     expect(api.search).toHaveBeenCalledTimes(1);
     wrapper.unmount();
 });
-it('should retry initial configuration loading and cache failure until reset', async () => {
+it('should retry transient configuration failures and recover on another load', async () => {
     vi.useFakeTimers();
 
     try {
@@ -496,12 +496,12 @@ it('should retry initial configuration loading and cache failure until reset', a
         expect(api.getConfig).toHaveBeenCalledTimes(5);
         await vi.advanceTimersByTimeAsync(1); await pending;
         expect(api.getConfig).toHaveBeenCalledTimes(6);
-        expect(store.message.value).toBe('Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.');
-        expect(store.availability.value.MTB).toBe('no');
+        expect(store.message.value).toBe('Die Suche nach ähnlichen Patienten ist gerade nicht erreichbar.');
+        expect(store.availability.value.MTB).toBe('error');
         api.getConfig.mockResolvedValue(fixture.config);
         await store.load(api, 'mtb', fixture.view.patientId);
-        expect(store.status.value).toBe('error');
-        expect(api.getConfig).toHaveBeenCalledTimes(6);
+        expect(store.status.value).toBe('current');
+        expect(api.getConfig).toHaveBeenCalledTimes(7);
         store.reset(); api.getConfig.mockRejectedValue({ status: 403 });
         await store.load(api, 'mtb', fixture.view.patientId);
         expect(store.message.value).toBe('Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.');

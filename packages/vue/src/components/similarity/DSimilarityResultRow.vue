@@ -51,7 +51,7 @@ function modalityTitle(score: CompactRow['modalities'][number] | undefined) {
         :data-score="row.S"
     >
         <div class="flex flex-wrap items-center gap-2">
-            <span class="sr-only">Rangwert {{ numberText(row.S) }}</span>
+            <span :title="`Rangwert ${numberText(row.S)}`">Rangwert {{ numberText(row.S) }}</span>
             <span class="text-fg-muted">{{ row.rank }}.</span>
             <DSimilarityLabel :label="label" />
             <span
@@ -90,7 +90,6 @@ function modalityTitle(score: CompactRow['modalities'][number] | undefined) {
                 :class="{ 'text-fg-muted': modality.score?.w === 0 || modality.score?.step === 0 }"
                 :style="{ '--similarity-color': similarityColor(modality.i) }"
             >
-                <span class="sr-only">{{ modalityTitle(modality.score) }}</span>
                 <div class="modality-caption">
                     <span class="min-w-0 truncate">
                         <VCIcon :name="similarityIcon(modality.icon)" /> {{ modality.label }}
@@ -109,6 +108,7 @@ function modalityTitle(score: CompactRow['modalities'][number] | undefined) {
                         class="modality-value"
                     >{{ scoreText(modality.score.s) }}</span>
                 </div>
+                <span :title="modalityTitle(modality.score)">{{ modalityTitle(modality.score) }}</span>
                 <div
                     v-if="modality.score?.assessable && modality.score.s !== null &&
                         descriptor.modalityScale.kind !== 'NONE'"

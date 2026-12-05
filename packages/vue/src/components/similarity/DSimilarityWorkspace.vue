@@ -299,6 +299,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         </VCButton>
                     </VCAlert>
                     <ul
+                        v-if="(store.result?.warnings ?? store.view.warnings).length"
                         aria-label="Hinweise zur Suche"
                         class="text-xs text-fg-muted"
                     >

@@ -14,6 +14,7 @@ const emit = defineEmits<{ 'update:value': [value: unknown] }>();
 const index = computed(() => Math.max(0, props.spec.options?.findIndex((o) => o.value === props.value) ?? 0));
 const minimumIndex = computed(() => Math.max(0, props.spec.options?.findIndex((o) => o.value === props.minimum) ?? 0));
 const presetIndex = computed(() => Math.max(0, props.spec.options?.findIndex((o) => o.value === props.preset) ?? 0));
+const presetText = computed(() => `Vorgabe: ${props.spec.options?.find((o) => o.value === props.preset)?.label ?? '–'}`);
 function set(i: number) {
     const options = props.spec.options ?? [];
     const option = options[Math.max(minimumIndex.value, Math.min(options.length - 1, i))];
@@ -72,7 +73,7 @@ function pointer(event: MouseEvent) {
             :aria-valuemin="minimumIndex"
             :aria-valuemax="(spec.options?.length ?? 1) - 1"
             :aria-valuenow="index"
-            :aria-valuetext="`${spec.options?.[index]?.label ?? ''}; Vorgabe: ${spec.options?.find((o) => o.value === preset)?.label ?? '–'}`"
+            :aria-valuetext="`${spec.options?.[index]?.label ?? ''}${preset !== undefined ? `; ${presetText}` : ''}`"
             :aria-disabled="disabled"
             class="relative flex cursor-pointer flex-col-reverse gap-1 rounded border border-border p-2 focus:outline-2"
             @keydown="key"
@@ -94,6 +95,11 @@ function pointer(event: MouseEvent) {
             </span>
         </div>
         <span class="text-sm">{{ spec.options?.[index]?.label }}</span>
+        <span
+            v-if="preset !== undefined"
+            class="text-sm text-fg-muted"
+            :title="presetText"
+        >{{ presetText }}</span>
         <slot />
     </div>
 </template>

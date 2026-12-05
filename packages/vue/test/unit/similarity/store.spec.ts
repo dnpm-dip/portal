@@ -145,7 +145,7 @@ it('G1.8 retries 503 five times one second apart and reports exhaustion', async 
         vi.useRealTimers();
     }
 });
-it('should share config probes and cache all failures until logout', async () => {
+it('should share config probes and cache failures except unauthenticated responses', async () => {
     const {
         store,
         api,
@@ -160,7 +160,11 @@ it('should share config probes and cache all failures until logout', async () =>
     for (const code of [403, 404, 401, 503]) {
         store.reset(); api.getConfig.mockClear().mockRejectedValue({ status: code });
         await store.ensureConfig(api, 'MTB'); await store.ensureConfig(api, 'MTB');
-        expect(api.getConfig).toHaveBeenCalledTimes(1);
+        expect(api.getConfig).toHaveBeenCalledTimes(code === 401 ? 2 : 1);
+
+        const availability = code === 503 ? 'error' : 'no';
+
+        expect(store.availability.value.MTB).toBe(code === 401 ? undefined : availability);
         expect(store.isEntryVisible('MTB')).toBe(false);
     }
 

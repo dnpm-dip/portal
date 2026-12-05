@@ -1,3 +1,4 @@
+import { defineComponent, h } from 'vue';
 import { expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import { mountComponent } from '../../../src/testing';
@@ -292,12 +293,22 @@ it('should show the legend and scope header and close patient details outside', 
         patientId: sample.view.patientId,
         subtitle: 'Molekulares Tumorboard',
         backLink: '/patient',
+        backLabel: 'Zum Patienten',
+    }, {}, {
+        onApp: (app) => app.component('NuxtLink', defineComponent({
+            props: { to: String },
+            setup: (props, { slots }) => () => h('a', { href: props.to, role: 'link' }, slots.default?.()),
+        })), 
     });
 
     await flushPromises();
     expect(wrapper.get('h1').text()).toBe('Ähnliche Patienten');
     expect(wrapper.text()).toContain(`Molekulares Tumorboard · Indexpatient ${sample.view.patientId}`);
-    expect(wrapper.get('[to="/patient"]').text()).toContain('Zur Suche');
+
+    const back = wrapper.findAll('[role=link]').find((link) => link.text().includes('Zum Patienten'))!;
+
+    expect(back.exists()).toBe(true);
+    expect(back.attributes('href')).toBe('/patient');
     expect(wrapper.text()).toContain(`So wird eingestuft: ${sample.result.labelLegend}`);
     expect(wrapper.findAll('summary').some((s) => s.text() === 'Legende')).toBe(false);
 

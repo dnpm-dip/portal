@@ -110,9 +110,9 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
     const minLabel = computed(() => profile.value?.minLabel ?? '');
     const limit = computed(() => profile.value?.limit ?? 0);
     const descriptor = computed(() => config.value?.metrics.find((m) => m.id === profile.value?.metric) ?? null);
-    const availability = ref<Record<string, 'yes' | 'no'>>({});
+    const availability = ref<Record<string, 'yes' | 'no' | 'error'>>({});
     const configs = new Map<UseCase, SimilarityConfig | null>();
-    const probes = new Map<UseCase, Promise<SimilarityConfig | null>>();
+    const probes = new Map<UseCase, { token?: number, promise: Promise<SimilarityConfig | null> }>();
     const sites = ref<Record<string, string>>({});
     const siteProbes = new Map<UseCase, Promise<void>>();
     const selected = new Map<UseCase, string>();
@@ -127,15 +127,22 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
         uc: UseCase,
         token?: number,
     ): Promise<SimilarityConfig | null> {
+        if (typeof token === 'number' && availability.value[uc] === 'error') {
+            configs.delete(uc);
+        }
+
         if (configs.has(uc)) {
             return configs.get(uc)!;
         }
 
-        if (probes.has(uc)) {
-            return probes.get(uc)!;
+        const existing = probes.get(uc);
+
+        if (existing && (existing.token === undefined || existing.token === token)) {
+            return existing.promise;
         }
 
         const epoch = session;
+        const current = () => epoch === session && (token === undefined || token === generation);
         const probe = (async () => {
             try {
                 const body = await (typeof token === 'number' ? retry(() => client.getConfig(), () => token === generation) : client.getConfig());
@@ -148,32 +155,33 @@ export function createSimilarityWorkspaceStore(options: { registry: SimilarityRe
                         throw new Error('Incompatible contract');
                     }
                 } catch {
-                    if (epoch === session) {
+                    if (current()) {
                         configs.set(uc, null); availability.value[uc] = 'no';
                     }
 
                     return null;
                 }
 
-                if (epoch === session) {
+                if (current()) {
                     configs.set(uc, parsed); availability.value[uc] = 'yes';
                 }
 
                 return parsed;
-            } catch {
-                if (epoch === session) {
-                    configs.set(uc, null); availability.value[uc] = 'no';
+            } catch (error) {
+                if (current() && statusCode(error) !== 401) {
+                    configs.set(uc, null);
+                    availability.value[uc] = [403, 404].includes(statusCode(error)!) ? 'no' : 'error';
                 }
 
                 return null;
             } finally {
-                if (epoch === session) {
+                if (epoch === session && probes.get(uc)?.token === token) {
                     probes.delete(uc);
                 }
             }
         })();
 
-        probes.set(uc, probe);
+        probes.set(uc, { token, promise: probe });
 
         return probe;
     }

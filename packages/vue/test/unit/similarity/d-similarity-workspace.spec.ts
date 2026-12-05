@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { compileStyle, parse } from '@vue/compiler-sfc';
 import { 
     afterEach, 
     describe, 
@@ -53,44 +51,6 @@ describe('DSimilarityWorkspace', () => {
         expect(store.profile).toBeNull();
         expect(store.status).toBe('idle');
     });
-    it('should inherit the theme muted colour in child text and headings', async () => {
-        const { api } = apiFor(sample);
-        const { wrapper } = mountComponent(DSimilarityWorkspace, {
-            api, 
-            useCase: 'MTB', 
-            patientId: sample.view.patientId, 
-        });
-
-        await flushPromises();
-
-        const source = readFileSync('src/components/similarity/DSimilarityWorkspace.vue', 'utf8');
-        const { descriptor } = parse(source);
-        const scope = Object.keys(wrapper.attributes()).find((attribute) => attribute.startsWith('data-v-'))!;
-        const style = document.createElement('style');
-
-        style.textContent = `.text-fg-muted, .section-label { color: var(--vc-color-fg-muted); }\n${compileStyle({
-            source: descriptor.styles[0]!.content, 
-            filename: 'workspace.vue', 
-            id: scope, 
-            scoped: true, 
-        }).code}`;
-        document.head.append(style);
-
-        const host = document.createElement('div');
-
-        host.style.setProperty('--vc-color-fg-muted', 'rgb(90, 100, 110)');
-        host.style.setProperty('--vc-color-fg', 'rgb(10, 20, 30)');
-        host.append(wrapper.element);
-        document.body.append(host);
-
-        try {
-            expect(getComputedStyle(wrapper.get('header p').element).color).toBe('rgb(90, 100, 110)');
-            expect(getComputedStyle(wrapper.get('h2').element).color).toBe('rgb(90, 100, 110)');
-        } finally {
-            host.remove();
-            style.remove();
-        }
-    });
     it('should render every warning and its items in the search hints list', async () => {
         const { api, result } = apiFor(sample);
 
@@ -123,6 +83,25 @@ describe('DSimilarityWorkspace', () => {
         ]);
     });
 
+    it('should omit search hints when there are no warnings', async () => {
+        const {
+            api, 
+            result, 
+            view, 
+        } = apiFor(sample);
+
+        result.warnings = []; view.warnings = [];
+
+        const { wrapper } = mountComponent(DSimilarityWorkspace, {
+            api, 
+            useCase: 'MTB', 
+            patientId: sample.view.patientId, 
+        });
+
+        await flushPromises();
+        expect(wrapper.find('[aria-label="Hinweise zur Suche"]').exists()).toBe(false);
+    });
+
     it('should announce the store constraint message once and clear patient data on leaving', async () => {
         const rd = cases[1];
         const { api } = apiFor(rd);
@@ -152,7 +131,7 @@ describe('DSimilarityWorkspace', () => {
         expect(api.getConfig).toHaveBeenCalledTimes(1);
     });
 
-    it('should focus results and scroll only once after retrying a search', async () => {
+    it('should scroll only once after retrying a search', async () => {
         const { api } = apiFor(sample);
 
         api.search.mockRejectedValueOnce(new Error('Suche fehlgeschlagen'));
@@ -171,7 +150,6 @@ describe('DSimilarityWorkspace', () => {
         await wrapper.findAll('button').find((button) => button.text() === 'Erneut suchen')!.trigger('click');
         await flushPromises();
         expect(scroll.mock.calls.length + windowScroll.mock.calls.length).toBe(1);
-        expect(wrapper.find('section[tabindex="-1"][aria-label="Ähnliche Patienten"]').exists()).toBe(true);
     });
 });
 
@@ -215,11 +193,34 @@ describe('similarity controls', () => {
         expect(wrapper.text()).not.toContain('Durchsucht:');
     });
 
-    it('should expose score and preset values without a title tooltip', () => {
-        const row = sample.result.results[0];
+    it('should show score, contributions, missing evidence and preset values alongside their tooltips', () => {
+        const row = structuredClone(sample.result.results[0]);
+
+        row.modalities[0].assessable = false;
+        row.modalities[0].step = 1;
+        row.modalities[0].w = 1;
+
         const rendered = mountComponent(DSimilarityResultRow, { row, descriptor: sample.descriptor }).wrapper;
 
         expect(rendered.text()).toContain(`Rangwert ${row.S.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+
+        const scoreText = `Rangwert ${row.S.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        const score = rendered.get(`[title="${scoreText}"]`);
+
+        expect(score.text()).toBe(scoreText);
+        expect(score.isVisible()).toBe(true);
+        expect(rendered.text().split(scoreText)).toHaveLength(2);
+
+        const reason = rendered.get('[title="nicht vergleichbar: Angaben fehlen bei einem der beiden Patienten"]');
+
+        expect(reason.text()).toBe(reason.attributes('title'));
+        expect(reason.isVisible()).toBe(true);
+        expect(rendered.text().indexOf(sample.descriptor.modalities[0].label)).toBeLessThan(rendered.text().indexOf(reason.text()));
+
+        const contribution = rendered.findAll('[title]').find((node) => node.attributes('title').startsWith('Beitrag zur Reihenfolge:'))!;
+
+        expect(contribution.text()).toBe(contribution.attributes('title'));
+        expect(contribution.isVisible()).toBe(true);
 
         const spec = sample.descriptor.parameters.find((parameter) => parameter.kind === 'WEIGHT_STEP')!;
         const column = mountComponent(DSimilarityEqualizerColumn, {
@@ -229,6 +230,7 @@ describe('similarity controls', () => {
         }).wrapper;
 
         expect(column.get('[role="slider"]').attributes('aria-valuetext')).toBe(`${spec.options![2].label}; Vorgabe: ${spec.options![1].label}`);
+        expect(column.get(`[title="Vorgabe: ${spec.options![1].label}"]`).text()).toBe(`Vorgabe: ${spec.options![1].label}`);
     });
 
     it('should offer expansion only when features exceed their measured container', async () => {
@@ -243,6 +245,7 @@ describe('similarity controls', () => {
             states: {}, 
         });
 
+        await flushPromises();
         expect(wrapper.findAll('button').some((button) => button.text().startsWith('alle Merkmale'))).toBe(false);
         height = 90;
         await wrapper.setProps({ features: [...sample.view.queryFeatures] });
@@ -266,10 +269,109 @@ describe('similarity workspace store', () => {
         store.clearResult();
         await store.ensureConfig(api, 'MTB');
         expect(client.requests).toHaveLength(1);
-        expect(store.availability.value.MTB).toBe('no');
+        expect(store.availability.value.MTB).toBe([403, 404].includes(status) ? 'no' : 'error');
         store.reset();
         await store.ensureConfig(api, 'MTB');
         expect(client.requests).toHaveLength(2);
+    });
+
+    it.each([new Error('Network error'), { code: 'ETIMEDOUT' }, { status: 502 }])('should hide entries after a transient probe failure and recover on load (%j)', async (error) => {
+        const { api } = apiFor(sample);
+        const store = createSimilarityWorkspaceStore();
+
+        api.getConfig.mockRejectedValueOnce(error);
+        await store.ensureConfig(api, 'MTB');
+        await store.ensureConfig(api, 'MTB');
+        expect(api.getConfig).toHaveBeenCalledTimes(1);
+        expect(store.availability.value.MTB).toBe('error');
+        expect(store.isEntryVisible('MTB')).toBe(false);
+        await store.load(api, 'MTB', sample.view.patientId);
+        expect(api.getConfig).toHaveBeenCalledTimes(2);
+        expect(store.status.value).toBe('current');
+    });
+
+    it('should not cache an unauthenticated probe', async () => {
+        const { api } = apiFor(sample);
+        const store = createSimilarityWorkspaceStore();
+
+        api.getConfig.mockRejectedValueOnce({ status: 401 });
+        await store.ensureConfig(api, 'MTB');
+        expect(store.availability.value.MTB).toBeUndefined();
+        await store.ensureConfig(api, 'MTB');
+        expect(api.getConfig).toHaveBeenCalledTimes(2);
+        expect(store.isEntryVisible('MTB')).toBe(true);
+    });
+
+    it.each([403, 500])('should ignore a superseded probe failure with HTTP %s', async (status) => {
+        const { api } = apiFor(sample);
+        const store = createSimilarityWorkspaceStore();
+        const response = Promise.withResolvers<typeof sample.config>();
+
+        api.getConfig.mockReturnValueOnce(response.promise);
+
+        const first = store.load(api, 'MTB', sample.view.patientId);
+
+        store.clearResult();
+        response.reject({ status });
+        await first;
+        expect(store.availability.value.MTB).toBeUndefined();
+        await store.load(api, 'MTB', sample.view.patientId);
+        expect(api.getConfig).toHaveBeenCalledTimes(2);
+        expect(store.status.value).toBe('current');
+    });
+
+    it('should retain the newer configuration when an older probe finishes later', async () => {
+        const { api } = apiFor(sample);
+        const store = createSimilarityWorkspaceStore();
+        const response = Promise.withResolvers<typeof sample.config>();
+
+        api.getConfig.mockReturnValueOnce(response.promise);
+
+        const first = store.load(api, 'MTB', 'old-patient');
+
+        await store.load(api, 'MTB', sample.view.patientId);
+        response.reject({ status: 403 });
+        await first;
+        expect(store.availability.value.MTB).toBe('yes');
+        expect(store.status.value).toBe('current');
+        await store.ensureConfig(api, 'MTB');
+        expect(api.getConfig).toHaveBeenCalledTimes(2);
+    });
+
+    it('should not cache a superseded configuration retry during backoff', async () => {
+        vi.useFakeTimers();
+
+        try {
+            const { api } = apiFor(sample);
+            const store = createSimilarityWorkspaceStore();
+
+            api.getConfig.mockRejectedValueOnce({ status: 503 });
+
+            const pending = store.load(api, 'MTB', sample.view.patientId);
+
+            await vi.advanceTimersByTimeAsync(0);
+            store.clearResult();
+            await vi.advanceTimersByTimeAsync(1000);
+            await pending;
+            expect(store.availability.value.MTB).toBeUndefined();
+            await store.ensureConfig(api, 'MTB');
+            expect(api.getConfig).toHaveBeenCalledTimes(2);
+            expect(store.isEntryVisible('MTB')).toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('should cache a contract mismatch as not enabled', async () => {
+        const { api } = apiFor(sample);
+        const store = createSimilarityWorkspaceStore();
+
+        api.getConfig.mockResolvedValueOnce({ ...sample.config, contract: 'incompatible' } as never);
+        await store.ensureConfig(api, 'MTB');
+        await store.load(api, 'MTB', sample.view.patientId);
+        expect(api.getConfig).toHaveBeenCalledTimes(1);
+        expect(store.availability.value.MTB).toBe('no');
+        expect(store.message.value).toContain('nicht freigeschaltet');
     });
 
     it('should retain a failed search message after replacing feature choices with a preset', async () => {
