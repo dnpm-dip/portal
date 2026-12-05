@@ -1,9 +1,4 @@
-import { 
-    defineComponent, 
-    getCurrentInstance, 
-    h, 
-    nextTick,  
-} from 'vue';
+import { nextTick } from 'vue';
 import {
     afterEach,
     describe,
@@ -17,28 +12,12 @@ import { fakeResponse } from '@dnpm-dip/http-kit/testing';
 import SimilarityPage from '../../../src/runtime/pages/similarity/[patientId].vue';
 import MSimilarityPatientSummary from '../../../src/runtime/components/core/similarity/MSimilarityPatientSummary.vue';
 import MSimilarityOverview from '../../../src/runtime/components/core/similarity/MSimilarityOverview.vue';
-import { mountModuleComponent as mountModule } from '../../utils';
+import { mountModuleComponent } from '../../utils';
 import * as nuxt from '../../utils/nuxt';
 import config from '@similarity-fixtures/mtb-config.json';
 import view from '@similarity-fixtures/mtb-index-patient.json';
 import explanation from '@similarity-fixtures/mtb-explanation-result.json';
 import result from '@similarity-fixtures/mtb-search-result.json';
-
-const NuxtLink = defineComponent({
-    props: { to: String },
-    setup: (props, { slots }) => () => h('a', { href: props.to, role: 'link' }, slots.default?.()),
-});
-function mountModuleComponent(...args: Parameters<typeof mountModule>) {
-    const page = defineComponent({
-        setup() {
-            getCurrentInstance()!.appContext.app.component('NuxtLink', NuxtLink);
-
-            return () => h(args[0]);
-        },
-    });
-
-    return mountModule(page, args[1], args[2]);
-}
 
 enableAutoUnmount(afterEach);
 
@@ -67,7 +46,7 @@ describe('MTB similarity page', () => {
 
             await flushPromises();
 
-            const link = wrapper.findAll('[role=link]').find((node) => node.text().includes(label))!;
+            const link = wrapper.findAll('a[href]').find((node) => node.text().includes(label))!;
 
             expect(link.exists()).toBe(true);
             expect(link.attributes('href')).toBe(destination);
@@ -91,7 +70,7 @@ describe('MTB similarity page', () => {
 
             await flushPromises();
 
-            const link = wrapper.findAll('[role=link]').find((node) => node.text().includes(label))!;
+            const link = wrapper.findAll('a[href]').find((node) => node.text().includes(label))!;
 
             expect(link.exists()).toBe(true);
             expect(link.attributes('href')).toBe(from ?? '/mtb');
