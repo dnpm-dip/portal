@@ -16,7 +16,8 @@ const props = defineProps<{
     descriptor? : MetricDescriptor,
     reason? : string,
     status? : string,
-    message? : string
+    message? : string,
+    notice? : string
 }>();
 const searched = computed(() => {
     const filters = props.filters?.filter((filter) => filter.kind === 'BOOLEAN') ?? [];
@@ -40,13 +41,13 @@ const searched = computed(() => {
             <div class="col-span-full flex flex-wrap items-center gap-x-3 gap-y-1 xl:flex-nowrap">
                 <p
                     v-if="counts"
-                    class="min-w-0 flex-1 xl:flex xl:items-center xl:gap-1"
+                    class="min-w-0 flex-1 hyphens-none xl:flex xl:items-center xl:gap-1"
                 >
                     <span
                         v-if="searched"
                         class="min-w-0 xl:truncate"
                         :title="searched"
-                    >{{ searched }}</span>
+                    >{{ searched }}{{ ' ' }}</span>
                     <span class="shrink-0">
                         {{ counts.checked.toLocaleString('de-DE') }} Fälle geprüft<span v-if="counts.eligible !== null">, davon
                             {{ counts.eligible.toLocaleString('de-DE') }} vergleichbar</span> ·
@@ -61,7 +62,7 @@ const searched = computed(() => {
                 />
                 <p
                     v-if="counts && descriptor"
-                    class="flex shrink-0 flex-wrap gap-2 xl:flex-nowrap"
+                    class="flex min-w-0 max-w-full flex-wrap gap-2 xl:shrink-0 xl:flex-nowrap"
                 >
                     <span
                         v-for="label in descriptor.labels.filter((l) => (counts?.byLabel?.[l.id] ?? 0) > 0)"
@@ -92,6 +93,12 @@ const searched = computed(() => {
                 :title="reason"
             >
                 {{ reason }}
+            </p>
+            <p
+                v-if="notice"
+                class="sr-only"
+            >
+                {{ notice }}
             </p>
             <p
                 v-if="message"

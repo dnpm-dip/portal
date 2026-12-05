@@ -157,11 +157,11 @@ const ParameterControl = defineComponent({
                     class="row-span-4 mx-auto grid w-14 min-w-0 grid-rows-subgrid [&>p]:row-start-4"
                 >
                     <span
-                        class="min-w-0 max-w-full line-clamp-2 text-center text-xs font-semibold break-words hyphens-auto"
+                        class="min-w-0 max-w-full line-clamp-2 text-ellipsis text-center text-xs font-semibold break-normal hyphens-none"
                         lang="de"
                         :title="modality.label"
                     ><VCIcon
-                        class="float-start"
+                        class="float-start me-0.5"
                         :name="similarityIcon(modality.icon)"
                     /> {{ modality.label }}</span>
                     <component

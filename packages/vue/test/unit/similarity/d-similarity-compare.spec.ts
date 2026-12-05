@@ -163,12 +163,14 @@ describe('DSimilarityCompare', () => {
                 ...comparisonFor(fixture),
                 status: 'error',
                 explained: null,
+                errorTitle: 'Vergleich vorübergehend nicht verfügbar',
                 message: 'Vergleich nicht erreichbar',
             },
         });
 
         await flushPromises();
         expect(wrapper.get('[role=alert]').text()).toContain('Vergleich nicht erreichbar');
+        expect(wrapper.get('[role=alert]').text()).toContain('Vergleich vorübergehend nicht verfügbar');
         await wrapper.get('[role=alert] button').trigger('click');
         expect(wrapper.emitted('retry')).toHaveLength(1);
         expect(wrapper.get('[role=alert] button').text()).toBe('Erneut versuchen');

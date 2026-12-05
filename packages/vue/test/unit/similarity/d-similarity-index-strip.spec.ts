@@ -25,9 +25,12 @@ afterEach(async () => {
 enableAutoUnmount(afterEach);
 
 describe('DSimilarityIndexStrip', () => {
-    it('should expand when focus reaches a feature on a hidden line', async () => {
-        const fixture = cases[0];
-        const feature = fixture.view.queryFeatures.find((item) => item.settable)!;
+    it.each(cases)('should collapse temporary focus expansion on leaving the region for $name', async (fixture) => {
+        const feature = fixture.view.queryFeatures.find((item) => item.settable);
+
+        if (!feature) {
+            return;
+        }
 
         vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120);
         vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(48);
@@ -46,6 +49,18 @@ describe('DSimilarityIndexStrip', () => {
         vi.spyOn(chip.element, 'getBoundingClientRect').mockReturnValue({ top: 60, bottom: 82 } as DOMRect);
         expect(toggle.attributes('aria-expanded')).toBe('false');
         await chip.trigger('focusin');
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+        await chip.trigger('focusout', { relatedTarget: toggle.element });
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+
+        const outside = document.createElement('button');
+
+        document.body.append(outside);
+        await chip.trigger('focusout', { relatedTarget: outside });
+        expect(toggle.attributes('aria-expanded')).toBe('false');
+        await toggle.trigger('click');
+        await chip.trigger('focusin');
+        await chip.trigger('focusout', { relatedTarget: outside });
         expect(toggle.attributes('aria-expanded')).toBe('true');
         expect(wrapper.emitted('update:state')).toBeUndefined();
     });

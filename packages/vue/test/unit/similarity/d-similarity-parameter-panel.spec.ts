@@ -60,7 +60,9 @@ describe('DSimilarityParameterPanel', () => {
                 parameter.kind === 'WEIGHT_STEP' && parameter.visibility === 'USER');
 
             if (fixture.descriptor.aggregation.kind === 'WEIGHTED_SUM' && weighted) {
-                expect(wrapper.findAll('[title]').some((head) => head.attributes('title') === modality.label && head.text() === modality.label)).toBe(true);
+                const head = wrapper.findAll('[title]').find((node) => node.attributes('title') === modality.label && node.text() === modality.label)!;
+
+                expect(head.exists()).toBe(true);
             }
         }
     });

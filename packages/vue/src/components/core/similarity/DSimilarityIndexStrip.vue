@@ -25,6 +25,7 @@ const props = defineProps<{
     states : Record<string, string>
 }>();
 const expanded = ref(false);
+const userExpanded = ref(false);
 const overflow = ref(false);
 const flow = ref<HTMLElement>();
 let observer : ResizeObserver | undefined;
@@ -35,6 +36,15 @@ function revealFocused(event : FocusEvent) {
         flow.value.getBoundingClientRect().top + flow.value.clientHeight) {
         expanded.value = true;
     }
+}
+function leaveRegion(event : FocusEvent) {
+    if (!userExpanded.value && !(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) {
+        expanded.value = false;
+    }
+}
+function toggleExpanded() {
+    expanded.value = !expanded.value;
+    userExpanded.value = expanded.value;
 }
 
 // Compare the collapsed element's actual heights so the disclosure follows overflow at every font size.
@@ -94,6 +104,7 @@ const groups = computed(() => {
         v-if="features.length"
         aria-label="Merkmale des Indexpatienten"
         class="mt-1 min-w-0 text-xs"
+        @focusout="leaveRegion"
     >
         <div class="flex flex-wrap items-center justify-between gap-1 text-fg-muted sm:flex-nowrap">
             <p>Merkmale des Indexpatienten – zum Festlegen anklicken</p>
@@ -103,7 +114,7 @@ const groups = computed(() => {
                 :class="similarityFocus"
                 class="min-w-0 text-xs font-semibold text-fg hover:underline"
                 :aria-expanded="expanded"
-                @click="expanded = !expanded"
+                @click="toggleExpanded"
             >
                 {{ expanded ? 'Weniger anzeigen' : `Alle ${features.length} Merkmale anzeigen` }}
                 <VCIcon

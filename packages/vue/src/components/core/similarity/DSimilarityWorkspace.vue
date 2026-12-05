@@ -48,6 +48,8 @@ const displayOpen = ref(false);
 const warningsExpanded = ref(false);
 const warningList = ref<HTMLElement>();
 const warningsOverflow = ref(false);
+const replacementNotice = computed(() => store.status !== 'error' &&
+    store.message.startsWith('Ihre Festlegungen zu Merkmalen wurden durch die Vorgabe „') ? store.message : '');
 let warningObserver : ResizeObserver | undefined;
 
 watchEffect(() => {
@@ -66,7 +68,7 @@ function measureWarnings() {
         warningsOverflow.value = warningList.value.scrollWidth > warningList.value.clientWidth;
     }
 }
-watch(() => store.result?.warnings ?? store.view?.warnings, async () => {
+watch(() => [store.result?.warnings ?? store.view?.warnings, replacementNotice.value], async () => {
     await nextTick();
     measureWarnings();
 });
@@ -324,31 +326,44 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         :descriptor="store.descriptor"
                         :reason="store.requeryReason"
                         :status="store.status"
-                        :message="store.status === 'error' ? '' : store.message"
+                        :message="store.status === 'error' || replacementNotice ? '' : store.message"
+                        :notice="replacementNotice"
                     >
-                        <button
-                            type="button"
-                            class="text-xs font-semibold text-fg hover:underline sm:hidden"
-                            :class="similarityFocus"
+                        <VCButton
+                            color="neutral"
+                            variant="outline"
+                            size="sm"
+                            class="w-full sm:hidden"
+                            :theme-class="{ root: extend(similarityFocus), label: extend('flex-1 text-left') }"
                             :aria-expanded="displayOpen"
                             :aria-controls="`${prefix}-display`"
                             @click="displayOpen = !displayOpen"
                         >
                             Anzeige
-                        </button>
+                            <template #trailing>
+                                <VCIcon
+                                    :name="displayOpen ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'"
+                                    aria-hidden="true"
+                                />
+                            </template>
+                        </VCButton>
                         <div
                             :id="`${prefix}-display`"
                             :class="displayOpen ? 'flex' : 'hidden sm:flex'"
-                            class="flex-wrap items-center gap-2"
+                            class="flex-wrap items-baseline gap-2"
                         >
                             <VCFormGroup
                                 label-content="Mindestübereinstimmung"
-                                :theme-class="{ root: 'flex min-w-0 flex-col items-start gap-1',
+                                :theme-class="{ root: 'flex min-w-0 flex-row items-baseline gap-1',
                                                 label: 'text-xs font-semibold mb-0 whitespace-nowrap hyphens-none' }"
                             >
+                                <template #label>
+                                    <span :id="`${prefix}-minimum-label`">Mindestübereinstimmung</span>
+                                </template>
                                 <VCFormSelect
                                     :theme-class="{ trigger: extend(similarityFocus), item: extend(similarityFocus) }"
                                     aria-label="Mindestübereinstimmung"
+                                    :aria-labelledby="`${prefix}-minimum-label`"
                                     :model-value="store.minLabel"
                                     :options="store.descriptor.labels.map(label => ({ value: label.id, label: `${label.symbol} ${label.text}` }))"
                                     :disabled="store.status === 'loading'"
@@ -357,13 +372,17 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             </VCFormGroup>
                             <VCFormGroup
                                 label-content="Anzahl"
-                                :theme-class="{ root: 'flex min-w-0 flex-col items-start gap-1',
+                                :theme-class="{ root: 'flex min-w-0 flex-row items-baseline gap-1',
                                                 label: 'text-xs font-semibold mb-0 whitespace-nowrap hyphens-none' }"
                             >
+                                <template #label>
+                                    <span :id="`${prefix}-limit-label`">Anzahl</span>
+                                </template>
                                 <VCFormInput
                                     v-model="limitInput"
                                     :theme-class="{ root: extend(similarityFocus) }"
                                     aria-label="Anzahl"
+                                    :aria-labelledby="`${prefix}-limit-label`"
                                     type="number"
                                     :disabled="store.status === 'loading'"
                                     min="1"
@@ -378,13 +397,16 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             :id="`${prefix}-warnings`"
                             ref="warningList"
                             aria-label="Hinweise zur Suche"
-                            :title="(store.result?.warnings ?? store.view.warnings)
+                            :title="replacementNotice || (store.result?.warnings ?? store.view.warnings)
                                 .map(warning => `${warning.text} ${warning.items.join(' · ')}`).join(' · ')"
                             class="min-w-0 flex-1"
                             :class="warningsExpanded ? '' : 'flex gap-2 overflow-hidden whitespace-nowrap'"
                         >
+                            <li v-if="replacementNotice">
+                                {{ replacementNotice }}
+                            </li>
                             <li
-                                v-for="warning in (store.result?.warnings ?? store.view.warnings)"
+                                v-for="warning in (replacementNotice ? [] : store.result?.warnings ?? store.view.warnings)"
                                 :key="warning.code"
                                 class="shrink-0"
                             >
@@ -456,7 +478,10 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         size="sm"
                         icon="fa6-solid:circle-exclamation"
                     >
-                        <VCAlertTitle :theme-class="{ root: 'text-sm font-semibold' }">
+                        <VCAlertTitle
+                            as="p"
+                            :theme-class="{ root: 'text-sm font-semibold' }"
+                        >
                             Die Suche konnte nicht ausgeführt werden.
                         </VCAlertTitle>
                         <p v-if="store.message !== 'Die Suche konnte nicht ausgeführt werden.'">
@@ -581,12 +606,14 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
             icon="fa6-solid:circle-exclamation"
         >
             <VCAlertTitle
-                v-if="store.errorTitle"
+                as="p"
                 :theme-class="{ root: 'text-sm font-semibold' }"
             >
-                {{ store.errorTitle }}
+                {{ store.errorTitle || store.message }}
             </VCAlertTitle>
-            <p>{{ store.message }}</p><VCButton
+            <p v-if="store.errorTitle && store.message !== store.errorTitle">
+                {{ store.message }}
+            </p><VCButton
                 class="self-start"
                 :theme-class="{ root: extend(similarityFocus) }"
                 color="neutral"

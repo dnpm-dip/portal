@@ -161,6 +161,7 @@ describe('DSimilarityWorkspace', () => {
         const toggle = wrapper.findAll('button').find((button) => button.text() === 'Anzeige')!;
 
         expect(toggle.attributes('aria-expanded')).toBe('false');
+        expect(toggle.attributes('aria-controls')).toBeTruthy();
         await toggle.trigger('click');
         expect(toggle.attributes('aria-expanded')).toBe('true');
         expect(wrapper.get('[aria-label="Anzahl"]').exists()).toBe(true);
@@ -1231,5 +1232,48 @@ describe('DSimilarityWorkspace', () => {
         expect(toggle.attributes('aria-expanded')).toBe('false');
         expect(wrapper.get('[role=combobox][aria-label=Mindestübereinstimmung]').attributes('aria-label')).toBe('Mindestübereinstimmung');
         expect(wrapper.get('input[aria-label=Anzahl]').attributes('aria-label')).toBe('Anzahl');
+
+        for (const name of ['Mindestübereinstimmung', 'Anzahl']) {
+            const control = wrapper.get(`[aria-label="${name}"]`);
+            const label = wrapper.get(`[id="${control.attributes('aria-labelledby')}"]`);
+
+            expect(label.text()).toBe(name);
+        }
+    });
+
+    it.each(cases)('should show preset replacement feedback in the search hints and announce it once for $name', async (fixture) => {
+        const feature = fixture.view.queryFeatures.find((item) => item.settable);
+
+        if (!feature || !fixture.descriptor.featureStates.states.length) {
+            return;
+        }
+
+        const { api } = apiFor(fixture);
+        const { wrapper, pinia } = mountComponent(DSimilarityWorkspace, {
+            api,
+            useCase: fixture.config.useCase,
+            patientId: fixture.view.patientId,
+        });
+
+        await flushPromises();
+
+        const store = injectSimilarityWorkspaceStore(wrapper.vm.$.appContext.app)(pinia);
+
+        for (const preset of fixture.descriptor.presets) {
+            await store.setFeatureState(feature.id, fixture.descriptor.featureStates.states[0]);
+            await store.setPreset(preset.id);
+            await flushPromises();
+            expect(store.message).toContain('Ihre Festlegungen zu Merkmalen wurden durch die Vorgabe');
+
+            const hints = wrapper.get('[aria-label="Hinweise zur Suche"]');
+
+            expect(hints.text()).toBe(store.message);
+
+            const announcements = wrapper.findAll('[aria-live=polite]').filter((region) => region.text().includes(store.message));
+
+            expect(announcements).toHaveLength(1);
+            expect(announcements[0].text().split(store.message)).toHaveLength(2);
+            expect(wrapper.find('[role=alert]').exists()).toBe(false);
+        }
     });
 });

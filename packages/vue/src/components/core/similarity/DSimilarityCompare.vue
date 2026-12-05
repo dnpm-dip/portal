@@ -415,12 +415,14 @@ function retry() {
                                     icon="fa6-solid:circle-exclamation"
                                 >
                                     <VCAlertTitle
-                                        v-if="comparison.errorTitle"
+                                        as="p"
                                         :theme-class="{ root: 'text-sm font-semibold' }"
                                     >
-                                        {{ comparison.errorTitle }}
+                                        {{ comparison.errorTitle || comparison.message }}
                                     </VCAlertTitle>
-                                    <p>{{ comparison.message }}</p>
+                                    <p v-if="comparison.errorTitle && comparison.message !== comparison.errorTitle">
+                                        {{ comparison.message }}
+                                    </p>
                                     <VCButton
                                         v-if="comparison.status === 'error'"
                                         class="self-start"

@@ -100,6 +100,7 @@ describe('DSimilarityStatusBar', () => {
         await flushPromises();
 
         expect(wrapper.text()).toContain(`Durchsucht: ${filters.slice(1).map((f) => f.label).join(' und ')}`);
+        expect(wrapper.text()).toContain(`${filters.slice(1).map((f) => f.label).join(' und ')} · ${counts.checked}`);
         expect(wrapper.text()).toContain(`${counts.checked} Fälle geprüft, davon ${counts.eligible} vergleichbar · ${counts.returned} angezeigt`);
         expect(wrapper.text()).not.toContain(`${descriptor.labels[0].text}: 0`);
         wrapper.unmount();
