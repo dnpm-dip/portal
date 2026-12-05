@@ -137,12 +137,6 @@ const violations = computed(() =>
                     @update:value="update(modality.weight!, $event)"
                 />
                 <p
-                    v-if="queryAssessable?.[modality.id] === false"
-                    class="query-hint text-sm text-fg-muted"
-                >
-                    Keine vergleichbaren Angaben beim Indexpatienten
-                </p>
-                <p
                     v-if="share(modality.weight!.id)"
                     class="text-xs"
                 >
@@ -150,6 +144,13 @@ const violations = computed(() =>
                 </p>
             </div>
         </div>
+        <p
+            v-for="modality in descriptor.modalities.filter((m) => queryAssessable?.[m.id] === false)"
+            :key="modality.id"
+            class="query-hint text-sm text-fg-muted"
+        >
+            {{ modality.label }}: keine vergleichbaren Angaben beim Indexpatienten
+        </p>
         <p
             v-if="towers.length"
             class="text-xs text-fg-muted"
@@ -263,12 +264,11 @@ const violations = computed(() =>
 <style scoped>
 .equalizer-grid {
     display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto auto auto; gap: 0.25rem;
+    grid-template-rows: auto auto auto auto auto; gap: 0.25rem;
 }
-.equalizer-modality { display: grid; grid-template-rows: subgrid; grid-row: span 6; }
+.equalizer-modality { display: grid; grid-template-rows: subgrid; grid-row: span 5; }
 .equalizer-control { display: grid; grid-template-rows: subgrid; grid-row: 2 / span 3; }
 .equalizer-control :deep([role="slider"]) { grid-row: 2; }
 .equalizer-control :deep([role="slider"] + span) { grid-row: 3; }
 .equalizer-modality > p { grid-row: 5; }
-.equalizer-modality > .query-hint { grid-row: 6; }
 </style>

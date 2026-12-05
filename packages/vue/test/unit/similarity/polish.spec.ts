@@ -82,18 +82,45 @@ it('omits a repeated weight label while retaining the slider name and distinct l
     wrapper.unmount();
 });
 
-it('P2-15 places the missing-data hint after the tower value', () => {
-    const spec = sample.descriptor.parameters.find((p) => p.kind === 'WEIGHT_STEP')!;
+it.each(cases)('G3 places missing-data hints below all towers for $name', (fixture) => {
+    const queryAssessable = Object.fromEntries(fixture.descriptor.modalities.map((m) => [m.id, false]));
     const { wrapper } = mountComponent(DSimilarityParameterPanel, {
-        descriptor: sample.descriptor,
-        parameters: sample.view.request.parameters,
-        queryAssessable: { [spec.modality!]: false },
+        descriptor: fixture.descriptor,
+        parameters: fixture.view.request.parameters,
+        queryAssessable,
     });
-    const column = wrapper.findAllComponents(DSimilarityEqualizerColumn).find((c) => c.props('spec').id === spec.id)!;
-    const note = wrapper.findAll('p').find((el) => el.text() === 'Keine vergleichbaren Angaben beim Indexpatienten')!;
+    const grid = wrapper.get('.equalizer-grid');
+    const notes = wrapper.findAll('.query-hint');
 
-    expect(column.element.compareDocumentPosition(note.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(note.element.closest('.equalizer-modality')?.textContent).toContain('Keine vergleichbaren Angaben beim Indexpatienten');
+    expect(notes.map((note) => note.text())).toEqual(fixture.descriptor.modalities.map((m) => `${m.label}: keine vergleichbaren Angaben beim Indexpatienten`));
+
+    for (const note of notes) {
+        expect(note.element.closest('.equalizer-modality, .equalizer-grid')).toBeNull();
+        expect(grid.element.compareDocumentPosition(note.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(note.element.parentElement).toBe(grid.element.parentElement);
+    }
+
+    wrapper.unmount();
+});
+
+it('G3 RD diagnosis hint leaves the common tower rows intact', () => {
+    const fixture = cases.find((c) => c.name === 'RD')!;
+    const { wrapper } = mountComponent(DSimilarityParameterPanel, {
+        descriptor: fixture.descriptor,
+        parameters: fixture.view.request.parameters,
+        queryAssessable: { ...fixture.view.queryAssessable, diagnosis: false },
+    });
+    const columns = wrapper.findAll('.equalizer-modality');
+
+    expect(wrapper.get('.query-hint').text()).toBe('Diagnose: keine vergleichbaren Angaben beim Indexpatienten');
+    expect(columns).toHaveLength(4);
+
+    for (const column of columns) {
+        expect(column.find('.query-hint').exists()).toBe(false);
+        expect(column.findAll('[role="slider"]')).toHaveLength(1);
+        expect(column.element.children.length).toBe(columns[0].element.children.length);
+    }
+
     wrapper.unmount();
 });
 

@@ -25,6 +25,28 @@ function labelValues(group: DOMWrapper<Element>) {
 }
 
 describe('MTB patient summaries', () => {
+    it.each(['compact', 'full'] as const)('G3 treats the undefined evidence code as missing in %s summaries', (variant) => {
+        const summary = {
+            ...view.patient,
+            lastRecommendation: {
+                issuedOn: '2025-03-01',
+                medications: [{ code: 'L01XX41', display: 'Eribulin' }],
+                levelOfEvidence: 'undefined',
+            },
+        };
+        const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, { summary, variant });
+
+        expect(wrapper.text()).not.toContain('undefined');
+        expect(wrapper.text()).toContain('Eribulin');
+
+        if (variant === 'compact') {
+            expect(wrapper.get('p').attributes('title')).toContain('Evidenzgrad: –');
+            expect(wrapper.text()).toContain('Empfehlung: Eribulin ·');
+        } else {
+            expect(labelValues(wrapper.get('[role="group"]')).Evidenzgrad).toBe('–');
+        }
+    });
+
     it.each([view.patient, ...result.results.map((row) => row.summary), ...toy.results.map((row) => row.summary)])('renders contract summary %#', (summary) => {
         const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, { summary });
 

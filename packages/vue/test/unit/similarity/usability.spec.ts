@@ -260,7 +260,7 @@ it('P1-11 P2-9 P2-15 groups filters and rules, shows descriptions, shares and th
     expect(wrapper.text()).toContain('%');
     expect(wrapper.findAll('summary').filter((s) => s.text() === 'Vergleichsregeln: wie Vorgabe')).toHaveLength(1);
     expect(wrapper.text()).toContain('Erweitert');
-    expect(wrapper.text()).toContain('Keine vergleichbaren Angaben beim Indexpatienten');
+    expect(wrapper.text()).toContain('Diagnose: keine vergleichbaren Angaben beim Indexpatienten');
     wrapper.unmount();
 });
 

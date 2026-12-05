@@ -8,6 +8,11 @@ const patient = computed(() => {
 
     return parsed.success ? parsed.data : null;
 });
+const evidence = computed(() => {
+    const level = patient.value?.lastRecommendation?.levelOfEvidence;
+
+    return level === 'undefined' ? null : level;
+});
 const fields = computed<Array<[string, string | number | null | undefined]>>(() => {
     const p = patient.value;
 
@@ -22,7 +27,7 @@ const fields = computed<Array<[string, string | number | null | undefined]>>(() 
         ['Standort', p.managingSite],
         ['Hauptdiagnose', p.mainDiagnosis ? `${p.mainDiagnosis.code} · ${p.mainDiagnosis.display}` : null],
         ['Letzte Empfehlung', p.lastRecommendation ? `${p.lastRecommendation.issuedOn} · ${p.lastRecommendation.medications.map((m) => m.display).join(', ')}` : null],
-        ['Evidenzgrad', p.lastRecommendation?.levelOfEvidence],
+        ['Evidenzgrad', evidence.value],
         ['Bestes Ansprechen', p.bestResponse ? `${p.bestResponse.response.display} · ${p.bestResponse.date}` : null],
     ];
 });
@@ -35,7 +40,7 @@ const compact = computed(() => {
 
     const date = p.bestResponse?.date;
 
-    return [p.mainDiagnosis?.code ?? '–', p.lastRecommendation ? `Empfehlung: ${p.lastRecommendation.medications.map((m) => m.display).join(', ')} (${p.lastRecommendation.levelOfEvidence ?? '–'})` : 'keine Empfehlung dokumentiert', p.bestResponse ? `Bestes Ansprechen: ${p.bestResponse.response.code || p.bestResponse.response.display} (${date ? `${date.slice(5, 7)}/${date.slice(0, 4)}` : '–'})` : 'Ansprechen: –', p.ageYears === null ? '–' : `${p.ageYears} J.`, p.sex.display.toLocaleLowerCase('de-DE'), p.vitalStatus.display.toLocaleLowerCase('de-DE'), p.managingSite ?? '–'].join(' · ');
+    return [p.mainDiagnosis?.code ?? '–', p.lastRecommendation ? `Empfehlung: ${p.lastRecommendation.medications.map((m) => m.display).join(', ')}${evidence.value ? ` (${evidence.value})` : ''}` : 'keine Empfehlung dokumentiert', p.bestResponse ? `Bestes Ansprechen: ${p.bestResponse.response.code || p.bestResponse.response.display} (${date ? `${date.slice(5, 7)}/${date.slice(0, 4)}` : '–'})` : 'Ansprechen: –', p.ageYears === null ? '–' : `${p.ageYears} J.`, p.sex.display.toLocaleLowerCase('de-DE'), p.vitalStatus.display.toLocaleLowerCase('de-DE'), p.managingSite ?? '–'].join(' · ');
 });
 </script>
 <template>

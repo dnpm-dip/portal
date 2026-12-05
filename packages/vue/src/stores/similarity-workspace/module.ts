@@ -48,7 +48,20 @@ function errorText(error: unknown, operation = 'Suche'): string {
     const issues = (error as { response?: { data?: { issues?: Array<{ details?: string }> } } })?.response?.data?.issues;
 
     if (Array.isArray(issues)) {
-        const details = issues.map((issue) => issue.details).filter(Boolean);
+        const prefixes: Record<number, string> = {
+            400: 'Bad request: ',
+            403: 'Forbidden: ',
+            404: 'Not found: ',
+            409: 'Conflict: ',
+            500: 'Server error: ',
+            503: 'Service unavailable: ',
+        };
+        const prefix = prefixes[statusCode(error) ?? 0];
+        const details = issues.map((issue) => {
+            const text = issue.details;
+
+            return prefix && text?.startsWith(prefix) ? text.slice(prefix.length) : text;
+        }).filter(Boolean);
 
         if (details.length) {
             return details.join(' ');

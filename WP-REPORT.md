@@ -1,51 +1,107 @@
-# DF7 — zero-threshold pool lists
+# G3 — live-gateway UI defects
 
-Implemented on branch `similarity`; the starting worktree was clean. The
-previous root report is preserved unchanged in `reports/W15-fix2.md`.
+Implemented on `similarity`. The starting worktree was clean. The previous
+root report is preserved unchanged as `reports/DF7.md`.
 
 ## Changes
 
-- `weightedSumAggregator.needsRequery` excludes exactly `tau === 0` lists
-  from the excessive-tie check. Positive thresholds and null thresholds
-  retain their previous behavior. Bound arithmetic, relevance checks,
-  score-key equality, short-list checks and blocking conditions are unchanged.
-- Added seven regression cases: the compact structural data from JSON
-  Contract v0.3 section 5.4 with an injected overflow of 299; a constructed
-  ten-candidate universe with six relevant candidates outside its four-row
-  union pool in both LABEL and SCORE modes; and overflowing positive or
-  null thresholds, including the smallest positive number.
-- The constructed pool comprises the old top-score list and two top-modality
-  lists of size three. Changing weights changes the visible order from
-  `a,b,c` to `b,c,a`, identical to independent full-universe ordering and
-  full recomputation. Equality with the bound and insufficient pool rows
-  still require a request.
-- Existing rerank tests are unchanged. The existing overflow boundary test
-  now uses a positive threshold, preserving its original purpose under the
-  amended rule. Production code remains framework-free and names no metric,
-  parameter, modality, preset or label id (D4).
+1. MTB summaries normalize the literal evidence code `undefined` to missing
+   for display. Compact recommendations have no evidence parentheses when
+   missing; full summaries and compact tooltips show `Evidenzgrad: –`.
+   Two regression cases render an Eribulin recommendation with that code in
+   both variants and check the text and tooltip. Real evidence codes remain
+   visible. RD has no recommendation evidence field, so no RD change applies.
+2. Missing-query-data hints follow the entire equalizer grid, one paragraph
+   per modality, using descriptor order and labels. They occupy the panel
+   width, including for modalities without a tower. Towers share five grid
+   rows; the former hint row is removed. Tests cover every descriptor fixture,
+   multiple simultaneous hints and RD diagnosis specifically. The older
+   placement/wording assertions now follow G3.
+3. Similarity error messages remove a leading status-specific wrapper from
+   each server issue: `Bad request: ` (400), `Forbidden: ` (403),
+   `Not found: ` (404), `Conflict: ` (409), `Server error: ` (500),
+   `Service unavailable: ` (503). Remaining text, including colons in the
+   issue itself, is preserved. Unprefixed issues remain unchanged. The shared
+   formatter covers loading, searching and comparison errors. HTTP titles,
+   stale-comparison handling and retry behavior remain unchanged.
 
-## Binding-document decision
+## Error-state checks
 
-Decisions 57 and Compact-Rows v0.3's final-review addendum item 3 override
-the unconditional overflow wording in JSON Contract v0.3 section 3.6 and
-Design-Addendum section 6.2. Null still means one, so only an exact zero
-gets the exception. No other ambiguity required a decision. The contract
-example test transcribes only kit's structural fields and injects overflow
-to exercise this regression; the constructed universe supplies a coherent
-truncated-pool scenario with actual outside candidates. No live server was
-needed: ordering is checked against independent scoring of the full universe.
+Twelve mounted-workspace cases use `SimilarityAPI` and the fake HTTP
+transport's real non-2xx pipeline, not rejected mock objects. Each verifies
+the rendered message. A 503 retries five times (six requests total).
+
+| Status | Server issue / response | Displayed message |
+|---|---|---|
+| 400 | `Ungültiger Wert: limit` | `Ungültiger Wert: limit` |
+| 400 | `Bad request: Ungültiger Wert: limit` | `Ungültiger Wert: limit` |
+| 403 | `Forbidden: Zugriff verweigert` | `Zugriff verweigert` |
+| 403 | Empty body | `Die Daten konnten nicht geladen werden.` |
+| 404 | `Not found: Patient nicht gefunden: stale-id` | `Patient nicht gefunden: stale-id` |
+| 404 | `Patient nicht gefunden: stale-id` | `Patient nicht gefunden: stale-id` |
+| 409 | `Unsupported contract, supported: v0.3` | `Unsupported contract, supported: v0.3` |
+| 409 | `Conflict: Inkompatibler Vertrag` | `Inkompatibler Vertrag` |
+| 500 | `Server error: similarity service failed` | `similarity service failed` |
+| 503 | `Similarity index not ready` | `Similarity index not ready` |
+| 503 | `Similarity service not available` | `Similarity service not available` |
+| 503 | `Service unavailable: Index wird aufgebaut` | `Index wird aufgebaut` |
+
+The actual 404, 409, 500 and 503 strings were checked against
+`impl/gateway-sim/app/controllers/de/dnpm/dip/rest/api/SimilarityController.scala`
+(read only). The extra prefixed 400/403/409/503 cases exercise normalization;
+they do not claim those exact issues originate in that controller. The
+authentication layer owns 403, so its body is not fixed by the similarity
+contract; the empty-body case verifies the existing German fallback.
+
+## Decisions and limits
+
+The brief's D4 means descriptor-driven rendering: no modality, metric,
+parameter or label ids were added to generic production code. Request
+composition and clinical rules are unchanged. The literal `undefined` is
+normalized only by the MTB display, leaving the transport contract intact.
+G3 supersedes the older hint placement assertion. The recorded section 5
+decisions of GUI-intuitive remain intact, including keeping the radar.
+
+The instruction to show the server issue alone is interpreted as removing
+status wrappers, not translating arbitrary server text. The current gateway
+returns wholly English issues for 409, 500 and 503 as listed above. Translating
+those messages would require server text changes outside the authorized paths.
+No live gateway was modified or started; error verification used its inspected
+response texts through the real client pipeline.
 
 ## Verification
 
-- Baseline `npm run test --workspace=packages/kit`: 7 files, 54 tests passed.
-- After the change, the same command: 8 files, 61 tests passed (seven added).
-  The three zero-threshold cases failed against the original overflow rule.
-- `npx nx run-many -t build --projects=@dnpm-dip/kit`: passed, one task.
-- `npx eslint packages/kit`: passed without warnings or errors.
-- `git diff --check`: passed. Reviewed the production diff and checked for
-  framework imports and metric-specific ids; none were introduced.
-- The archived previous report was compared byte-for-byte with `HEAD`'s
-  original root report. Only the brief's allowed paths changed. Final
-  `git status --short` is checked after committing this report and code.
+Sourced `harness/env.sh` before commands; Node v26.14.0.
 
+- `npx nx run-many -t build --projects=@dnpm-dip/kit,@dnpm-dip/http-kit,@dnpm-dip/vue`:
+  passed, three tasks.
+- `npx nuxt-module-build prepare` in each of `packages/mtb`, `packages/rd`,
+  `packages/admin`: passed.
+- `npx nx run-many -t test --output-style=static`: passed, all seven packages.
+  Counts below; the previous root report recorded only kit (61), unchanged.
+- `npm run build`: passed.
+- `npm run lint`: passed. `git diff --check`: passed.
+- An isolated Chromium component mount used the real RD descriptor and view,
+  `diagnosis: false`, the source panel and its scoped styles, via a temporary
+  in-memory Vite entry (no gateway, no full portal theme). At a 368 px panel
+  width, all four towers measured 177.8125 px high, with common top 90.90625
+  and bottom 268.71875. The hint was outside all towers and the grid,
+  began at 284.71875 and spanned 368 px, equal to the grid width. This checks
+  actual CSS layout; the happy-dom unit suite cannot measure geometry.
+- Archived DF7 report compared byte-for-byte with the original root report.
+  Changed paths reviewed against the allowed scope. Final clean status is
+  checked after committing the report and implementation.
+
+| Package | Passing test files | Passing tests |
+|---|---:|---:|
+| kit | 8 | 61 |
+| http-kit | 20 | 187 |
+| vue | 27 | 443 |
+| mtb | 12 | 122 |
+| rd | 15 | 148 |
+| admin | 4 | 15 |
+| portal | 2 | 6 |
+
+The first test run caught an old capitalized hint assertion; it was updated
+to the required modality-prefixed wording before the passing full run.
 No open implementation points. No push or GitHub access was performed.
