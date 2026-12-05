@@ -10,6 +10,7 @@ import type { SimilarityRegistry, SimilarityRendererKey } from './types';
 
 const registrySymbol = Symbol.for('SimilarityRegistry');
 
+/** Creates the built-in controls and aggregator registry with duplicate-safe renderer registration. */
 export function createSimilarityRegistry() : SimilarityRegistry {
     const controls = new Map<string, Component>();
     const renderers = new Map<string, Component>();
@@ -78,6 +79,7 @@ export function installSimilarityRegistry(app : App) {
     return registry;
 }
 
+/** Returns the installed extension registry, throwing if the app has none. */
 export function injectSimilarityRegistry(app? : App) : SimilarityRegistry {
     const registry = inject<SimilarityRegistry>(registrySymbol, app);
 

@@ -6,6 +6,7 @@ import type {
     SimilarityProfileOverrides,
 } from './types';
 
+/** Deduplicates and sorts string-list values, leaving other parameter kinds unchanged. */
 export function normalizeParameterValue(spec: SimilarityParameter, value: unknown) : unknown {
     return spec.kind === 'STRING_LIST' && Array.isArray(value) ? [...new Set(value as string[])].sort(compareIds) : value;
 }
@@ -18,10 +19,7 @@ export function canonicalFeatureStates(states: Record<string, string>, queryFeat
         .filter((id) => (!ids || ids.has(id)) && (states[id] === 'MUST' || states[id] === 'IGNORE')).map((id) => [id, states[id] as 'MUST' | 'IGNORE']));
 }
 
-/** Preset defaults are patient-dependent. Adopt result.request after every response.
- * Hidden parameters use only preset values or defaults.
- * overrides.limit is required: config.limits.defaultLimit or the applied limit.
- */
+/** Merges preset defaults and visible overrides, keeping hidden defaults; overrides.limit must be the configured default or applied limit. */
 export function effectiveProfile(
     descriptor: SimilarityDescriptor,
     presetId: string,

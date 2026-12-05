@@ -37,6 +37,7 @@ function statusCode(error : unknown) : number | undefined {
     return e?.response?.status ?? e?.statusCode ?? e?.status;
 }
 
+// Gateway ErrorHandler and SimilarityController prefix server Outcome details; strip recognized status prefixes for display.
 function errorText(error : unknown, operation = 'Suche') : string {
     const issues = (error as { response? : { data? : { issues? : Array<{ details? : string }> } } })?.response?.data?.issues;
 
@@ -76,6 +77,7 @@ function errorText(error : unknown, operation = 'Suche') : string {
     return 'Die Daten konnten nicht geladen werden.';
 }
 
+/** Creates similarity workspace state and actions with the supplied extension registry. */
 export function createSimilarityWorkspaceStore(options : { registry : SimilarityRegistry }) {
     // ---- State
 
@@ -85,6 +87,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
     const applied = shallowRef<EffectiveProfile | null>(null);
     const ranked = shallowRef<EffectiveProfile | null>(null);
     const comparison = shallowRef<Comparison | null>(null);
+    // Opening or closing a comparison invalidates earlier dialog responses independently of the search.
     let comparisonToken = 0;
     const result = shallowRef<SearchResult | null>(null);
     const status = ref<'idle' | 'loading' | 'current' | 'draft' | 'preview' | 'requerying' | 'error'>('idle');
@@ -114,7 +117,9 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
     let api : ISimilarityAPI | undefined;
     let useCase : UseCase;
     let patientId = '';
+    // Search-affecting actions advance generation; only responses with the current token may update the workspace.
     let generation = 0;
+    // reset() advances session so probes completing after logout cannot refill the caches.
     let session = 0;
 
     // ---- Availability
@@ -180,9 +185,11 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
 
         return probe;
     }
+    /** Probes and caches similarity availability for the use case. */
     async function ensureConfig(client : ISimilarityAPI, inputUseCase : UseCase | Lowercase<UseCase>) {
         return probeConfig(client, inputUseCase.toUpperCase() as UseCase);
     }
+    /** Resolves and caches the local site for entry visibility checks. */
     async function ensureLocalSite(client : ISiteAPI, inputUseCase : UseCase | Lowercase<UseCase>) {
         const uc = inputUseCase.toUpperCase() as UseCase;
 
@@ -209,6 +216,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
 
         return probe;
     }
+    /** Shows configured use cases for locally managed patients, accepting an omitted managing site. */
     function isEntryVisible(inputUseCase : UseCase | Lowercase<UseCase>, managingSite? : string | { code : string } | null) {
         const uc = inputUseCase.toUpperCase() as UseCase;
         const site = typeof managingSite === 'string' ? managingSite : managingSite?.code;
@@ -217,6 +225,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
     }
     // ---- Requests
 
+    // Retry only 503, at most five times one second apart, while the requesting search or comparison remains current.
     async function retry<T>(operation : () => Promise<T>, isCurrent : () => boolean) : Promise<T> {
         for (let attempt = 0; ; attempt++) {
             try {
@@ -296,6 +305,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
             }
 
             result.value = parsed;
+            // Adopt result.request after every response: preset defaults and the canonical profile depend on the patient.
             applied.value = parsed.request;
             ranked.value = parsed.request;
             profile.value = structuredClone(parsed.request);
@@ -362,6 +372,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
             }
         }
     }
+    /** Loads configuration and the patient's selected metric, then performs the initial search. */
     async function load(client : ISimilarityAPI, inputUseCase : UseCase | Lowercase<UseCase>, id : string) {
         closeComparison();
         feedback('');
@@ -404,6 +415,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
     }
     // ---- Profile actions
 
+    /** Selects a metric and reloads patient defaults while retaining the result limit. */
     async function setMetric(id : string) {
         const exists = config.value?.metrics.some((m) => m.id === id);
 
@@ -413,6 +425,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
 
         await loadMetric(id, ++generation, profile.value?.limit);
     }
+    /** Selects a preset and searches with fresh patient-dependent defaults. */
     async function setPreset(id : string) {
         feedback('');
 
@@ -437,6 +450,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
             message.value = `Ihre Festlegungen zu Merkmalen wurden durch die Vorgabe „${descriptor.value.presets.find((p) => p.id === id)?.label}“ ersetzt.`;
         }
     }
+    /** Updates a visible parameter, reranking locally only when the pool proves sufficient. */
     async function setParameter(id : string, value : unknown) {
         const spec = [...(descriptor.value?.parameters ?? []), ...(config.value?.filters ?? [])].find((p) => p.id === id);
 
@@ -458,6 +472,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
         }
 
         const nonWeightParameters = [...descriptor.value.parameters, ...(config.value?.filters ?? [])].filter((p) => p.kind !== 'WEIGHT_STEP');
+        // Local reranking is allowed only when all non-weight settings still match the applied request.
         const onlyWeightsChanged = applied.value && profile.value.metric === applied.value.metric &&
             profile.value.preset === applied.value.preset && profile.value.minLabel === applied.value.minLabel &&
             profile.value.limit === applied.value.limit && similarityJsonEqual(profile.value.featureStates, applied.value.featureStates) &&
@@ -479,6 +494,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
                     return;
                 }
             } catch (error) {
+                // rerank or aggregator weight validation can throw RangeError; fall through to a server query for validation.
                 if (!(error instanceof RangeError)) {
                     throw error;
                 }
@@ -487,6 +503,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
 
         await search(false, token);
     }
+    /** Updates a settable query feature within the metric's MUST limit and searches again. */
     async function setFeatureState(id : string, state : FeatureState) {
         feedback('');
 
@@ -519,6 +536,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
         profile.value.featureStates = next;
         await search();
     }
+    /** Sets a known minimum label and searches again. */
     async function setMinLabel(id : string) {
         const exists = descriptor.value?.labels.some((label) => label.id === id);
 
@@ -529,6 +547,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
         profile.value.minLabel = id;
         await search();
     }
+    /** Sets a positive result limit within the configured maximum and searches again. */
     async function setLimit(n : number) {
         if (!profile.value || !config.value || !Number.isSafeInteger(n) || n < 1 || n > config.value.limits.maxLimit) {
             return;
@@ -539,6 +558,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
     }
     // ---- Comparison
 
+    /** Closes the dialog and invalidates pending comparison responses. */
     function closeComparison() {
         comparison.value = null;
         comparisonToken++;
@@ -594,6 +614,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
             }
         }
     }
+    /** Captures the displayed candidate and ranking profile and loads its explanation. */
     async function openComparison(row : CompactRow) {
         const token = ++comparisonToken;
         const captured : Comparison = {
@@ -635,6 +656,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
             }
         }
     }
+    /** Retries the comparison with its captured request rather than the current workspace profile. */
     async function retryComparison() {
         if (comparison.value) {
             if (comparison.value.request) {
@@ -646,6 +668,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
     }
     // ---- Lifecycle
 
+    /** Clears patient results and invalidates pending requests while retaining availability caches. */
     function clearResult() {
         closeComparison();
         feedback('');
@@ -663,6 +686,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
         errorTitle.value = '';
         patientId = '';
     }
+    /** Clears the workspace and all session-scoped availability, site and metric caches. */
     function reset() {
         clearResult();
         session++;
@@ -715,6 +739,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
         setFeatureState: safe(setFeatureState),
         setMinLabel: safe(setMinLabel),
         setLimit: safe(setLimit),
+        /** Searches again with the current profile. */
         apply: safe(() => search()),
         reset,
         clearResult,

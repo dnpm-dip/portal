@@ -6,6 +6,7 @@ import type {
     SimilarityRow,
 } from './types';
 
+/** Compares scores at 1e-9 resolution so values differing only in the last bits tie. */
 export function sortKey(score: number) : number {
     return Math.floor(score * 1e9 + 0.5);
 }
@@ -28,6 +29,7 @@ export function compareIds(a: string, b: string) : number {
     return left.length - right.length;
 }
 
+/** Resolves a label's ordinal rank, throwing RangeError for an unknown label. */
 export function labelRank(descriptor: SimilarityDescriptor, id: string) : number {
     const label = descriptor.labels.find((item) => item.id === id);
 
@@ -38,6 +40,7 @@ export function labelRank(descriptor: SimilarityDescriptor, id: string) : number
     return label.rank;
 }
 
+/** Resolves the preset's sort mode, throwing RangeError for an unknown preset. */
 export function sortMode(descriptor: SimilarityDescriptor, profile: SimilarityProfile) : 'LABEL' | 'SCORE' {
     const preset = descriptor.presets.find((item) => item.id === profile.preset);
 
@@ -48,6 +51,7 @@ export function sortMode(descriptor: SimilarityDescriptor, profile: SimilarityPr
     return preset.sortMode;
 }
 
+/** Re-aggregates, filters by minLabel, sorts and renumbers pool entries; labels and evidence stay unchanged. */
 export function rerank<T extends SimilarityRow>(
     pool: SimilarityPool<T>,
     profile: SimilarityProfile,

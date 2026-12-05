@@ -35,6 +35,7 @@ const container = ref<HTMLElement>();
 const visibleCount = ref(Infinity);
 const counterMeasure = ref<HTMLElement>();
 let observer : ResizeObserver | undefined;
+// Fit chips in the available width, reserving room for +N and allowing only the final visible chip to shrink.
 function measure() {
     if (!container.value?.clientWidth) {
         return;

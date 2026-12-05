@@ -24,6 +24,7 @@ export function jsonEqual(a: unknown, b: unknown) : boolean {
         Object.keys(left).every((key) => Object.hasOwn(right, key) && jsonEqual(left[key], right[key]));
 }
 
+/** Builds canonical visible overrides; preset changes let the server supply patient-dependent defaults. */
 export function buildSearchRequest(input: SimilarityRequestInput) {
     const { descriptor, profile } = input;
     const preset = descriptor.presets.find(({ id }) => id === profile.preset);
@@ -59,10 +60,7 @@ export function buildSearchRequest(input: SimilarityRequestInput) {
     };
 }
 
-/**
- * `ranked` is the profile the shown list was re-ranked with; it equals the applied
- * profile when no local re-ranking happened, in particular whenever `result.pool` is null.
- */
+/** Adds candidate and displayed weight overrides; ranked is the displayed profile, or the applied profile without local reranking. */
 export function buildExplanationRequest(
     input: SimilarityRequestInput & { ranked : SimilarityProfile, patientId : string },
 ) : SimilarityExplanationRequest {

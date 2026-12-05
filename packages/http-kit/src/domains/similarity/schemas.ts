@@ -17,6 +17,7 @@ export const extraSchema = z.record(z.string(), z.unknown()).nullable();
 export const parameterValuesSchema = z.record(z.string(), z.unknown());
 export const featureStatesSchema = z.record(z.string(), canonicalFeatureStateSchema);
 
+/** Creates similarity schemas with optional use-case summary and overview validators. */
 export function createSimilaritySchemas<
     S extends z.ZodType = z.ZodRecord<z.ZodString, z.ZodUnknown>,
     O extends z.ZodType = z.ZodRecord<z.ZodString, z.ZodUnknown>,

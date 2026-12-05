@@ -19,6 +19,7 @@ const api = injectHTTPClient().similarity;
 const route = useRoute();
 const origin = typeof window === 'undefined' ? 'http://portal.local' : window.location.origin;
 const NuxtLink = resolveComponent('NuxtLink');
+// A back link must stay on the same origin and within this module's query paths.
 const backLink = computed(() => {
     if (typeof route.query.from === 'string') {
         try {

@@ -1,5 +1,6 @@
 import type { MetricDescriptor, ParameterSpec } from '@dnpm-dip/http-kit';
 
+/** Returns the smallest option that keeps the sum of step weights above zero. */
 export function weightMinimum(descriptor : MetricDescriptor, parameters : Record<string, unknown>, spec : ParameterSpec) : unknown {
     const weights = descriptor.aggregation.stepWeights;
 

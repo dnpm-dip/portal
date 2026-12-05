@@ -1,6 +1,7 @@
 import type { IAggregator, IAggregatorRegistry } from './types';
 import { weightedSumAggregator } from './weighted-sum';
 
+/** Creates a registry with WEIGHTED_SUM; duplicate kinds throw and unknown kinds require a server query. */
 export function createAggregatorRegistry() : IAggregatorRegistry {
     const aggregators = new Map<string, IAggregator>();
     const registry : IAggregatorRegistry = {

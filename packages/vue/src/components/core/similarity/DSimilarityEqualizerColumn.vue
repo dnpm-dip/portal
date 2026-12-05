@@ -67,6 +67,7 @@ function pointer(event : MouseEvent) {
 
     const value = Number(segment.dataset.segment);
 
+    // Clicking the current top segment lowers the weight by one step.
     set(index.value === value ? value - 1 : value);
 }
 </script>

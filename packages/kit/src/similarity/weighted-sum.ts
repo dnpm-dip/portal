@@ -45,6 +45,7 @@ type PoolList = {
     tieOverflow : number | null
 };
 
+/** Reads metric-private aggregation defensively; missing lists imply tau = 1 and a conservative requery check. */
 function lists(pool: SimilarityPool) : PoolList[] {
     const value = pool.aggregation?.lists;
 

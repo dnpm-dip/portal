@@ -6,6 +6,7 @@ import type {
     SimilarityRow,
 } from '../../../src';
 
+/** Creates a weighted-sum descriptor for ranking tests. */
 export function descriptor(modalities = ['entity', 'molecular', 'biomarker', 'therapy', 'clinical']) : SimilarityDescriptor {
     return {
         id: 'test',
@@ -32,6 +33,7 @@ export function descriptor(modalities = ['entity', 'molecular', 'biomarker', 'th
         },
     };
 }
+/** Creates a test profile with the supplied modality weight steps. */
 export function profile(steps = [2, 3, 2, 0, 1], d = descriptor()) : SimilarityProfile {
     return {
         metric: d.id,
@@ -42,6 +44,7 @@ export function profile(steps = [2, 3, 2, 0, 1], d = descriptor()) : SimilarityP
         limit: 50,
     };
 }
+/** Creates a test row and computes its baseline weighted scores. */
 export function row(id: string, values: (number | null)[], label = 'HIGH', p = profile(), d = descriptor()) : SimilarityRow {
     const result = {
         patientId: id,
@@ -67,6 +70,7 @@ export function row(id: string, values: (number | null)[], label = 'HIGH', p = p
         C: scores.C,
     };
 }
+/** Creates a test pool with no outside candidates or boundary ties. */
 export function pool(entries: SimilarityRow[] = [], d = descriptor()) : SimilarityPool {
     return {
         entries,
@@ -82,6 +86,7 @@ export function pool(entries: SimilarityRow[] = [], d = descriptor()) : Similari
         },
     };
 }
+/** Creates a deterministic random-number source for ranking tests. */
 export function randomGenerator(seed: number) {
     return () => {
         seed = (seed * 16807) % 2147483647;

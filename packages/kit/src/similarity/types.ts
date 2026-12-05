@@ -91,17 +91,22 @@ export type SimilarityExplanationRequest = {
 
 export interface IAggregator {
     kind : string;
+    /** Computes scores and modality contributions without changing the row's label or evidence. */
     aggregate(row: SimilarityRow, profile: SimilarityProfile, descriptor: SimilarityDescriptor) : {
         S : number | null,
         C : number | null,
         /** Contributions follow descriptor.modalities order. */
         perModality : { w : number | null, contribution : number | null }[]
     };
+    /** True when the pool cannot guarantee the visible list for the next profile and a server query is needed. */
     needsRequery(prev: SimilarityProfile, next: SimilarityProfile, result: SimilarityResult, descriptor: SimilarityDescriptor) : boolean;
+    /** Returns an upper bound on S for candidates outside the pool under the supplied profile. */
     bound?(pool: SimilarityPool, profile: SimilarityProfile, descriptor: SimilarityDescriptor) : number;
 }
 
 export interface IAggregatorRegistry {
+    /** Registers an aggregation kind, throwing if the kind is already present. */
     register(aggregator: IAggregator) : void;
+    /** Resolves a kind, falling back to server scores and a required requery for unknown kinds. */
     get(kind: string) : IAggregator;
 }

@@ -4,6 +4,7 @@ import { defineComponent, h } from 'vue';
 import type { z } from 'zod';
 import DSimilarityGenericExplanation from './DSimilarityGenericExplanation.vue';
 
+/** Wraps an add-on renderer, falling back to the generic view when schema rejects explanation.extra. */
 export function defineSimilarityRenderer(schema : z.ZodType, component : Component) {
     return defineComponent({
         props: {

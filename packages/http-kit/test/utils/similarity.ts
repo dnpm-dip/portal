@@ -21,6 +21,7 @@ function toRowItems(explanation: Explanation): RowItems {
     };
 }
 
+/** Projects a full test row into compact row items while preserving scores and the patient summary. */
 export function toCompactRow<T>(row: Row<T>): CompactRow<T> {
     return {
         patientId: row.patientId,

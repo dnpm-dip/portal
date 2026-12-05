@@ -28,6 +28,7 @@ const expanded = ref(false);
 const overflow = ref(false);
 const flow = ref<HTMLElement>();
 let observer : ResizeObserver | undefined;
+// Compare the collapsed element's actual heights so the disclosure follows overflow at every font size.
 function measure() {
     if (!expanded.value) {
         overflow.value = (flow.value?.scrollHeight ?? 0) > (flow.value?.clientHeight ?? 0);

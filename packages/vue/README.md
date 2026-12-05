@@ -60,7 +60,7 @@ all; a separate app has to install them. Styles ship as `@dnpm-dip/vue/index.css
 ### Install
 
 <p align="center">
-    <img src="./assets/install-chain.svg" alt="What install() sets up, and what has to come first. Install order: pinia, then @vuecs/core, then @authup/client-web-kit, then install(app, options) from @dnpm-dip/vue, then the module clients such as MTBAPIClient. install() registers DKVTable as the only global component. It installs the HTTP client: if one is already provided it is kept, otherwise it creates an HTTPClient for the base URL and attaches the Authup token hook. It creates the query event bus, which fires SESSION_EXPIRING five minutes before a query expires, and installs the queryFilter and querySession Pinia stores, which share that bus." width="100%" />
+    <img src="./assets/install-chain.svg" alt="What install() sets up, and what has to come first. Install order: pinia, then @vuecs/core, then @authup/client-web-kit, then install(app, options) from @dnpm-dip/vue, then the module clients such as MTBAPIClient. install() registers DKVTable as the only global component. It installs the HTTP client: if one is already provided it is kept, otherwise it creates an HTTPClient for the base URL and attaches the Authup token hook. It creates the query event bus, which fires SESSION_EXPIRING five minutes before a query expires. It installs the similarity registry and similarityWorkspace store, plus the queryFilter and querySession Pinia stores, which share that bus." width="100%" />
 </p>
 
 ```typescript
@@ -196,6 +196,10 @@ peer dependency, needed only for this entry point.
 | `provide`, `inject` | function | Provide/inject that work with an `app` or inside `setup()` |
 | `useQueryFilterStore`, `createQueryFilterStore`, `installQueryFilterStore`, `buildQueryFilterURLValue`, `buildQueryFiltersURLRecord`, `QueryFilterURLKey` | store / function | Query filter state and its URL form |
 | `useQuerySessionStore`, `createQuerySessionStore`, `installQuerySessionStore` | store | The tracked query and its expiry timers |
+| `useSimilarityWorkspaceStore`, `installSimilarityWorkspaceStore` | store / function | Similarity configuration, search, local ranking and comparison state |
+| `createSimilarityRegistry`, `injectSimilarityRegistry`, `defineSimilarityRenderer` | function | Add-on controls, aggregators and explanation renderers |
+| `SimilarityRegistry`, `SimilarityRendererKey`, `SimilarityWorkspaceSlots`, `SimilarityVariant`, `SimilarityPatientScope`, `SimilarityRowScope`, `SimilarityOverviewScope` | type | Similarity extension and slot contracts |
+| `SimilarityWorkspaceStore`, `SimilarityWorkspaceStoreDefinition`, `Comparison` | type | Workspace store and captured comparison state |
 | `createQueryEventBus`, `injectQueryEventBus`, `provideQueryEventBus`, `QueryEventBusEventName` | service | Query events (see above) |
 | `useToast` | composable | `show` and `showError` over the vuecs toast queue |
 | `createResourceCollectionManager`, `createResourceRecordManager` | function | Load, page and refresh a collection or a single record |
@@ -212,6 +216,7 @@ peer dependency, needed only for this entry point.
 | Validation | `DValidations`, `DValidationReport`, `DValidationReportCard` |
 | Charts and key/value data | `DChart`, `DChartLineKM`, `DKVChart`, `DKVChartTableSwitch`, `DKVTable`, `DKVTableEntryKey` |
 | Layout and utility | `DFact`, `DTags`, `DCommaList`, `DExpandableContent`, `DFormTabGroups`, `DLogicalOperatorSwitch`, `DCollectionTransform`, `DLoadingModal`, `DAlertError`, `DAPIClientError` |
+| Similarity | `DSimilarityWorkspace`, `DSimilarityEntryButton` |
 
 ## Notes
 
@@ -227,6 +232,24 @@ peer dependency, needed only for this entry point.
 Published under [MIT License](../../LICENSE).
 
 ## Similar patients workspace
+
+`DSimilarityWorkspace` takes `api`, `useCase` and `patientId`. Its `summary` slot receives
+`{ summary, variant }` for both the index patient and result patients (`variant: 'compact' | 'full'`);
+there is no separate `patient` slot. The `overview` slot receives `{ overview, counts, variant }`.
+The optional `comparison` slot receives `{ summary, candidate }`; without it, the dialog uses two full summaries.
+
+`DSimilarityEntryButton` requires `api`, `useCase` and `to`; optional props are `returnTo` (encoded into `from`),
+`managingSite` (site code or `{ code }`, or null) and `size` (`'xs' | 'sm'`, default `'sm'`). It probes configuration
+and the local site before showing the entry; omitted managing-site data permits a locally known patient.
+
+`install()` provides the similarity registry before installing the workspace store. Add-ons obtain it with
+`injectSimilarityRegistry()` and call `controls.register(kind, component)`, `aggregators.register(aggregator)`
+or `renderers.register({ metricId, version, modality }, component)`. Renderer version and modality accept `'*'`.
+Lookup tries exact version/modality, wildcard version/exact modality, exact version/wildcard modality, then
+both wildcards, always for the same metric. A null modality tries only the last two. Duplicate keys throw;
+unknown controls are read-only and missing renderers use the generic explanation view.
+`defineSimilarityRenderer(schema, component)` also falls back when `explanation.extra` fails validation.
+Register extensions in a Nuxt plugin named `dnpm:similarity-<metricId>` with `dependsOn: ['dnpm:kit']`.
 
 The descriptor supplies labels, symbols, modality icons, control options and their order. The workspace uses the following four type steps.
 

@@ -21,6 +21,7 @@ const candidatePatient = computed(() => {
 const evidence = computed(() => {
     const level = patient.value?.lastRecommendation?.levelOfEvidence;
 
+    // 'undefined' is a grade of LevelOfEvidence.Grading in the MTB model, not a missing value.
     return level === 'undefined' ? null : level;
 });
 function summaryFields(summary : unknown) : Array<[string, string | number | null | undefined]> {
