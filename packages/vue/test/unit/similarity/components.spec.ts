@@ -169,7 +169,7 @@ describe.each(cases)('components $name', (fixture) => {
 
         radar.unmount(); shares.unmount();
     });
-    it('G1.4 descriptor states cycle, read-only and empty features hide', async () => {
+    it('G1.4 P1-7 descriptor menu selects each state directly and read-only features stay disabled', async () => {
         const { wrapper } = mountComponent(DSimilarityIndexStrip, {
             descriptor,
             features: view.queryFeatures,
@@ -180,18 +180,13 @@ describe.each(cases)('components $name', (fixture) => {
         if (feature && descriptor.featureStates.states.length) {
             const button = wrapper.findAll('button').find((b) => b.text().includes(feature.display))!;
 
-            await button.trigger('click');
-            expect(wrapper.emitted('update:state')!.at(-1)).toEqual([feature.id, descriptor.featureStates.states[0]]);
-
             for (const [index, state] of descriptor.featureStates.states.entries()) {
-                await wrapper.setProps({ states: { [feature.id]: state } });
-                expect(button.attributes('aria-label')).toContain(({
-                    ON: 'aktiv',
-                    MUST: 'Pflicht',
-                    IGNORE: 'ignorieren',
-                })[state as 'MUST' | 'IGNORE']);
                 await button.trigger('click');
-                expect(wrapper.emitted('update:state')!.at(-1)).toEqual([feature.id, descriptor.featureStates.states[index + 1] ?? 'ON']);
+                expect(wrapper.emitted('update:state')?.length ?? 0).toBe(index);
+                await wrapper.findAll('[role=menuitemradio]')[index + 1].trigger('click');
+                expect(wrapper.emitted('update:state')!.at(-1)).toEqual([feature.id, state]);
+                await wrapper.setProps({ states: { [feature.id]: state } });
+                expect(button.attributes('aria-label')).toContain(state === 'MUST' ? 'muss übereinstimmen' : 'nicht berücksichtigt');
             }
         } else {
             for (const button of wrapper.findAll('button')) {
@@ -199,7 +194,8 @@ describe.each(cases)('components $name', (fixture) => {
             }
         }
 
-        await wrapper.setProps({ features: [] }); expect(wrapper.find('section').exists()).toBe(false);
+        await wrapper.setProps({ features: [] });
+        expect(wrapper.find('section').exists()).toBe(false);
         wrapper.unmount();
     });
     it('G1.5 preset labels, selection, customised indicator', async () => {
@@ -207,6 +203,7 @@ describe.each(cases)('components $name', (fixture) => {
             descriptor,
             value: view.defaultPreset,
             customised: true,
+            parametersCustomised: true,
         });
 
         expect(wrapper.text()).toContain('angepasst');
@@ -248,7 +245,7 @@ describe.each(cases)('components $name', (fixture) => {
         for (const score of row.modalities) {
             const index = descriptor.modalities.findIndex((m) => m.id === score.modality);
 
-            if (score.assessable && score.s !== null && descriptor.modalityScale.kind !== 'NONE') {
+            if (score.assessable && score.s !== null && score.w !== 0 && score.step !== 0 && descriptor.modalityScale.kind !== 'NONE') {
                 const block = wrapper.findAll('div.min-w-0.text-xs').find((b) => b.text().includes(descriptor.modalities[index].label))!;
 
                 expect((block.get('[data-score-bar]').element as HTMLElement).style.background).toBe(similarityColor(index));
@@ -260,12 +257,12 @@ describe.each(cases)('components $name', (fixture) => {
         }
 
         if (row.modalities.length) {
-            row.modalities[0].assessable = false;
+            row.modalities[0].w = 1; row.modalities[0].step = 1; row.modalities[0].assessable = false;
             await wrapper.setProps({ row: structuredClone(row) });
-            expect(wrapper.get('.similarity-hatched').text()).toBe('nicht vergleichbar');
+            expect(wrapper.get('.similarity-hatched').text()).toBe('–');
             row.modalities[0].assessable = true; row.modalities[0].s = null;
             await wrapper.setProps({ row: structuredClone(row) });
-            expect(wrapper.text()).toContain('nicht bewertet');
+            expect(wrapper.text()).toContain('–');
 
             const block = wrapper.findAll('div.min-w-0.text-xs').find((b) => b.text().includes(descriptor.modalities[0].label))!;
 
@@ -303,7 +300,7 @@ describe.each(cases)('components $name', (fixture) => {
             patient: view.patient,
         });
 
-        expect(wrapper.findAll('h3')[2].text()).toBe('Gesamt');
+        expect(wrapper.findAll('h3')[0].text()).toBe('Einstufung');
         expect(wrapper.text()).toContain('Widerspruch: Gesamthinweis');
         expect(wrapper.findAll('h3').slice(3).map((w) => w.text())).toEqual([...descriptor.modalities].reverse().map((m) => m.label));
         row.modalities.forEach((m) => {
@@ -342,22 +339,22 @@ describe.each(cases)('components $name', (fixture) => {
             const filter = config.filters.some((p) => p.id === spec.id);
 
             if (spec.kind === 'STRING_LIST' || filter || (spec.visibility === 'USER' && !tower)) {
-                expect(details?.querySelector('summary')?.textContent?.trim()).toBe('Weitere Einstellungen');
+                expect(details?.querySelector('summary')?.textContent?.trim()).toBe(filter ? 'Fallauswahl' : 'Weitere Einstellungen');
             } else if (spec.visibility === 'ADVANCED') {
-                expect(details?.querySelector('summary')?.textContent?.trim()).toBe('Experten');
+                expect(details?.querySelector('summary')?.textContent?.trim()).toBe('Erweitert');
             } else {
                 expect(!!details).toBe(spec.kind !== 'WEIGHT_STEP');
 
-                const column = control!.element.closest('.equalizer-modality');
+                const column = control!.element.closest(spec.kind === 'WEIGHT_STEP' ? '.equalizer-modality' : 'section');
 
-                expect(column?.querySelector('h2')?.textContent).toContain(descriptor.modalities.find((m) => m.id === spec.modality)!.label);
+                expect(column?.querySelector(spec.kind === 'WEIGHT_STEP' ? 'h2' : 'h3')?.textContent).toContain(descriptor.modalities.find((m) => m.id === spec.modality)!.label);
             }
         }
 
         const advanced = specs.filter((p) => p.visibility === 'ADVANCED' && p.kind !== 'STRING_LIST');
 
         if (advanced.length) {
-            expect(wrapper.findAll('details').find((d) => d.get('summary').text() === 'Experten')!.attributes('open')).toBeUndefined();
+            expect(wrapper.findAll('details').find((d) => d.get('summary').text() === 'Erweitert')!.attributes('open')).toBeUndefined();
         }
 
         const unknown = specs.filter((p) => p.visibility !== 'HIDDEN' && ['SLIDER_2D', 'STRING_LIST'].includes(p.kind));
@@ -559,8 +556,9 @@ it('G1.7 generic explanation preserves array and group order including one-sided
         row: fixture.result.results[0],
     });
 
-    expect(wrapper.findAll('h4').map((w) => w.text())).toEqual(['Gruppe B', 'Gruppe A']);
-    expect(wrapper.text().indexOf('Nur Vergleichsfall')).toBeLessThan(wrapper.text().indexOf('Nur Index')); wrapper.unmount();
+    expect(wrapper.findAll('summary').map((w) => w.text())).toEqual(['Nur beim Indexpatienten (1)', 'Nur beim Vergleichsfall (1)']);
+    expect(wrapper.findAll('h4').map((w) => w.text())).toEqual(['Gruppe A', 'Gruppe B']);
+    expect(wrapper.text()).toContain('Nur Vergleichsfall'); wrapper.unmount();
 });
 it('G1.12 picker hides a single descriptor and emits metric selection', async () => {
     const { metrics } = cases[0].config;
@@ -706,7 +704,7 @@ it('G1.4 feature disclosure expands and collapses without changing feature state
     await wrapper.setProps({ features: [...fixture.view.queryFeatures] });
     await flushPromises();
 
-    const toggle = wrapper.get('button[aria-expanded]');
+    const toggle = wrapper.get('button[aria-expanded]:not([aria-haspopup])');
 
     expect(toggle.text()).toBe(`alle Merkmale (${fixture.view.queryFeatures.length})`);
     expect(toggle.attributes('aria-expanded')).toBe('false');
@@ -725,8 +723,8 @@ it('G1.4 feature disclosure expands and collapses without changing feature state
 it('loading configuration and recalculating results have distinct status texts', async () => {
     const { wrapper } = mountComponent(DSimilarityStatusBar, { warnings: [], status: 'loading' });
 
-    expect(wrapper.get('[role="status"]').text()).toBe('Wird geladen …');
+    expect(wrapper.get('[role="status"]').text()).toBe('Ähnliche Patienten werden gesucht …');
     await wrapper.setProps({ status: 'requerying' });
-    expect(wrapper.get('[role="status"]').text()).toBe('Wird berechnet …');
+    expect(wrapper.get('[role="status"]').text()).toBe('Ergebnis wird aktualisiert …');
     wrapper.unmount();
 });

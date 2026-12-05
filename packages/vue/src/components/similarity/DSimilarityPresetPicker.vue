@@ -6,7 +6,8 @@ import { VCButton } from '@vuecs/button';
 defineProps<{
     descriptor: MetricDescriptor,
     value: string,
-    customised?: boolean
+    customised?: boolean,
+    parametersCustomised?: boolean
 }>();
 
 const emit = defineEmits<{ 'update:value': [id: string] }>();
@@ -32,11 +33,16 @@ const emit = defineEmits<{ 'update:value': [id: string] }>();
                 name="fa6-solid:check"
                 aria-hidden="true"
             />
-            {{ preset.label }}
+            {{ preset.label }}{{ (parametersCustomised ?? customised) && value === preset.id ? ' (angepasst)' : '' }}
         </VCButton>
-        <span
+        <VCButton
             v-if="customised"
-            class="rounded-full border border-border px-2 text-sm"
-        >angepasst</span>
+            color="neutral"
+            variant="soft"
+            size="xs"
+            @click="emit('update:value', value)"
+        >
+            ↺ Auf Vorgabe zurücksetzen
+        </VCButton>
     </div>
 </template>

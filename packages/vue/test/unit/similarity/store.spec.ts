@@ -73,7 +73,7 @@ describe.each(cases)('G1.8 store $name', (fixture) => {
         await store.setParameter(weight.id, 1);
         expect(api.search).toHaveBeenCalledTimes(1);
         expect(store.result.value!.results).toEqual(rerank(fixture.result.pool!, store.profile.value!, fixture.descriptor, aggregator));
-        expect(store.requeryReason.value).toBe('lokal neu sortiert');
+        expect(store.requeryReason.value).toBe('Reihenfolge aktualisiert');
         decision.mockReturnValue(true);
         await store.setParameter(weight.id, 2);
         expect(api.search).toHaveBeenCalledTimes(2);
@@ -230,7 +230,7 @@ it('G1.4 refuses too many MUST, G1.13 blocks constraints and hidden changes', as
     const before = api.search.mock.calls.length;
 
     await store.setFeatureState(features[0].id, 'MUST');
-    expect(store.message.value).toContain('Pflichtmerkmale'); expect(api.search).toHaveBeenCalledTimes(before);
+    expect(store.message.value).toContain('Merkmale'); expect(api.search).toHaveBeenCalledTimes(before);
     await store.setFeatureState(features[0].id, 'IGNORE');
     expect(api.search).toHaveBeenCalledTimes(before + 1);
 

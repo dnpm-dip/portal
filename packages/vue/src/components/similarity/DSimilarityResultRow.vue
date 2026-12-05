@@ -26,20 +26,40 @@ const modalities = computed(() => props.descriptor.modalities.map((m, i) => ({
     i,
     score: props.row.modalities.find((s) => s.modality === m.id),
 })));
+const weighted = computed(() => props.row.modalities.filter((m) => (m.w ?? m.step ?? 0) > 0));
+function numberText(value: number, digits = 2) {
+    return value.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
 function scoreText(score: number) {
-    return props.descriptor.modalityScale.kind === 'PERCENTILE' ? `${score.toFixed(1)} %` : score.toFixed(3);
+    return props.descriptor.modalityScale.kind === 'PERCENTILE' ? `${numberText(score, 1)} %` : numberText(score);
+}
+function modalityTitle(score: CompactRow['modalities'][number] | undefined) {
+    if (score?.w === 0 || score?.step === 0) {
+        return 'Gewicht „aus“: zählt nicht für die Reihenfolge';
+    }
+
+    if (!score?.assessable) {
+        return 'nicht vergleichbar: Angaben fehlen bei einem der beiden Patienten';
+    }
+
+    return `Beitrag zur Reihenfolge: ${score.contribution === null ? '–' : numberText(score.contribution)}`;
 }
 </script>
 <template>
-    <article class="similarity-row entity-card min-w-0 space-y-1 px-2 py-1">
+    <article
+        class="similarity-row entity-card min-w-0 px-2 py-1"
+        :data-score="row.S"
+        :title="`Rangwert ${numberText(row.S)}`"
+    >
         <div class="flex flex-wrap items-center gap-2">
             <span class="text-fg-muted">{{ row.rank }}.</span>
             <DSimilarityLabel :label="label" />
             <span
-                v-if="label && label.rank >= descriptor.hitMinRank"
-                class="text-sm"
-            >Treffer</span>
-            <span class="text-sm">Gesamt: {{ row.S.toFixed(3) }}<span v-if="row.C !== null"> · Abdeckung: {{ row.C.toFixed(3) }}</span></span>
+                v-if="row.C !== null && row.C < 1"
+                class="text-xs text-fg-muted"
+            >
+                vergleichbar in {{ weighted.filter((m) => m.assessable).length }} von {{ weighted.length }} gewichteten Bereichen
+            </span>
             <VCButton
                 color="neutral"
                 variant="soft"
@@ -61,48 +81,45 @@ function scoreText(score: number) {
         </div>
         <div
             v-if="modalities.length"
-            class="grid auto-cols-fr grid-flow-col gap-2"
+            class="flex flex-wrap gap-2 sm:grid sm:auto-cols-fr sm:grid-flow-col"
         >
             <div
                 v-for="modality in modalities"
                 :key="modality.id"
-                class="min-w-0 truncate text-xs"
+                class="min-w-0 text-xs"
+                :class="{ 'text-fg-muted': modality.score?.w === 0 || modality.score?.step === 0 }"
+                :title="modalityTitle(modality.score)"
                 :style="{ '--similarity-color': similarityColor(modality.i) }"
             >
-                <span class="inline-block max-w-full truncate align-bottom">
-                    <VCIcon :name="similarityIcon(modality.icon)" /> {{ modality.label }}:
-                </span>
-                <span
-                    v-if="!modality.score?.assessable"
-                    class="similarity-hatched"
-                >nicht vergleichbar</span>
-                <span v-else-if="modality.score.s === null">nicht bewertet</span>
-                <template v-else-if="descriptor.modalityScale.kind !== 'NONE'">
-                    <span>{{ scoreText(modality.score.s) }}</span>
-                    <div class="h-2 rounded bg-bg-muted">
-                        <div
-                            class="h-2 rounded"
-                            data-score-bar
-                            :style="{ width: `${modality.score.s * (descriptor.modalityScale.kind === 'UNIT_INTERVAL' ? 100 : 1)}%`,
-                                      background: similarityColor(modality.i) }"
-                        />
-                    </div>
-                </template>
-                <span
-                    v-if="modality.score?.contribution !== null &&
-                        modality.score?.contribution !== undefined"
-                    class="sr-only"
-                > · Beitrag: {{ modality.score.contribution.toFixed(3) }}</span>
+                <div class="modality-caption">
+                    <span class="min-w-0 truncate">
+                        <VCIcon :name="similarityIcon(modality.icon)" /> {{ modality.label }}
+                    </span>
+                    <span
+                        v-if="modality.score?.w === 0 || modality.score?.step === 0"
+                        class="modality-value"
+                    >nicht gewichtet</span>
+                    <span
+                        v-else-if="!modality.score?.assessable"
+                        class="similarity-hatched modality-value text-fg-muted"
+                    >–</span>
+                    <span v-else-if="modality.score.s === null">–</span>
+                    <span
+                        v-else-if="descriptor.modalityScale.kind !== 'NONE'"
+                        class="modality-value"
+                    >{{ scoreText(modality.score.s) }}</span>
+                </div>
                 <div
-                    v-if="modality.score?.contribution !== null && modality.score?.contribution !== undefined"
-                    class="h-1 rounded bg-bg-muted"
-                    role="img"
-                    :aria-label="`Beitrag zum Gesamtwert: ${modality.score.contribution.toFixed(3)}`"
-                    :title="`Beitrag: ${modality.score.contribution.toFixed(3)}`"
+                    v-if="modality.score?.assessable && modality.score.s !== null &&
+                        descriptor.modalityScale.kind !== 'NONE'"
+                    class="hidden h-2 rounded bg-bg-muted sm:block"
                 >
                     <div
-                        class="h-1 rounded"
-                        :style="{ width: `${modality.score.contribution * 100}%`, background: similarityColor(modality.i) }"
+                        class="h-2 rounded"
+                        data-score-bar
+                        :style="{ width: `${modality.score.s * (descriptor.modalityScale.kind === 'UNIT_INTERVAL' ? 100 : 1)}%`,
+                                  background: modality.score.w === 0 || modality.score.step === 0 ?
+                                      'var(--vc-color-border)' : similarityColor(modality.i) }"
                     />
                 </div>
             </div>
@@ -117,7 +134,14 @@ function scoreText(score: number) {
     </article>
 </template>
 <style scoped>
-.similarity-row { padding: 0.375rem 0.5rem; }
+.modality-caption { display: flex; align-items: center; gap: 0.25rem; }
+.modality-value { flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 639px) {
+    .modality-caption { display: block; }
+    .modality-value { display: block; }
+}
+.similarity-row { padding: 0.25rem 0.5rem; }
+.similarity-row :deep(p.text-sm) { font-size: 0.75rem; line-height: 1rem; }
 .similarity-hatched::before {
     content: '';
     display: inline-block;

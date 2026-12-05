@@ -22,7 +22,8 @@ export type Comparison = {
     ranked: EffectiveProfile | null,
     status: ComparisonStatus,
     explained: Row | null,
-    message: string
+    message: string,
+    errorTitle?: string
 };
 
 type StoreData = ReturnType<typeof createSimilarityWorkspaceStore>;

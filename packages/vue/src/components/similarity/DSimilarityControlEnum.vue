@@ -49,7 +49,7 @@ function keyboard(event: KeyboardEvent, index: number) {
             {{ spec.label }}
         </legend>
         <div
-            :class="spec.ordered ? 'flex flex-col gap-1' : 'flex flex-wrap gap-1'"
+            class="flex flex-wrap gap-1"
             :role="spec.ordered ? 'radiogroup' : 'group'"
             :aria-label="spec.label"
         >
@@ -57,7 +57,7 @@ function keyboard(event: KeyboardEvent, index: number) {
                 v-for="(option, index) in spec.options"
                 :key="index"
                 type="button"
-                class="rounded-full border border-border px-2 py-1 text-sm"
+                class="rounded-full border border-border px-2 py-1 text-sm whitespace-nowrap"
                 :class="{ 'bg-primary-500/10 font-semibold': similarityJsonEqual(value, option.value) }"
                 :role="spec.ordered ? 'radio' : undefined"
                 :aria-checked="spec.ordered ? similarityJsonEqual(value, option.value) : undefined"

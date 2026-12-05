@@ -126,7 +126,7 @@ describe.each(cases)('G1.8/G1.17 comparison $name', (fixture) => {
 
         await store.openComparison(row);
         expect(store.comparison.value?.status).toBe('error');
-        expect(store.comparison.value?.message).toBe(failure === 'contract' ? 'Inkompatibler Vertrag' : `Laden des Vergleichs fehlgeschlagen${failure === 500 ? ' (HTTP 500)' : ''}.`);
+        expect(store.comparison.value?.message).toBe(failure === 'contract' ? 'Portal und Server passen nicht zusammen. Bitte den Support informieren.' : 'Der Vergleich konnte nicht geladen werden.');
         expect(store.status.value).toBe('current');
         expect(store.message.value).toBe('Workspace message');
     });
@@ -227,7 +227,7 @@ describe.each(cases)('G1.8/G1.17 comparison $name', (fixture) => {
             await store.openComparison(second);
             expect(store.comparison.value?.row.patientId).toBe(second.patientId);
             expect(store.comparison.value?.status).toBe('error');
-            expect(store.comparison.value?.message).toContain('Laden des Vergleichs fehlgeschlagen');
+            expect(store.comparison.value?.message).toContain('Der Vergleich konnte nicht geladen werden.');
             expect(previous.status).toBe('loading');
             held.resolve(response); await opening;
             expect(store.comparison.value?.row.patientId).toBe(second.patientId);

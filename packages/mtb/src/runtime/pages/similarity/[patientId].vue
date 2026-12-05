@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { VCAlert } from '@vuecs/elements';
+import { VCButton } from '@vuecs/button';
 import { DSimilarityWorkspace, PageMetaKey, useSimilarityWorkspaceStore } from '@dnpm-dip/vue';
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute } from '#app';
 import { definePageMeta } from '#imports';
 import { injectHTTPClient } from '../../core/http-client';
@@ -18,6 +20,7 @@ const api = injectHTTPClient().similarity;
 const store = useSimilarityWorkspaceStore();
 const route = useRoute();
 const available = ref<boolean | null>(null);
+const backLink = computed(() => typeof route.query?.from === 'string' && route.query?.from.startsWith('/mtb/query/') ? route.query?.from : '/mtb');
 
 onMounted(async () => {
     await store.ensureConfig(api, 'MTB');
@@ -30,6 +33,8 @@ onMounted(async () => {
         :api="api"
         use-case="MTB"
         :patient-id="String(route.params.patientId)"
+        subtitle="Molekulares Tumorboard"
+        :back-link="backLink"
     >
         <template #patient="{ summary, variant }">
             <MSimilarityPatientSummary
@@ -55,9 +60,24 @@ onMounted(async () => {
         v-else
         role="status"
     >
-        <h1>{{ available === false ? 'Funktion nicht verfügbar' : 'Ähnliche Patienten' }}</h1>
+        <h1>Ähnliche Patienten</h1>
+        <VCAlert
+            v-if="available === false"
+            role="presentation"
+        >
+            <p>Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.</p>
+            <VCButton
+                as="a"
+                :href="backLink"
+                color="neutral"
+                variant="soft"
+                size="sm"
+            >
+                ← Zum Patienten
+            </VCButton>
+        </VCAlert>
         <p v-if="available !== false">
-            Wird geladen …
+            Ähnliche Patienten werden gesucht …
         </p>
     </main>
 </template>

@@ -77,7 +77,7 @@ describe.each(cases)('G1.7/G1.16 comparison dialog $name', (fixture) => {
         expect(live.text()).toBe('Vergleich geladen');
         expect(wrapper.get('[aria-busy]').attributes('aria-busy')).toBe('false');
 
-        for (const [status, message] of [['error', 'Laden des Vergleichs fehlgeschlagen (HTTP 500).'], ['stale', stale]] as const) {
+        for (const [status, message] of [['error', 'Der Vergleich konnte nicht geladen werden.'], ['stale', stale]] as const) {
             await wrapper.setProps({
                 comparison: {
                     ...comparison,
@@ -87,6 +87,7 @@ describe.each(cases)('G1.7/G1.16 comparison dialog $name', (fixture) => {
                 },
             });
             await flushPromises();
+            expect(wrapper.findAll('[role=status]')).toHaveLength(1);
             expect(wrapper.get('[role=status]').element).toBe(live.element);
             expect(live.text()).toBe(message);
         }
@@ -179,7 +180,7 @@ describe.each(cases)('G1.7/G1.16 comparison dialog $name', (fixture) => {
             const dialog = wrapper.getComponent(DSimilarityCompare);
 
             expect(dialog.props('comparison').row).toEqual(fixture.result.results[0]);
-            expect(dialog.get('[role=dialog]').text()).toContain('Laden des Vergleichs fehlgeschlagen');
+            expect(dialog.get('[role=dialog]').text()).toContain('Der Vergleich konnte nicht geladen werden.');
             expect(dialog.text()).toContain('Erneut versuchen');
             expect(api.explain).not.toHaveBeenCalled();
         } finally {
@@ -223,7 +224,7 @@ describe.each(cases)('G1.7/G1.16 comparison dialog $name', (fixture) => {
         expect(wrapper.find('[role=dialog]').exists()).toBe(false);
         wrapper.unmount(); root.remove();
     });
-    it('Neu suchen sends one search, closes and focuses the result list', async () => {
+    it('P2-8 Neu suchen sends one search, closes and focuses the result list', async () => {
         const { api } = apiFor(fixture);
 
         api.explain.mockRejectedValueOnce({ status: 404 });
@@ -388,6 +389,6 @@ it('renders a pool entrant with chips, summary and bars after a real weight rais
     expect(row).toBeDefined();
     expect(row.text()).toContain('Pool entrant chip');
     expect(row.text()).toContain(JSON.stringify(entrant.summary));
-    expect(row.findAll('[data-score-bar]')).toHaveLength(descriptor.modalities.length);
-    expect(row.findAll('[role=img]')).toHaveLength(descriptor.modalities.length);
+    expect(row.findAll('[data-score-bar]')).toHaveLength(row.props('row').modalities.filter((m) => m.assessable && m.s !== null).length);
+    expect(row.findAll('[role=img]')).toHaveLength(0);
 });

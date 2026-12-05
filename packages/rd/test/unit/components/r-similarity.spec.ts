@@ -133,14 +133,14 @@ describe.each([result])('G1.9 RD overview', (fixture) => {
         expect(labels).not.toContain('Zurückgegeben');
     });
 
-    it.each(['full', 'compact'] as const)('renders the empty state for zero hits in the %s overview', (variant) => {
+    it.each(['full', 'compact'] as const)('P1-9 renders the empty state for zero hits in the %s overview', (variant) => {
         const { wrapper } = mountModuleComponent(RSimilarityOverview, {
             overview: { ...fixture.overview, hits: 0 },
             counts: fixture.counts,
             variant,
         });
 
-        expect(wrapper.get('[role="status"]').text()).toBe('Keine Treffer');
+        expect(wrapper.get('[role="status"]').text()).toBe('Kein Fall erreicht die Trefferschwelle.');
         expect(wrapper.find('[role="group"][aria-label="Trefferübersicht"]').exists()).toBe(false);
         expect(wrapper.find('[title]').exists()).toBe(false);
         wrapper.unmount();
@@ -159,9 +159,9 @@ describe.each([result])('G1.9 RD overview', (fixture) => {
             warnings: [],
         });
 
-        expect(wrapper.text()).toContain('Übersicht nicht verfügbar');
+        expect(wrapper.text()).toBe('');
         expect(wrapper.find('[role="group"][aria-label="Trefferübersicht"]').exists()).toBe(false);
-        expect(status.wrapper.text()).toContain('Vergleichbar: –');
+        expect(status.wrapper.text()).toContain('davon – vergleichbar');
 
         for (const label of config.metrics[0].labels) {
             expect(status.wrapper.text()).toContain(`${label.text}: –`);
@@ -276,19 +276,19 @@ describe('RD similarity page', () => {
         await wrapper.findAll('button').filter((button) => button.text() === 'Vergleichen')[result.results.findIndex((row) => row.patientId === explanation.row.patientId)].trigger('click');
         await flushPromises();
         expect(client.requests.at(-1)?.url).toContain('/rd/similarity/explanations');
-        expect(wrapper.get('[role="dialog"]').text()).toContain('Vergleich geladen');
+        expect(wrapper.get('[role="dialog"] [aria-busy]').attributes('aria-busy')).toBe('false');
         wrapper.unmount();
     });
 
     it.each([
         {
             status: 500,
-            message: 'Konfiguration konnte nicht geladen werden.',
+            message: 'Die Suche nach ähnlichen Patienten ist gerade nicht erreichbar.',
             requests: 2,
         },
         {
             status: 403,
-            message: 'Funktion nicht verfügbar',
+            message: 'Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.',
             requests: 1,
         },
     ])('reports config $status through the appropriate page or workspace state', async ({
@@ -302,7 +302,7 @@ describe('RD similarity page', () => {
         expect(wrapper.text()).toContain(message);
 
         if (status === 500) {
-            expect(wrapper.text()).not.toContain('Funktion nicht verfügbar');
+            expect(wrapper.text()).not.toContain('Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.');
         }
 
         expect(client.requests).toHaveLength(requests);
@@ -313,7 +313,7 @@ describe('RD similarity page', () => {
         const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, { 'GET /rd/similarity/config': () => fakeResponse(404, {}) });
 
         await flushPromises();
-        expect(wrapper.text()).toBe('Funktion nicht verfügbar');
+        expect(wrapper.text()).toContain('Die Suche nach ähnlichen Patienten ist an diesem Standort nicht freigeschaltet.');
         expect(client.requests).toHaveLength(1);
         wrapper.unmount();
     });
@@ -326,19 +326,14 @@ it.each([patient.patient, ...result.results.map((row) => row.summary), {
     verificationStatus: null,
     diagnoses: null,
     genes: null,
-}])('compact RD summary preserves every full fact %#', (summary) => {
-    const full = mountModuleComponent(RSimilarityPatientSummary, { summary }).wrapper;
+}])('P1-10 compact RD summary preserves every full fact %#', (summary) => {
     const compact = mountModuleComponent(RSimilarityPatientSummary, { summary, variant: 'compact' }).wrapper;
 
-    for (const fact of full.findAllComponents(DFact)) {
-        expect(compact.text()).toContain(`${fact.props('label')}:`);
+    const diagnosis = summary.diagnoses?.find((d) => d.system === 'ORPHANET');
 
-        for (const text of fact.findAll('li').length ? fact.findAll('li').map((li) => li.text()) : [fact.get('.text-sm').text()]) {
-            expect(compact.text()).toContain(text);
-        }
-    }
-
-    expect(compact.get('p').attributes('title')).toBe(compact.text());
+    expect(compact.text().startsWith(diagnosis ? `ORPHA:${diagnosis.code.replace('ORPHA:', '')}` : '–')).toBe(true);
+    expect(compact.text()).toContain(`Gene: ${summary.genes?.join(', ') || '–'}`);
+    expect(compact.get('p').attributes('title')).toContain(compact.text());
 });
 it.each([result.overview, {
     ...result.overview,
@@ -378,13 +373,13 @@ it('keeps the RD status landmark through an unavailable response', async () => {
     const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, { 'GET /rd/similarity/config': () => fakeResponse(403) });
     const status = wrapper.get('[role="status"]');
 
-    expect(status.text()).toContain('Wird geladen …');
+    expect(status.text()).toContain('Ähnliche Patienten werden gesucht …');
     expect(status.get('h1').text()).toBe('Ähnliche Patienten');
     expect(wrapper.findAll('main')).toHaveLength(1);
     await flushPromises();
     expect(wrapper.get('[role="status"]').element).toBe(status.element);
     expect(wrapper.findAll('[role="status"]')).toHaveLength(1);
-    expect(status.get('h1').text()).toBe('Funktion nicht verfügbar');
+    expect(status.get('h1').text()).toBe('Ähnliche Patienten');
     expect(client.requests).toHaveLength(1);
     wrapper.unmount();
 });

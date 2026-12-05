@@ -7,10 +7,10 @@ const props = defineProps<{
     nested?: boolean
 }>();
 function feature(ref: { display: string, code: string | null } | null) {
-    return ref ? `${ref.display}${ref.code !== null ? ` (${ref.code})` : ''}` : '–';
+    return ref ? `${ref.display}${ref.code !== null && ref.code !== ref.display ? ` (${ref.code})` : ''}` : '–';
 }
 function score(value: number | null) {
-    return value !== null ? `Wert: ${value.toFixed(3)}` : '';
+    return value !== null ? `Teilwert ${value.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '';
 }
 const oneSided = computed(() => props.explanation.matches.filter((m) => !m.query || !m.candidate));
 const collections = computed(() => [
@@ -18,18 +18,21 @@ const collections = computed(() => [
         group: m.group,
         tone: m.relation?.tone ?? 'NONE',
         text: `${feature(m.query)} / ${feature(m.candidate)}${m.relation ? ` · ${m.relation.text}` : ''}`,
-        detail: [m.query?.detail, m.candidate?.detail, score(m.score), m.relation?.level !== null && m.relation?.level !== undefined ? `Stufe ${m.relation.level}` : ''].filter(Boolean).join(' / '),
+        title: [score(m.score), m.relation?.level !== null && m.relation?.level !== undefined ? `Vergleichsstufe ${m.relation.level}` : ''].filter(Boolean).join(' · '),
+        detail: [m.query?.detail, m.candidate?.detail].filter(Boolean).join(' / '),
     })),
     props.explanation.facts.map((f) => ({
         group: f.group,
         tone: 'NONE',
         text: `${f.label}: ${f.query?.display ?? '–'} / ${f.candidate?.display ?? '–'}`,
-        detail: [score(f.score), f.used === false ? '(nicht gewertet)' : ''].filter(Boolean).join(' · '),
+        title: score(f.score),
+        detail: [f.used === false ? '(nicht gewertet)' : ''].filter(Boolean).join(' · '),
     })),
     props.explanation.notes.map((n) => ({
         group: n.group,
         tone: n.tone,
         text: n.text,
+        title: '',
         detail: '',
     })),
 ]);
@@ -74,6 +77,7 @@ function marker(tone: string) {
                 <span
                     class="block text-sm"
                     :data-tone="item.tone"
+                    :title="item.title"
                 >
                     {{ marker(item.tone) }}{{ item.text }} <span
                         v-if="item.detail"
@@ -81,15 +85,31 @@ function marker(tone: string) {
                     >{{ item.detail }}</span>
                 </span>
             </template>
-            <details v-if="collection === 0 && !nested && oneSided.length">
-                <summary class="cursor-pointer text-sm">
-                    nur bei einem Patienten: {{ oneSided.length }}
-                </summary>
-                <DSimilarityGenericExplanation
-                    :explanation="{ matches: oneSided, facts: [], notes: [], extra: null }"
-                    nested
-                />
-            </details>
+            <template v-if="collection === 0 && !nested">
+                <details
+                    v-for="side in (['query', 'candidate'] as const).filter((side) => oneSided.some((m) => m[side]))"
+                    :key="side"
+                    :open="oneSided.length <= 5"
+                >
+                    <summary class="cursor-pointer text-sm">
+                        {{ side === 'query' ? 'Nur beim Indexpatienten' : 'Nur beim Vergleichsfall' }} ({{ oneSided.filter((m) => m[side]).length }})
+                    </summary>
+                    <template
+                        v-for="(match, index) in oneSided.filter((m) => m[side])"
+                        :key="index"
+                    >
+                        <h4
+                            v-if="match.group && (index === 0 || match.group !== oneSided.filter((m) => m[side])[index - 1]?.group)"
+                            class="section-label"
+                        >
+                            {{ match.group }}
+                        </h4>
+                        <p class="text-sm">
+                            {{ feature(match[side]) }}
+                        </p>
+                    </template>
+                </details>
+            </template>
         </template>
     </div>
 </template>
