@@ -1037,7 +1037,15 @@ describe('SimilarityWorkspaceStore', () => {
             store,
             api,
             fixture,
+            cfg,
         } = setup(1);
+        const hidden = {
+            ...cfg.metrics[0].parameters[0],
+            id: 'internal.option',
+            visibility: 'HIDDEN' as const,
+        };
+
+        cfg.metrics[0].parameters.push(hidden);
 
         await store.load(api, 'RD', fixture.view.patientId);
 
@@ -1053,8 +1061,6 @@ describe('SimilarityWorkspaceStore', () => {
         expect(api.search).toHaveBeenCalledTimes(before);
         await store.setFeatureState(features[0].id, 'IGNORE');
         expect(api.search).toHaveBeenCalledTimes(before + 1);
-
-        const hidden = fixture.descriptor.parameters.find((p) => p.visibility === 'HIDDEN')!;
 
         await store.setParameter(hidden.id, 'changed');
         expect(api.search).toHaveBeenCalledTimes(before + 1);

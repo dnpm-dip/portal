@@ -89,7 +89,7 @@ const searched = computed(() => {
             </p>
             <p
                 v-else-if="reason"
-                class="col-start-1 row-start-3 min-w-0 whitespace-normal sm:col-start-2 sm:row-start-2"
+                class="col-start-1 row-start-3 min-w-0 truncate sm:col-start-2 sm:row-start-2"
                 :title="reason"
             >
                 {{ reason }}

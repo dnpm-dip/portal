@@ -41,6 +41,8 @@ describe('DSimilarityStatusBar', () => {
         expect(wrapper.text()).not.toContain('davon');
         expect(wrapper.text().replace(reason, '')).not.toContain('–');
         expect(wrapper.get('[aria-live=polite]').text()).toContain(reason);
+        expect(wrapper.get('[title]').attributes('title')).toBe(reason);
+        expect(wrapper.get('[title]').text()).toBe(reason);
         expect(wrapper.findAll('[data-tone]')).toHaveLength(0);
         await wrapper.setProps({
             counts: {

@@ -43,6 +43,13 @@ describe('DSimilarityResultList', () => {
         const missing = sample.descriptor.modalities[1].label;
 
         expect(wrapper.text()).toContain(`nicht gewichtet: ${off}`);
+
+        const unweighted = wrapper.get('[title^="nicht gewichtet:"]');
+
+        expect(unweighted.text()).toBe(unweighted.attributes('title'));
+        expect(unweighted.text()).toContain(off);
+        expect(unweighted.text()).not.toContain('nicht vergleichbar');
+        expect(wrapper.text()).toContain('nicht vergleichbar');
         expect(wrapper.get('article').text()).not.toContain(`${off}:`);
         expect(wrapper.get('article').text()).toContain(`${missing}: nicht vergleichbar`);
     });

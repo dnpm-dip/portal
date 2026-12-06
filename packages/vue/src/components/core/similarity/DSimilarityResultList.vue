@@ -75,22 +75,23 @@ const emit = defineEmits<{ compare : [row : CompactRow] }>();
                 class="sticky top-14 z-10 hidden grid-cols-[2rem_var(--label-col)_minmax(0,1fr)_auto]
                        gap-x-2 border-b border-border bg-bg px-3 py-1 sm:grid"
             >
-                <div class="col-span-3 col-start-2 flex flex-wrap items-center gap-x-3 text-xs leading-4">
+                <div class="col-span-3 col-start-2 flex min-w-0 flex-wrap items-center gap-x-3 text-xs leading-4 xl:flex-nowrap">
                     <span
                         v-for="modality in heads"
                         :key="modality.id"
-                        class="w-24 hyphens-auto font-semibold"
+                        class="w-24 shrink-0 hyphens-auto font-semibold"
                     ><VCIcon
                         :name="similarityIcon(modality.icon)"
                         aria-hidden="true"
                     /> {{ modality.label }}</span>
                     <span
                         v-if="unweighted"
-                        class="text-fg-muted"
+                        class="min-w-0 text-fg-muted xl:truncate"
+                        :title="`nicht gewichtet: ${unweighted}`"
                     >nicht gewichtet: {{ unweighted }}</span>
                     <span
                         v-if="notComparable"
-                        class="text-fg-muted"
+                        class="shrink-0 whitespace-nowrap text-fg-muted"
                     ><span
                         class="inline-block h-2 w-3 bg-[repeating-linear-gradient(135deg,transparent_0_3px,var(--vc-color-fg-muted)_3px_5px)]"
                         aria-hidden="true"
