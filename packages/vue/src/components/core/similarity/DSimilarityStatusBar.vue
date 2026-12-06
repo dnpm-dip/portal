@@ -41,7 +41,7 @@ const searched = computed(() => {
             <div class="col-span-full flex flex-wrap items-center gap-x-2 gap-y-1 xl:flex-nowrap">
                 <p
                     v-if="counts"
-                    class="min-w-0 flex-1 hyphens-none xl:flex xl:items-center xl:gap-1"
+                    class="min-w-0 flex-[1_1_16rem] hyphens-none xl:flex xl:items-center xl:gap-1"
                 >
                     <span
                         v-if="searched"
