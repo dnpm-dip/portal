@@ -44,7 +44,6 @@
    reskin the entire UI without touching component class strings.
    ------------------------------------------------------------------ */
 @layer base {
-    /* Similarity modalities use the shared semantic palette, with icons and labels identifying each modality. */
     /*
      * DNPM DIP chrome + brand tokens. Two shapes:
      *
@@ -61,7 +60,6 @@
      *      used as text/accent colors on chrome surfaces.
      */
     :root {
-
         /* Chrome — surface bands + alias-light text/border. The dark
            bands (elevated/nested, shared by both modes) are slates mixed
            from the brand anchor, so the chrome family derives from the
@@ -156,7 +154,6 @@
      *      content surface pairs with the chrome as a gentle tonal step.
      */
     .dark {
-
         /* Lighten the primary anchor for dark so the graphite ladder reads on
            the dark surface (chrome bands stay dark — #1E232A-dominated). */
         --dnpm-brand-slate:          #C7CCD4;
