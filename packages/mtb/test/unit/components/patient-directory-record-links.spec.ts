@@ -1,5 +1,8 @@
 import { DSimilarityEntryButton } from '@dnpm-dip/vue';
 import { fakeResponse } from '@dnpm-dip/http-kit/testing';
+import { VCNavItems } from '@vuecs/navigation';
+import { mountComponent } from '@dnpm-dip/vue/testing';
+import { createMemoryHistory, createRouter } from 'vue-router';
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils';
 import { 
     Suspense, 
@@ -82,6 +85,36 @@ it.each(cases)('keeps the record return destination from setup for %s', async (f
     const returnTo = `/mtb/query/query/patients/PSN%2FA${  accepted ? `?from=${encodeURIComponent(accepted)}` : ''}`;
 
     expect(wrapper.getComponent(DSimilarityEntryButton).props('returnTo')).toBe(returnTo);
+
+    const tabs = wrapper.getComponent(VCNavItems).props('data')!;
+
+    expect(tabs.length).toBeGreaterThan(1);
+
+    for (const tab of tabs) {
+        expect(tab.url).toBe(`${tab.activeMatch}${accepted ? `?from=${encodeURIComponent(accepted)}` : ''}`);
+        expect(tab.activeMatch).not.toContain('?');
+
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }],
+        });
+
+        await router.push(tab.activeMatch!);
+
+        const { wrapper: navigation } = mountComponent(VCNavItems, { data: tabs }, {}, {
+            onApp: (app) => {
+                app.use(router); 
+            }, 
+        });
+
+        await flushPromises();
+
+        const active = navigation.findAll('a[data-active]');
+
+        expect(active).toHaveLength(1);
+        expect(active[0]!.attributes('href')).toBe(tab.url);
+    }
+
     expect(wrapper.findAll('a').find((node) => node.text() === 'Ähnliche Patienten')!.attributes('href'))
         .toBe(`/mtb/similarity/PSN%2FA?from=${encodeURIComponent(returnTo)}`);
     route.query = { from: undefined };
@@ -95,6 +128,10 @@ it.each(cases)('uses the accepted directory destination on record load failure f
     vi.spyOn(nuxt, 'useRoute').mockReturnValue({ params: { patientId: 'patient' }, query: { from } } as never);
     nuxt.navigateTo.mockClear();
 
+    const runWithContext = vi.fn((fn: () => unknown) => fn());
+
+    vi.spyOn(nuxt, 'useNuxtApp').mockReturnValue({ runWithContext } as never);
+
     let failure: unknown;
     const Subject = createRecordWrapper((error) => {
         failure = error;
@@ -104,4 +141,5 @@ it.each(cases)('uses the accepted directory destination on record load failure f
     await flushPromises();
     expect(nuxt.navigateTo).toHaveBeenCalledWith(accepted ?? { path: '/mtb/query/query/patients' });
     expect(failure).toBeInstanceOf(Error);
+    expect(runWithContext).toHaveBeenCalledOnce();
 });

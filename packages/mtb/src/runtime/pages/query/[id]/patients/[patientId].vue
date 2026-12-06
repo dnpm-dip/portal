@@ -14,6 +14,7 @@ import type { NavigationItem } from '@vuecs/navigation';
 import {
     createError, 
     navigateTo, 
+    useNuxtApp,
     useRoute,
 } from '#app';
 import { injectHTTPClient } from '../../../../core/http-client';
@@ -34,6 +35,7 @@ export default defineComponent({
     },
 
     async setup(props) {
+        const nuxtApp = useNuxtApp();
         const NuxtLink = resolveComponent('NuxtLink');
         const api = injectHTTPClient();
         const route = useRoute();
@@ -54,6 +56,7 @@ export default defineComponent({
 
         const backLink = directoryFrom ?? `/mtb/query/${props.entity.id}/patients`;
         const backLabel = directoryFrom ? 'Zu den eigenen Fällen' : 'Zu den Patienten';
+        const directorySuffix = directoryFrom ? `?from=${encodeURIComponent(directoryFrom)}` : '';
 
         const entity = ref<null | PatientRecord>(null);
 
@@ -66,7 +69,7 @@ export default defineComponent({
         try {
             entity.value = await api.query.getPatientRecord(props.entity.id, route.params.patientId);
         } catch {
-            await navigateTo(directoryFrom ?? { path: `/mtb/query/${props.entity.id}/patients` });
+            await nuxtApp.runWithContext(() => navigateTo(directoryFrom ?? { path: `/mtb/query/${props.entity.id}/patients` }));
 
             throw createError({});
         }
@@ -77,22 +80,26 @@ export default defineComponent({
                 {
                     name: 'Anamnese',
                     icon: 'fa6-solid:bars',
-                    url: base,
+                    url: `${base}${directorySuffix}`,
+                    activeMatch: base,
                 },
                 {
                     name: 'Diagnostik',
                     icon: 'fa6-solid:stethoscope',
-                    url: `${base}/diagnostics`,
+                    url: `${base}/diagnostics${directorySuffix}`,
+                    activeMatch: `${base}/diagnostics`,
                 },
                 {
                     name: 'Beschlüsse',
                     icon: 'fa6-solid:gavel',
-                    url: `${base}/plans`,
+                    url: `${base}/plans${directorySuffix}`,
+                    activeMatch: `${base}/plans`,
                 },
                 {
                     name: 'Follow-UP',
                     icon: 'fa6-solid:circle-arrow-up',
-                    url: `${base}/follow-up`,
+                    url: `${base}/follow-up${directorySuffix}`,
+                    activeMatch: `${base}/follow-up`,
                 },
             ];
 
@@ -100,7 +107,8 @@ export default defineComponent({
                 items.push({
                     name: 'Metadaten',
                     icon: 'fa6-solid:shield-halved',
-                    url: `${base}/metadata`,
+                    url: `${base}/metadata${directorySuffix}`,
+                    activeMatch: `${base}/metadata`,
                 });
             }
 
@@ -110,8 +118,7 @@ export default defineComponent({
         return {
             backLink,
             backLabel,
-            recordReturnTo: `/mtb/query/${props.entity.id}/patients/${encodeURIComponent(entity.value!.patient.id)}${ 
-                directoryFrom ? `?from=${encodeURIComponent(directoryFrom)}` : ''}`,
+            recordReturnTo: `/mtb/query/${props.entity.id}/patients/${encodeURIComponent(entity.value!.patient.id)}${directorySuffix}`,
             similarity: api.similarity,
             NuxtLink,
             navItems,
