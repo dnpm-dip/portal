@@ -14,6 +14,7 @@ import type { NavigationItem } from '@vuecs/navigation';
 import {
     createError, 
     navigateTo, 
+    useNuxtApp,
     useRoute,
 } from '#app';
 import { injectHTTPClient } from '../../../../core';
@@ -34,6 +35,7 @@ export default defineComponent({
     },
 
     async setup(props) {
+        const nuxtApp = useNuxtApp();
         const NuxtLink = resolveComponent('NuxtLink');
         const api = injectHTTPClient();
         const route = useRoute();
@@ -54,6 +56,7 @@ export default defineComponent({
 
         const backLink = directoryFrom ?? `/rd/query/${props.entity.id}/patients`;
         const backLabel = directoryFrom ? 'Zu den eigenen Fällen' : 'Zu den Patienten';
+        const directorySuffix = directoryFrom ? `?from=${encodeURIComponent(directoryFrom)}` : '';
 
         const entity = ref<PatientRecord | null>(null);
 
@@ -66,7 +69,7 @@ export default defineComponent({
         try {
             entity.value = await api.query.getPatientRecord(props.entity.id, route.params.patientId);
         } catch {
-            await navigateTo(directoryFrom ?? { path: `/rd/query/${props.entity.id}` });
+            await nuxtApp.runWithContext(() => navigateTo(directoryFrom ?? { path: `/rd/query/${props.entity.id}` }));
 
             throw createError({});
         }
@@ -78,12 +81,14 @@ export default defineComponent({
                 {
                     name: 'Überblick', 
                     icon: 'fa6-solid:bars', 
-                    url: base, 
+                    url: `${base}${directorySuffix}`,
+                    activeMatch: base,
                 },
                 {
                     name: 'Diagnostik', 
                     icon: 'fa6-solid:stethoscope', 
-                    url: `${base}/diagnostics`, 
+                    url: `${base}/diagnostics${directorySuffix}`,
+                    activeMatch: `${base}/diagnostics`,
                 },
             ];
         });
@@ -91,8 +96,7 @@ export default defineComponent({
         return {
             backLink,
             backLabel,
-            recordReturnTo: `/rd/query/${props.entity.id}/patients/${encodeURIComponent(entity.value!.patient.id)}${ 
-                directoryFrom ? `?from=${encodeURIComponent(directoryFrom)}` : ''}`,
+            recordReturnTo: `/rd/query/${props.entity.id}/patients/${encodeURIComponent(entity.value!.patient.id)}${directorySuffix}`,
             similarity: api.similarity,
             NuxtLink,
             navItems,

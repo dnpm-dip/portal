@@ -17,15 +17,15 @@ import config from '@similarity-fixtures/rd-config.json';
 
 vi.mock('@authup/client-web-kit', async (importOriginal) => ({
     ...await importOriginal<typeof authup>(),
-    usePermissionCheck: vi.fn(),
+    usePermissionCheckState: vi.fn(),
 }));
 
 enableAutoUnmount(afterEach);
 afterEach(() => vi.restoreAllMocks());
 
-async function setup(directory: boolean, record: boolean) {
-    const permission = vi.mocked(authup.usePermissionCheck)
-        .mockImplementation((ctx) => ref(ctx.name === 'rd_patient_directory_read' ? directory : record));
+async function setup(directory: boolean, record: boolean, settled = ref(true)) {
+    const permission = vi.mocked(authup.usePermissionCheckState)
+        .mockImplementation((ctx) => ({ allowed: ref(ctx.name === 'rd_patient_directory_read' ? directory : record), settled }));
     const router = createRouter({
         history: createMemoryHistory(),
         routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }],
@@ -88,6 +88,24 @@ it.each([[false, true], [true, false], [false, false]])('denies access without b
         [PageMetaKey.NAVIGATION_SIDE_ID]: 'rd-patients',
         [PageMetaKey.REQUIRED_LOGGED_IN]: true,
     });
+});
+
+it('waits for permission settlement without showing denial or loading data', async () => {
+    const settled = ref(false);
+    const {
+        wrapper, 
+        client, 
+        pinia, 
+    } = await setup(true, true, settled);
+
+    expect(wrapper.findComponent(DPatientDirectory).exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('Keine Berechtigung');
+    expect(client.requests).toHaveLength(0);
+    settled.value = true;
+    await flushPromises();
+    expect(wrapper.findComponent(DPatientDirectory).exists()).toBe(true);
+    expect(client.requests.some((request) => request.method === 'POST')).toBe(true);
+    usePatientDirectoryStore(pinia).reset();
 });
 
 it('loads the shared directory and supplies similarity actions with its return destination', async () => {

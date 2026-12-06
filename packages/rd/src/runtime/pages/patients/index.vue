@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { usePermissionCheck } from '@authup/client-web-kit';
+import { usePermissionCheckState } from '@authup/client-web-kit';
 import { DPatientDirectory, DSimilarityEntryButton, PageMetaKey } from '@dnpm-dip/vue';
 import { VCIcon } from '@vuecs/icon';
 import { definePageMeta } from '#imports';
@@ -12,8 +12,8 @@ definePageMeta({
     [PageMetaKey.REQUIRED_LOGGED_IN]: true,
 });
 
-const directoryRead = usePermissionCheck({ name: PermissionName.PATIENT_DIRECTORY_READ });
-const recordRead = usePermissionCheck({ name: PermissionName.PATIENT_RECORD_READ });
+const { allowed: directoryRead, settled: directorySettled } = usePermissionCheckState({ name: PermissionName.PATIENT_DIRECTORY_READ });
+const { allowed: recordRead, settled: recordSettled } = usePermissionCheckState({ name: PermissionName.PATIENT_RECORD_READ });
 const { similarity } = injectHTTPClient();
 </script>
 <template>
@@ -35,6 +35,7 @@ const { similarity } = injectHTTPClient();
             </div>
         </header>
         <DPatientDirectory
+            v-if="directorySettled && recordSettled"
             use-case="rd"
             :has-permission="directoryRead && recordRead"
         >
