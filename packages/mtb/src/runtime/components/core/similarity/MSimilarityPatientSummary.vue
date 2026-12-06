@@ -21,7 +21,6 @@ const candidatePatient = computed(() => {
 const evidence = computed(() => {
     const level = patient.value?.lastRecommendation?.levelOfEvidence;
 
-    // 'undefined' is a grade of LevelOfEvidence.Grading in the MTB model, not a missing value.
     return level === 'undefined' ? null : level;
 });
 function summaryFields(summary : unknown) : Array<[string, string | number | null | undefined]> {
@@ -39,7 +38,7 @@ function summaryFields(summary : unknown) : Array<[string, string | number | nul
         ['Standort', p.managingSite],
         ['Hauptdiagnose', p.mainDiagnosis ? `${p.mainDiagnosis.code} · ${p.mainDiagnosis.display}` : null],
         ['Letzte Empfehlung', p.lastRecommendation ? `${p.lastRecommendation.issuedOn} · ${p.lastRecommendation.medications.map((m) => m.display).join(', ')}` : null],
-        ['Evidenzgrad', p.lastRecommendation?.levelOfEvidence === 'undefined' ? null : p.lastRecommendation?.levelOfEvidence],
+        ['Evidenzgrad', p.lastRecommendation?.levelOfEvidence === 'undefined' ? '' : p.lastRecommendation?.levelOfEvidence],
         ['Bestes Ansprechen', p.bestResponse ? `${p.bestResponse.response.code} · ${p.bestResponse.date}` : null],
     ];
 }
@@ -110,7 +109,7 @@ function parts(value : string | number) {
                 role="rowheader"
                 class="col-span-2 text-xs font-medium text-fg-muted sm:col-span-1"
             ><span
-                v-if="value != null && value === candidateFields[index]?.[1]"
+                v-if="value != null && value !== '' && value === candidateFields[index]?.[1]"
                 class="text-fg-muted"
             ><span aria-hidden="true">= </span><span class="sr-only">gleich </span></span>{{ label }}</span>
             <span
@@ -140,7 +139,7 @@ function parts(value : string | number) {
         <p
             v-if="variant === 'compact'"
             class="line-clamp-2 text-sm font-light sm:line-clamp-none sm:truncate"
-            :title="[compact, ...fields.filter(([, value]) => value != null).map(([label, value]) => `${label}: ${value}`),
+            :title="[compact, ...fields.filter(([, value]) => value != null && value !== '').map(([label, value]) => `${label}: ${value}`),
                      patient.bestResponse?.response.display].filter(Boolean).join(' · ')"
         >
             <template

@@ -66,7 +66,7 @@ describe('MSimilarityPatientSummary', () => {
         }
     });
 
-    it.each(['compact', 'full'] as const)('should treat the undefined evidence code as missing in %s summaries', (variant) => {
+    it.each(['compact', 'full', 'compare'] as const)('should omit the undefined evidence code in %s summaries', (variant) => {
         const summary = {
             ...view.patient,
             lastRecommendation: {
@@ -75,7 +75,11 @@ describe('MSimilarityPatientSummary', () => {
                 levelOfEvidence: 'undefined',
             },
         };
-        const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, { summary, variant });
+        const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, {
+            summary,
+            candidate: summary,
+            variant,
+        });
 
         expect(wrapper.text()).not.toContain('undefined');
         expect(wrapper.text()).toContain('Eribulin');
@@ -83,9 +87,33 @@ describe('MSimilarityPatientSummary', () => {
         if (variant === 'compact') {
             expect(wrapper.get('p').attributes('title')).not.toContain('Evidenzgrad:');
             expect(wrapper.text()).toContain('Empfehlung: Eribulin ·');
+        } else if (variant === 'full') {
+            expect(summaryValues(wrapper).Evidenzgrad).toBe('');
         } else {
-            expect(summaryValues(wrapper).Evidenzgrad).toBe('–');
+            const evidenceRow = wrapper.findAll('[role=row]').find((row) => row.get('[role=rowheader]').text() === 'Evidenzgrad')!;
+
+            expect(evidenceRow.findAll('[role=cell]').map((cell) => cell.text())).toEqual(['', '']);
         }
+
+        expect(wrapper.text()).not.toContain('()');
+    });
+
+    it.each([false, true])('should keep a defined comparison grade when the other grade is undefined (%s)', (candidateMissing) => {
+        const defined = result.results[0].summary;
+        const missing = {
+            ...defined,
+            lastRecommendation: { ...defined.lastRecommendation!, levelOfEvidence: 'undefined' },
+        };
+        const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, {
+            summary: candidateMissing ? defined : missing,
+            candidate: candidateMissing ? missing : defined,
+            variant: 'compare',
+        });
+        const row = wrapper.findAll('[role=row]').find((entry) => entry.get('[role=rowheader]').text() === 'Evidenzgrad')!;
+
+        expect(row.findAll('[role=cell]').map((cell) => cell.text())).toEqual(candidateMissing ? ['m1A', ''] : ['', 'm1A']);
+        expect(row.text()).not.toContain('undefined');
+        expect(row.text()).not.toContain('–');
     });
 
     it.each([view.patient, ...result.results.map((row) => row.summary), ...toy.results.map((row) => row.summary)])('should render contract summary %#', (summary) => {
