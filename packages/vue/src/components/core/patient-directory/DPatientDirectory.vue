@@ -13,7 +13,6 @@ import {
     onBeforeUnmount,
     onMounted,
     ref,
-    useId,
     watch,
 } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -33,6 +32,7 @@ const http = injectHTTPClient();
 const store = usePatientDirectoryStore();
 const tracker = useQuerySessionStore();
 const route = useRoute();
+const routeName = route.name;
 const router = useRouter();
 const api = computed(() => props.api ?? http.query);
 const sorts = ['id', '-id', 'age.value', '-age.value'];
@@ -50,7 +50,7 @@ const noPermission = computed(() => !props.hasPermission || denied.value);
 const empty = computed(() => store.sessions[props.useCase] === null);
 const rows = ref<PatientMatchBase[]>([]);
 const total = ref(0);
-const loading = ref(false);
+const loading = ref(true);
 const listError = ref(false);
 const input = ref('');
 const hit = ref<PatientMatchBase | null>(null);
@@ -60,7 +60,7 @@ const lookupError = ref(false);
 const tooLong = ref(false);
 const panel = ref<HTMLElement>();
 const hitBlock = ref<HTMLElement>();
-const inputId = useId();
+const inputId = `patient-directory-${props.useCase}`;
 let lookupVersion = 0;
 let listVersion = 0;
 let disposed = false;
@@ -95,7 +95,7 @@ function setPage(value: number, order = sort.value) {
 }
 
 async function load() {
-    if (noPermission.value || disposed) {
+    if (noPermission.value || disposed || route.name !== routeName) {
         return;
     }
 
@@ -146,7 +146,7 @@ async function load() {
 
 watch([page, sort, () => props.useCase, () => props.hasPermission], () => {
     void load();
-}, { immediate: true });
+});
 watch(queryId, (value, previous) => {
     if (previous && value && value !== previous) {
         if (loading.value) {
@@ -258,10 +258,13 @@ function onPaste(event: ClipboardEvent) {
 }
 
 onMounted(() => {
+    void load();
+});
+watch(panel, () => {
     if (window.matchMedia('(min-width: 768px)').matches) {
         focusInput();
     }
-});
+}, { once: true, flush: 'post' });
 onBeforeUnmount(() => {
     disposed = true;
     clearResult();
@@ -613,16 +616,19 @@ onBeforeUnmount(() => {
                 >
                     {{ loading ? 'Patienten werden geladen …' : '' }}
                 </p>
-                <VCPagination
-                    as="nav"
+                <nav
                     aria-label="Seiten der eigenen Fälle"
                     class="mt-3"
-                    :total="total"
-                    :limit="50"
-                    :offset="(page - 1) * 50"
-                    :busy="loading"
-                    @load="setPage(Math.floor($event.offset / 50) + 1)"
-                />
+                >
+                    <VCPagination
+                        class="flex-wrap"
+                        :total="total"
+                        :limit="50"
+                        :offset="(page - 1) * 50"
+                        :busy="loading"
+                        @load="setPage(Math.floor($event.offset / 50) + 1)"
+                    />
+                </nav>
             </section>
         </template>
     </div>

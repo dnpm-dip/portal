@@ -14,7 +14,7 @@ import { mountComponent } from '../../../src/testing';
 
 const session = (id = 'query-1'): QueryBase => ({
     id,
-    submittedAt: new Date().toISOString(),
+    submittedAt: '2026-12-07T14:32:05.118',
     querier: 'tester',
     mode: { code: 'local' },
     expiresAfter: 600,
@@ -50,11 +50,23 @@ function setup(handlers: FakeHandlerMap = {}) {
 }
 
 afterEach(() => {
+    vi.unstubAllGlobals();
     cleanups.splice(0).forEach((cleanup) => cleanup());
     vi.useRealTimers();
 });
 
 describe('patient directory sessions', () => {
+    it('does not start keep-alive when acquiring a session on the server', async () => {
+        setup();
+
+        const track = vi.spyOn(tracker, 'track');
+
+        vi.stubGlobal('window', undefined);
+        await store.ensureSession('mtb');
+        expect(track).not.toHaveBeenCalled();
+        expect(tracker.session).toBeNull();
+    });
+
     it('creates and reuses a local session and tracks it for keep-alive', async () => {
         const client = setup();
 
@@ -144,7 +156,7 @@ describe('patient directory sessions', () => {
         expect(client.requests.filter((req) => req.url.endsWith('/queries'))).toHaveLength(1);
     });
 
-    it.each([60_000, 60_001])('renews a miss only when older than 60 seconds (%s ms)', async (age) => {
+    it.each([60_000, 60_001])('renews a miss by client acquisition age despite a zone-less backend timestamp (%s ms)', async (age) => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-12-06T12:00:00Z'));
 
@@ -152,10 +164,12 @@ describe('patient directory sessions', () => {
         const client = setup({ 'GET /mtb/queries/:id': () => original });
 
         await store.ensureSession('mtb');
+        expect(store.sessions.mtb?.submittedAt).toBe('2026-12-06T12:00:00.000Z');
         vi.setSystemTime(Date.now() + age);
         await store.lookupPatient('mtb', 'psn');
         expect(client.requests.filter((req) => req.url.includes('patient-matches:lookup'))).toHaveLength(age > 60_000 ? 2 : 1);
         expect(store.sessions.mtb?.queryId).toBe(age > 60_000 ? 'query-2' : 'query-1');
+        expect(store.sessions.mtb?.submittedAt).toBe(age > 60_000 ? new Date().toISOString() : '2026-12-06T12:00:00.000Z');
     });
 
     it('keeps sessions independent per use case and resets them and keep-alive', async () => {

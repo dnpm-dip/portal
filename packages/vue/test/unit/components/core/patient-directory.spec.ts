@@ -2,9 +2,16 @@ import type { PatientMatchBase, QueryBase, QueryPatientMatches } from '@dnpm-dip
 import { fakeResponse } from '@dnpm-dip/http-kit/testing';
 import type { FakeHandlerMap } from '@dnpm-dip/http-kit/testing';
 import { flushPromises } from '@vue/test-utils';
+import { renderToString } from '@vue/server-renderer';
 import { VCPlaceholder } from '@vuecs/placeholder';
 import { VCPagination } from '@vuecs/pagination';
-import { defineComponent, h, nextTick } from 'vue';
+import { 
+    createSSRApp, 
+    defineComponent, 
+    h, 
+    nextTick, 
+    ref, 
+} from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import {
     afterEach,
@@ -45,15 +52,27 @@ async function setup(options: {
     const uc = options.useCase ?? 'mtb';
     const router = createRouter({
         history: createMemoryHistory(),
-        routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }],
+        routes: [
+            {
+                path: `/${uc}/patients`, 
+                name: 'directory', 
+                component: { render: () => null }, 
+            },
+            {
+                path: '/:pathMatch(.*)*', 
+                name: 'other', 
+                component: { render: () => null }, 
+            },
+        ],
     });
 
     await router.push(options.path ?? `/${uc}/patients`);
 
     let creates = 0;
+    const permission = ref(options.allowed ?? true);
     const Subject = defineComponent({
         setup() {
-            return () => h(DPatientDirectory, { useCase: uc, hasPermission: options.allowed ?? true }, options.actions ? { actions: (scope: { match: PatientMatchBase, returnTo: string }) => h('a', { class: 'extra-action', href: scope.returnTo }, scope.match.id) } : {});
+            return () => h(DPatientDirectory, { useCase: uc, hasPermission: permission.value }, options.actions ? { actions: (scope: { match: PatientMatchBase, returnTo: string }) => h('a', { class: 'extra-action', href: scope.returnTo }, scope.match.id) } : {});
         },
     });
     const mounted = mountComponent(Subject, {}, {
@@ -75,7 +94,11 @@ async function setup(options: {
         mounted.wrapper.element.remove();
     });
 
-    return { ...mounted, router };
+    return {
+        ...mounted, 
+        router, 
+        permission, 
+    };
 }
 
 beforeEach(() => {
@@ -87,6 +110,60 @@ afterEach(() => {
 });
 
 describe('patient directory', () => {
+    it('renders skeletons without acquiring or tracking a session on the server', async () => {
+        const {
+            wrapper, 
+            client, 
+            pinia, 
+        } = await setup({ allowed: false });
+        const app = createSSRApp(DPatientDirectory, { useCase: 'mtb' });
+
+        Object.assign(app._context.provides, wrapper.vm.$.appContext.provides);
+        app.component('VCIcon', () => null);
+
+        const html = await renderToString(app);
+
+        await flushPromises();
+        expect(html).toContain('Patienten werden geladen');
+        expect(html).toContain('aria-busy="true"');
+        expect(client.requests).toHaveLength(0);
+        expect(usePatientDirectoryStore(pinia).sessions).toEqual({});
+    });
+
+    it('keeps list semantics and wraps pagination with more than ten pages', async () => {
+        const { wrapper } = await setup();
+
+        await flushPromises();
+
+        const nav = wrapper.get('nav[aria-label="Seiten der eigenen Fälle"]');
+        const list = nav.get('ul');
+
+        expect(list.classes()).toContain('flex-wrap');
+        expect(list.findAll('li').length).toBeGreaterThan(0);
+        expect(nav.findAll('li').every((item) => item.element.parentElement === list.element)).toBe(true);
+    });
+
+    it('does not request a list when the global route switches to another page', async () => {
+        const { router, client } = await setup({ path: '/mtb/patients?page=2&sort=-id' });
+
+        await flushPromises();
+
+        const count = client.requests.length;
+
+        await router.push('/mtb/query/record');
+        await flushPromises();
+        expect(client.requests).toHaveLength(count);
+    });
+
+    it('continues loading on case-insensitive directory routes with a trailing slash', async () => {
+        const { router, client } = await setup();
+
+        await flushPromises();
+        await router.push('/MTB/patients/?page=2&sort=-id');
+        await flushPromises();
+        expect(new URL(client.requests.at(-1)!.url).searchParams.get('offset')).toBe('50');
+    });
+
     it('shows five skeleton rows on entry and keeps lookup enabled while the session loads', async () => {
         const { promise, resolve: complete } = Promise.withResolvers<QueryBase>();
         const { wrapper } = await setup({ handlers: { 'POST /mtb/queries': () => promise } });
@@ -100,6 +177,23 @@ describe('patient directory', () => {
         expect(wrapper.text()).toContain('1.284 insgesamt');
         expect(wrapper.text()).toContain(patient.id);
         expect(wrapper.find('[role="table"]').attributes('aria-busy')).toBe('false');
+    });
+
+    it.each([true, false])('focuses the field when the lookup panel first appears after permission resolves (%s)', async (wide) => {
+        vi.mocked(window.matchMedia).mockReturnValue({ matches: wide } as MediaQueryList);
+
+        const focus = vi.spyOn(HTMLInputElement.prototype, 'focus');
+        const { permission } = await setup({ allowed: false });
+
+        expect(focus).not.toHaveBeenCalled();
+        permission.value = true;
+        await flushPromises();
+        expect(focus).toHaveBeenCalledTimes(wide ? 1 : 0);
+        permission.value = false;
+        await nextTick();
+        permission.value = true;
+        await flushPromises();
+        expect(focus).toHaveBeenCalledTimes(wide ? 1 : 0);
     });
 
     it.each([true, false])('focuses the input on entry only from md (%s)', async (wide) => {
@@ -120,6 +214,8 @@ describe('patient directory', () => {
         });
         expect(wrapper.get('form').attributes('role')).toBe('search');
         expect(wrapper.get('form').attributes('action')).toBeUndefined();
+        expect(input.attributes('id')).toBe('patient-directory-mtb');
+        expect(wrapper.get('label').attributes('for')).toBe(input.attributes('id'));
         expect(wrapper.find(`#${input.attributes('aria-describedby')}`).exists()).toBe(true);
     });
 

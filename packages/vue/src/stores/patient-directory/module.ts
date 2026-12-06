@@ -25,9 +25,12 @@ export const usePatientDirectoryStore = defineStore('patientDirectory', () => {
 
         const previous = sessions.value[uc];
 
-        sessions.value[uc] = session ? { queryId: session.id, submittedAt: session.submittedAt } : null;
+        sessions.value[uc] = session ? {
+            queryId: session.id,
+            submittedAt: previous?.queryId === session.id ? previous.submittedAt : new Date().toISOString(),
+        } : null;
 
-        if (session) {
+        if (session && typeof window !== 'undefined') {
             tracker.setUseCase(uc);
             tracker.track(session);
         } else if (previous?.queryId === tracker.session?.id) {
