@@ -40,7 +40,7 @@
       "notes": [
         {
           "code": "LABEL_REASON",
-          "text": "hoch: gleiche Variante KRAS G12C; Entität gleicher Dreisteller (C34)",
+          "text": "Gleiche Variante KRAS G12C; Entität gleicher Dreisteller (C34)",
           "tone": "INFO",
           "inRow": true,
           "group": null
@@ -536,7 +536,7 @@
       "bestResponse": {
         "response": {
           "code": "PR",
-          "display": "Partial Response"
+          "display": "partielle Remission"
         },
         "date": "2025-07-02"
       },

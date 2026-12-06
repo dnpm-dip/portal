@@ -128,22 +128,6 @@
           "enabledWhen": null
         },
         {
-          "id": "phenotype.excludedTerms",
-          "kind": "STRING_LIST",
-          "modality": "phenotype",
-          "label": "Ausgeschlossene Begriffe",
-          "description": "HPO-Begriffe, die beim Vergleichsfall nicht vorliegen dürfen.",
-          "unit": null,
-          "options": null,
-          "ordered": false,
-          "min": null,
-          "max": null,
-          "step": null,
-          "default": [],
-          "visibility": "HIDDEN",
-          "enabledWhen": null
-        },
-        {
           "id": "weight.genotype",
           "kind": "WEIGHT_STEP",
           "modality": "genotype",

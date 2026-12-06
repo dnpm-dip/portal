@@ -162,7 +162,7 @@
           "facts": [],
           "notes": [
             {
-              "text": "hoch: gleiche Variante KRAS G12C; Entität gleicher Dreisteller (C34)",
+              "text": "Gleiche Variante KRAS G12C; Entität gleicher Dreisteller (C34)",
               "tone": "INFO"
             }
           ]
@@ -276,7 +276,7 @@
           "bestResponse": {
             "response": {
               "code": "PR",
-              "display": "Partial Response"
+              "display": "partielle Remission"
             },
             "date": "2025-07-02"
           },
@@ -294,7 +294,7 @@
           "facts": [],
           "notes": [
             {
-              "text": "gering: passende Entität: gleicher Dreisteller (C34)",
+              "text": "Passende Entität: gleicher Dreisteller (C34)",
               "tone": "INFO"
             }
           ]
@@ -449,7 +449,7 @@
         "facts": [],
         "notes": [
           {
-            "text": "hoch: gleiche Variante KRAS G12C; Entität gleicher Dreisteller (C34)",
+            "text": "Gleiche Variante KRAS G12C; Entität gleicher Dreisteller (C34)",
             "tone": "INFO"
           }
         ]
@@ -563,7 +563,7 @@
         "bestResponse": {
           "response": {
             "code": "PR",
-            "display": "Partial Response"
+            "display": "partielle Remission"
           },
           "date": "2025-07-02"
         },
@@ -581,7 +581,7 @@
         "facts": [],
         "notes": [
           {
-            "text": "gering: passende Entität: gleicher Dreisteller (C34)",
+            "text": "Passende Entität: gleicher Dreisteller (C34)",
             "tone": "INFO"
           }
         ]

@@ -10,7 +10,6 @@
       "weight.diagnosis": 0,
       "weight.phenotype": 3,
       "phenotype.mode": "SYMMETRIC",
-      "phenotype.excludedTerms": [],
       "weight.genotype": 2,
       "genotype.maxRung": 2,
       "matchmaking": false,
@@ -37,7 +36,7 @@
       "notes": [
         {
           "code": "LABEL_REASON",
-          "text": "gering: gemeinsames Gen SCN1A (gleiches Gen); Phänotyp-Evidenz keine",
+          "text": "Gemeinsames Gen SCN1A (gleiches Gen); Phänotyp-Evidenz keine",
           "tone": "INFO",
           "inRow": true,
           "group": null

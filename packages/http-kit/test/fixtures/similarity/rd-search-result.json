@@ -13,7 +13,6 @@
       "weight.diagnosis": 0,
       "weight.phenotype": 3,
       "phenotype.mode": "SYMMETRIC",
-      "phenotype.excludedTerms": [],
       "weight.genotype": 2,
       "genotype.maxRung": 2,
       "matchmaking": false,
@@ -150,7 +149,7 @@
           "facts": [],
           "notes": [
             {
-              "text": "mittel: gemeinsames Gen SCN1A (gleiche Variante); Phänotyp-Evidenz mittel",
+              "text": "Gemeinsames Gen SCN1A (gleiche Variante); Phänotyp-Evidenz mittel",
               "tone": "INFO"
             }
           ]
@@ -261,7 +260,7 @@
           "facts": [],
           "notes": [
             {
-              "text": "gering: gemeinsames Gen SCN1A (gleiches Gen); Phänotyp-Evidenz keine",
+              "text": "Gemeinsames Gen SCN1A (gleiches Gen); Phänotyp-Evidenz keine",
               "tone": "INFO"
             }
           ]
@@ -410,7 +409,7 @@
         "facts": [],
         "notes": [
           {
-            "text": "mittel: gemeinsames Gen SCN1A (gleiche Variante); Phänotyp-Evidenz mittel",
+            "text": "Gemeinsames Gen SCN1A (gleiche Variante); Phänotyp-Evidenz mittel",
             "tone": "INFO"
           }
         ]
@@ -521,7 +520,7 @@
         "facts": [],
         "notes": [
           {
-            "text": "gering: gemeinsames Gen SCN1A (gleiches Gen); Phänotyp-Evidenz keine",
+            "text": "Gemeinsames Gen SCN1A (gleiches Gen); Phänotyp-Evidenz keine",
             "tone": "INFO"
           }
         ]
