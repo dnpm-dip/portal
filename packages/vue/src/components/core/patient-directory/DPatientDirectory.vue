@@ -445,6 +445,7 @@ onBeforeUnmount(() => {
                                 <VCIcon
                                     name="fa6-solid:arrow-right"
                                     aria-hidden="true"
+                                    class="me-1"
                                 />Patient öffnen
                             </VCButton>
                         </template>
@@ -598,6 +599,7 @@ onBeforeUnmount(() => {
                                     <VCIcon
                                         name="fa6-solid:arrow-right"
                                         aria-hidden="true"
+                                        class="me-1"
                                     />Patient öffnen
                                 </VCButton>
                             </template>
