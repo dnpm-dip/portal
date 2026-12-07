@@ -324,7 +324,7 @@ onBeforeUnmount(() => {
 <template>
     <div
         lang="de"
-        class="min-w-0 text-sm text-fg patient-directory"
+        class="contain-inline-size text-sm text-fg patient-directory"
     >
         <DPatientDirectoryDenied
             v-if="noPermission"
@@ -474,7 +474,8 @@ onBeforeUnmount(() => {
                     <div
                         role="table"
                         aria-label="Treffer"
-                        class="xl:grid xl:grid-cols-[minmax(19rem,max-content)_4rem_5.5rem_5.5rem_minmax(6.5rem,1fr)_5.5rem_minmax(min-content,auto)]"
+                        class="xl:grid
+                            xl:grid-cols-[minmax(19rem,max-content)_4rem_5.5rem_5.5rem_minmax(7.25rem,1fr)_5.5rem_minmax(min-content,auto)]"
                     >
                         <div
                             role="rowgroup"
@@ -570,7 +571,7 @@ onBeforeUnmount(() => {
                     aria-label="Patienten des Standorts"
                     :aria-busy="loading"
                     class="rounded-md border border-border bg-bg xl:grid
-                        xl:grid-cols-[minmax(19rem,max-content)_4rem_5.5rem_5.5rem_minmax(6.5rem,1fr)_5.5rem_minmax(min-content,auto)]"
+                        xl:grid-cols-[minmax(19rem,max-content)_4rem_5.5rem_5.5rem_minmax(7.25rem,1fr)_5.5rem_minmax(min-content,auto)]"
                     :class="{ 'opacity-60': loading && rows.length }"
                 >
                     <div

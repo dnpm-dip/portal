@@ -12,7 +12,12 @@ import {
     it,
     vi,
 } from 'vitest';
-import { DPatientLink, getPatientDirectoryFrom, usePatientDirectoryStore } from '../../../../src';
+import {
+    DPatientLink,
+    getPatientDirectoryFrom,
+    usePatientDirectoryStore,
+    useQuerySessionStore,
+} from '../../../../src';
 import { mountComponent } from '../../../../src/testing';
 
 const cleanups: (() => void)[] = [];
@@ -129,13 +134,21 @@ describe.each(['mtb', 'rd'])('patient link for %s', (uc) => {
     });
 
     it.each(['unknown', 'case variant', 'prefix', 'empty module'])('shows a neutral miss for %s without opening a record', async (cause) => {
+        const entries: PatientDirectoryEntry[] = [];
+
+        if (cause === 'case variant') {
+            entries.push(patient('UNKNOWN'));
+        } else if (cause === 'prefix') {
+            entries.push(patient('unknown-suffix'));
+        }
+
         const {
             wrapper,
             client,
             replace,
         } = await setup(uc, 'unknown', {
             ...(cause === 'empty module' ? { [`POST /${uc}/queries`]: () => fakeResponse(404) } : {}),
-            [`POST /${uc}/queries/directory/patient-directory:lookup`]: () => ({ entries: [], size: 0 }),
+            [`POST /${uc}/queries/directory/patient-directory:lookup`]: () => ({ entries, size: entries.length }),
         });
 
         await flushPromises();
@@ -143,6 +156,24 @@ describe.each(['mtb', 'rd'])('patient link for %s', (uc) => {
         expect(replace).not.toHaveBeenCalled();
         expect(client.requests.some((request) => request.url.includes('patient-record'))).toBe(false);
         expect(wrapper.text()).not.toContain('unknown');
+    });
+
+    it.each(['miss', 'error', 'denied'])('stops tracking its directory session after leaving a %s', async (state) => {
+        const { wrapper, pinia } = await setup(uc, 'unknown', {
+            [`POST /${uc}/queries/directory/patient-directory:lookup`]: () => {
+                if (state === 'miss') {
+                    return { entries: [], size: 0 };
+                }
+
+                return fakeResponse(state === 'denied' ? 403 : 500);
+            },
+        });
+        const tracker = useQuerySessionStore(pinia, wrapper.vm.$.appContext.app);
+
+        await flushPromises();
+        expect(tracker.session?.id).toBe('directory');
+        wrapper.unmount();
+        expect(tracker.session).toBeNull();
     });
 
     it('denies access without requests', async () => {

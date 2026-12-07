@@ -10,7 +10,7 @@ import {
     watch,
 } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import { usePatientDirectoryStore } from '../../../stores';
+import { usePatientDirectoryStore, useQuerySessionStore } from '../../../stores';
 import DPatientDirectoryDenied from './DPatientDirectoryDenied.vue';
 
 const props = defineProps<{
@@ -19,6 +19,7 @@ const props = defineProps<{
     hasPermission: boolean
 }>();
 const store = usePatientDirectoryStore();
+const tracker = useQuerySessionStore();
 const router = useRouter();
 const state = ref<'loading' | 'miss' | 'error' | 'denied'>('loading');
 let mounted = false;
@@ -76,6 +77,10 @@ watch(() => [props.patientId, props.useCase, props.hasPermission], () => {
 });
 onBeforeUnmount(() => {
     generation++;
+
+    if (tracker.session?.id === store.sessions[props.useCase]?.queryId) {
+        tracker.unTrack();
+    }
 });
 </script>
 <template>

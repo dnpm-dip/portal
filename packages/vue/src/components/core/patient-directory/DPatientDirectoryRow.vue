@@ -25,7 +25,7 @@ const summary = computed(() => [decision.value ? `Beschluss ${decision.value}` :
     >
         <div
             role="cell"
-            class="min-w-0 break-all font-mono text-sm xl:whitespace-nowrap"
+            class="min-w-0 break-all font-mono text-sm"
         >
             {{ match.id }}
         </div>
@@ -92,7 +92,7 @@ const summary = computed(() => [decision.value ? `Beschluss ${decision.value}` :
         </p>
         <div
             role="cell"
-            class="flex flex-wrap gap-1 xl:gap-2"
+            class="flex flex-wrap gap-1 xl:gap-x-2"
         >
             <slot name="open" />
             <slot

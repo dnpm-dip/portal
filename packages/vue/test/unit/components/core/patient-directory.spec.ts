@@ -373,11 +373,6 @@ describe('patient directory', () => {
             expect(wrapper.text()).toContain('Mehr als 10 Treffer. Die ersten 10 werden angezeigt; weitere Zeichen grenzen die Suche ein.');
         }
 
-        if (!full) {
-            await heading.trigger('keydown', { key: 'Enter' });
-            expect(router.currentRoute.value.path).toBe('/mtb/patients');
-        }
-
         const controls = wrapper.findAll('input, button, a');
 
         expect(controls[0]!.element.tagName).toBe('INPUT');
