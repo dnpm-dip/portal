@@ -61,7 +61,7 @@
         "@vuecs/overlays": "^1.3.2",
         "@vuecs/pagination": "^2.3.0",
         "@vuecs/placeholder": "^1.1.2",
-        "@vuecs/table": "^1.7.1",
+        "@vuecs/table": "^2.0.0",
         "@vuecs/theme-tailwind": "^6.11.0",
         "@vuecs/timeago": "^2.2.5",
         "@vuecs/tree": "^1.0.1",
