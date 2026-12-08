@@ -26,7 +26,7 @@ const divider = computed(() => {
 
     return props.rows.findIndex((r) => (props.descriptor.labels.find((l) => l.id === r.label)?.rank ?? 0) < props.descriptor.hitMinRank);
 });
-const labelColumn = computed(() => `max(6rem, calc(${Math.max(0, ...props.descriptor.labels.map((l) => `${l.symbol ? `${l.symbol} ` : ''}${l.text}`.length))}ch + 2rem))`);
+const labelColumn = computed(() => `calc(${Math.max(0, ...props.descriptor.labels.map((l) => `${l.symbol ? `${l.symbol} ` : ''}${l.text}`.length))}ch + 0.75rem)`);
 const heads = computed(() => props.descriptor.modalities.filter((m) => props.descriptor.aggregation.kind !== 'WEIGHTED_SUM' ||
     props.rows.some((r) => r.modalities.some((s) => s.modality === m.id && (s.w ?? s.step ?? 0) > 0))));
 const unweighted = computed(() => props.descriptor.modalities.filter((m) => !heads.value.includes(m)).map((m) => m.label).join(', '));
@@ -109,9 +109,7 @@ const emit = defineEmits<{ compare : [row : CompactRow] }>();
                     <h3 class="section-label mb-0 flex! items-center gap-1 text-fg! leading-4">
                         <DSimilarityLabel
                             :label="groupLabel(index)"
-                            size="xs"
-                            class="normal-case tracking-normal py-0!"
-                            :class="{ 'text-fg!': groupLabel(index)?.tone === 'NONE' }"
+                            class="normal-case tracking-normal"
                         />
                         <span
                             v-if="index === divider"

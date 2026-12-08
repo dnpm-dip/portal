@@ -15,7 +15,9 @@ import {
     cases,
 } from './helpers';
 
+import DSimilarityLabel from '../../../src/components/core/similarity/DSimilarityLabel.vue';
 import DSimilarityRowItems from '../../../src/components/core/similarity/DSimilarityRowItems.vue';
+import { marker } from '../../../src/components/core/similarity/utils';
 
 afterEach(async () => {
     await flushPromises();
@@ -85,6 +87,17 @@ describe('DSimilarityResultRow', () => {
                     expect(wrapper.text()).toContain(note.text);
                 }
             }
+
+            const noteText = (note : { tone : string, text : string }) => `${marker(note.tone)}${note.text}`;
+            const notes = (row.rowItems?.notes ?? []).map(noteText);
+            const shown = wrapper.findAll('[data-chip]').map((chip) => chip.text());
+            const modalityNotes = row.modalities.flatMap((score) => score.rowItems.notes.map(noteText));
+
+            for (const note of notes) {
+                expect(shown.filter((text) => text === note)).toHaveLength(modalityNotes.filter((text) => text === note).length);
+            }
+
+            expect(wrapper.getComponent(DSimilarityLabel).attributes('title')).toBe(notes.join(' · ') || undefined);
 
             if (row.modalities.length && descriptor.modalityScale.kind !== 'NONE') {
                 row.modalities[0].w = 1;
@@ -176,6 +189,49 @@ describe('DSimilarityResultRow', () => {
 
 describe('DSimilarityResultRow', () => {
     const sample = cases[0];
+
+    it('should keep the row notes out of the row and offer them as the title of the label', async () => {
+        const row = structuredClone(sample.result.results[0]);
+
+        row.rowItems = {
+            matches: [{
+                display: 'FBN1',
+                relation: 'gleiches Gen',
+                tone: 'PARTIAL',
+            }],
+            facts: [{
+                label: 'Alter',
+                query: '6',
+                candidate: '7',
+            }],
+            notes: [
+                { text: 'Gemeinsames Gen FBN1 (gleiches Gen)', tone: 'INFO' },
+                { text: 'Phänotyp-Evidenz schwach', tone: 'WARN' },
+            ],
+        };
+        row.modalities.forEach((score) => {
+            score.rowItems = {
+                matches: [],
+                facts: [],
+                notes: [],
+            };
+        });
+
+        const { wrapper } = mountComponent(DSimilarityResultRow, { descriptor: sample.descriptor, row });
+
+        await flushPromises();
+
+        const label = wrapper.getComponent(DSimilarityLabel);
+        const items = wrapper.getComponent(DSimilarityRowItems);
+
+        expect(wrapper.text()).not.toContain('Gemeinsames Gen FBN1');
+        expect(wrapper.text()).not.toContain('Phänotyp-Evidenz schwach');
+        expect(label.attributes('title')).toBe('Gemeinsames Gen FBN1 (gleiches Gen) · Hinweis: Phänotyp-Evidenz schwach');
+        expect(items.findAll('[data-chip]').map((chip) => chip.text())).toEqual(['≈ FBN1 · gleiches Gen', 'Alter: 6 / 7']);
+        expect(items.attributes('title')).toBe('≈ FBN1 · gleiches Gen · Alter: 6 / 7');
+        await wrapper.setProps({ row: { ...row, rowItems: null } });
+        expect(label.attributes('title')).toBeUndefined();
+    });
 
     it('should share a single explanation flow across the whole result row', async () => {
         const { wrapper } = mountComponent(DSimilarityResultRow, { descriptor: sample.descriptor, row: sample.result.results[0] });

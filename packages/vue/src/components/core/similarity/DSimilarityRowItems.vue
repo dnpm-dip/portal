@@ -11,13 +11,8 @@ import {
     watch,
 } from 'vue';
 
-const props = defineProps<{ items : RowItems[], rowItems? : RowItems | null }>();
+const props = defineProps<{ items : RowItems[] }>();
 const collections = computed(() => props.items.flatMap((items) => [
-    items === props.rowItems ? items.notes.map((n) => ({
-        tone: n.tone,
-        text: n.text,
-        note: true,
-    })) : [],
     items.matches.map((m) => ({
         tone: m.tone,
         text: `${m.display ?? '–'}${m.relation ? ` · ${m.relation}` : ''}`,
@@ -26,7 +21,7 @@ const collections = computed(() => props.items.flatMap((items) => [
         tone: 'NONE',
         text: `${f.label}: ${f.query ?? '–'} / ${f.candidate ?? '–'}`,
     })),
-    items === props.rowItems ? [] : items.notes.map((n) => ({
+    items.notes.map((n) => ({
         tone: n.tone,
         text: n.text,
     })),
@@ -51,7 +46,7 @@ function measure() {
         const padding = Number.parseFloat(style.paddingLeft || '0') + Number.parseFloat(style.paddingRight || '0');
         const natural = Math.max(chip.scrollWidth + border, (text?.scrollWidth ?? 0) + padding + border, chip.getBoundingClientRect().width);
 
-        return Math.min(natural, chip.dataset.note === 'true' ? available * 0.6 : Math.min(22 * rem, available));
+        return Math.min(natural, 22 * rem, available);
     });
     const minimumMeasure = document.createElement('span');
 
@@ -132,7 +127,7 @@ function hiddenInRow(collection : number, index : number) {
     <div
         ref="container"
         :title="collections.flat().map(item => `${marker(item.tone)}${item.text}`).join(' · ')"
-        class="row-items relative flex min-h-5 items-baseline gap-1 overflow-hidden text-xs whitespace-nowrap"
+        class="row-items relative flex items-baseline gap-1 overflow-hidden text-xs whitespace-nowrap"
     >
         <template
             v-for="(items, collection) in collections"
@@ -141,12 +136,10 @@ function hiddenInRow(collection : number, index : number) {
             <span
                 v-for="(item, index) in items"
                 :key="index"
-                class="row-chip inline-flex items-center min-w-0 truncate text-xs"
+                class="row-chip inline-flex items-center min-w-0 max-w-[min(22rem,100%)] truncate rounded-full border border-border px-1 text-xs"
                 :class="[item.tone === 'NONE' ? 'text-fg' : toneClass(item.tone),
-                         'note' in item ? 'max-w-[60%]' : 'max-w-[min(22rem,100%)] rounded-full border border-border px-1',
                          { 'absolute invisible pointer-events-none': hiddenInRow(collection, index),
                            'shrink-0': collections.slice(0, collection).flat().length + index < visibleCount - 1 }]"
-                :data-note="'note' in item"
                 data-chip
                 :aria-hidden="hiddenInRow(collection, index) ? true : undefined"
                 :data-tone="item.tone"

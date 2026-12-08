@@ -267,9 +267,11 @@ describe('DSimilarityWorkspace', () => {
 
         const weighted = fixture.descriptor.parameters.some((spec) => spec.kind === 'WEIGHT_STEP' && spec.visibility === 'USER');
 
+        expect(group.find('[aria-label="Gewichte ändern"]').exists()).toBe(false);
+        expect(group.find('svg [role=slider]').exists()).toBe(false);
+
         if (!weighted) {
             expect(group.text()).not.toContain('Gewichtung');
-            expect(group.find('[aria-label="Gewichte ändern"]').exists()).toBe(false);
         }
 
         if (!fixture.descriptor.parameters.length && !fixture.config.filters.length) {
@@ -493,7 +495,8 @@ describe('DSimilarityWorkspace', () => {
         const row = wrapper.findAllComponents(DSimilarityResultRow).find((r) => r.props('row').patientId === entrant.patientId)!;
 
         expect(row).toBeDefined();
-        expect(row.text()).toContain('Pool entrant chip');
+        expect(row.text()).not.toContain('Pool entrant chip');
+        expect(row.get('article > [data-tone]').attributes('title')).toBe('Pool entrant chip');
         expect(row.text()).toContain(JSON.stringify(entrant.summary));
         expect(row.findAll('[role=img]')).toHaveLength(0);
     });

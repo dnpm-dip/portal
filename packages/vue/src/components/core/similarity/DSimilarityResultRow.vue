@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { extend } from '@vuecs/core';
-import { numberText, similarityFocus  } from './utils';
+import { marker, numberText, similarityFocus  } from './utils';
 import type { CompactRow, MetricDescriptor } from '@dnpm-dip/http-kit';
 import { computed, onUpdated, ref } from 'vue';
 import { VCButton } from '@vuecs/button';
@@ -23,7 +23,7 @@ onUpdated(() => {
 
 const emit = defineEmits<{ compare : [row : CompactRow] }>();
 const rowItems = computed(() => [
-    ...(props.row.rowItems ? [props.row.rowItems] : []),
+    ...(props.row.rowItems ? [{ ...props.row.rowItems, notes: [] }] : []),
     ...props.descriptor.modalities.flatMap((m) => {
         const score = props.row.modalities.find((entry) => entry.modality === m.id);
 
@@ -74,12 +74,13 @@ function modalityTitle(modality : typeof modalities.value[number]) {
         <DSimilarityLabel
             class="col-start-2 row-start-1 justify-self-start"
             :label="label"
+            :title="row.rowItems?.notes.map((n) => `${marker(n.tone)}${n.text}`).join(' · ') || undefined"
         />
         <span class="sr-only">Rangwert {{ numberText(row.S) }}</span>
         <DSimilarityRowItems
+            v-if="rowItems.some((items) => items.matches.length || items.facts.length || items.notes.length)"
             class="col-span-3 col-start-1 row-start-2 min-w-0 sm:col-span-2 sm:col-start-3 sm:row-start-1"
             :items="rowItems"
-            :row-items="row.rowItems"
         />
         <div
             ref="summaryElement"

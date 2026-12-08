@@ -13,7 +13,6 @@ import {
 import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
 import { injectSimilarityRegistry } from './registry';
-import DSimilarityRadar from './DSimilarityRadar.vue';
 import { similarityIcon } from './icons';
 import { weightMinimum } from './weight-minimum';
 
@@ -200,12 +199,6 @@ const ParameterControl = defineComponent({
             >
                 Klicken oder Pfeiltasten <VCIcon name="fa6-solid:arrow-up" /><VCIcon name="fa6-solid:arrow-down" />: Gewicht ändern
             </p>
-            <DSimilarityRadar
-                :descriptor="descriptor"
-                :parameters="parameters"
-                :preset="preset"
-                @update:parameter="(id, value) => emit('update:parameter', id, value)"
-            />
         </section>
         <section
             v-if="rules.length"
