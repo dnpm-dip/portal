@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.1.0](https://github.com/dnpm-dip/portal/compare/v2.1.0...v2.1.0) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** bump the minorandpatch group with 2 updates ([#1386](https://github.com/dnpm-dip/portal/issues/1386)) ([dfca6d3](https://github.com/dnpm-dip/portal/commit/dfca6d3f79ca1f2ef6974442a1e7c543e6f16e99))
+* **deps:** bump the minorandpatch group with 3 updates ([#1391](https://github.com/dnpm-dip/portal/issues/1391)) ([e074528](https://github.com/dnpm-dip/portal/commit/e074528f8192cb7eedcd7dff7737e312b447e523))
+* **deps:** bump the minorandpatch group with 6 updates ([#1387](https://github.com/dnpm-dip/portal/issues/1387)) ([e168f75](https://github.com/dnpm-dip/portal/commit/e168f7501dd5c4080a1ef26ebd8c77755924d5b1))
+* **rd:** read diagnosis filter options from codes field ([#1384](https://github.com/dnpm-dip/portal/issues/1384)) ([d07e6f6](https://github.com/dnpm-dip/portal/commit/d07e6f6f704a01fba9928f2a80b41837a2ffa60b))
+
 ## [2.1.0](https://github.com/dnpm-dip/portal/compare/v2.0.0...v2.1.0) (2026-12-02)
 
 
