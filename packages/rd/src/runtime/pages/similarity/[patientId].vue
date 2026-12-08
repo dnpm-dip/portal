@@ -117,10 +117,12 @@ const backLabel = computed(() => {
             use-case="RD"
             :patient-id="String(route.params.patientId)"
         >
-            <template #summary="{ summary, variant }">
+            <template #summary="{ summary, variant, modality, matched }">
                 <RSimilarityPatientSummary
                     :summary="summary"
                     :variant="variant"
+                    :modality="modality"
+                    :matched="matched"
                 />
             </template>
             <template #comparison="{ summary, candidate }">

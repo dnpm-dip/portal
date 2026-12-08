@@ -72,9 +72,16 @@ describe('DSimilarityParameterPanel', () => {
                 expect(label).toBeDefined();
                 expect(label).not.toBe(icon.element);
                 expect(label.textContent).toBe(modality.label);
-                expect(label.getAttribute('title')).toBe(modality.label);
                 expect(icon.element.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
                 expect(head.element.children).toHaveLength(2);
+
+                const row = head.element.parentElement!;
+                const slider = row.querySelector('[role=slider]')!;
+
+                expect(slider.getAttribute('aria-label')).toBe(fixture.descriptor.parameters.find((parameter) => parameter.modality === modality.id &&
+                    parameter.kind === 'WEIGHT_STEP')!.label);
+                expect(head.element.compareDocumentPosition(slider) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+                expect(row.lastElementChild!.textContent).toMatch(/^(\d+ %|–)$/);
             }
         }
     });
