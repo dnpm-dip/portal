@@ -73,7 +73,7 @@
         "@vuecs/navigation": "^4.5.2",
         "@vuecs/overlays": "^1.3.2",
         "@vuecs/placeholder": "^1.1.2",
-        "@vuecs/table": "^1.7.1",
+        "@vuecs/table": "^2.0.0",
         "@vuecs/timeago": "^2.2.5",
         "@validup/vue": "^2.0.2",
         "@validup/zod": "^2.1.0",
