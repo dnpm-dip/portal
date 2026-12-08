@@ -26,7 +26,7 @@
         "@authup/core-kit": "^1.0.0-beta.77",
         "@authup/kit": "^1.0.0-beta.77",
         "@dnpm-dip/http-kit": "^2.1.0",
-        "@dnpm-dip/kit": "^2.1.0",
+        "@dnpm-dip/kit": "^2.1.1",
         "@dnpm-dip/mtb": "^2.1.0",
         "@dnpm-dip/nuxt-kit": "^2.1.0",
         "@dnpm-dip/rd": "^2.1.0",
