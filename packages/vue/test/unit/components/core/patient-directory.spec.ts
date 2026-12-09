@@ -405,7 +405,7 @@ describe('patient directory', () => {
         await wrapper.get('input').setValue(value);
         await wrapper.get('form').trigger('submit');
         await flushPromises();
-        expect(wrapper.text()).toContain('Kein Patient mit diesem Pseudonym im Suchmodul dieses Standorts.');
+        expect(wrapper.text()).toContain('Kein Patient mit dieser Kurzkennung oder diesem Pseudonym im Suchmodul dieses Standorts.');
         expect(wrapper.find('[aria-live="polite"]').text()).toBe('Kein Treffer');
         expect(wrapper.text().includes('Für eine Suche nach dem Anfang eines Pseudonyms sind mindestens 8 Zeichen nötig.')).toBe(value.length < 8 && value.length !== 4);
 
@@ -907,7 +907,7 @@ describe('patient directory filters', () => {
         expect(buttons).toContain('Alle anzeigen');
     });
 
-    it('widens the window to 90 days and focuses the table', async () => {
+    it('widens the window to 90 days without storing it and focuses the still empty result', async () => {
         const {
             wrapper, 
             router, 
@@ -923,12 +923,12 @@ describe('patient directory filters', () => {
             days: '90', 
             unsolved: '1',
         });
-        expect(window.localStorage.getItem('dip.directory.rd.days')).toBe('90');
+        expect(window.localStorage.getItem('dip.directory.rd.days')).toBeNull();
         expect(listRequests(client).at(-1)).toMatchObject({ since: '2026-09-11', unsolved: 'true' });
-        expect(document.activeElement).toBe(wrapper.get('[aria-label="Patienten des Standorts"]').element);
+        expect(document.activeElement!.textContent).toContain('Keine ungelösten Fälle mit Beschluss seit 11.09.2026');
     });
 
-    it('shows all cases on request and focuses the table', async () => {
+    it('shows all cases on request without storing it and focuses the table', async () => {
         const {
             wrapper, 
             router, 
@@ -944,7 +944,7 @@ describe('patient directory filters', () => {
             days: 'all', 
             unsolved: '0',
         });
-        expect(window.localStorage.getItem('dip.directory.rd.days')).toBe('all');
+        expect(window.localStorage.getItem('dip.directory.rd.days')).toBeNull();
         expect(listRequests(client).at(-1)).toEqual({
             offset: '0', 
             limit: '50', 

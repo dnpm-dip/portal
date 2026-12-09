@@ -120,15 +120,22 @@ const since = computed(() => {
 });
 const sinceText = computed(() => since.value?.split('-').reverse().join('.'));
 const filteredEmpty = computed(() => !loading.value && !listError.value && !rows.value.length && !!(since.value || unsolved.value));
+const loaded = ref<{ since?: string, unsolved: boolean }>();
 const countText = computed(() => {
+    if (!loaded.value) {
+        return '';
+    }
+
     const count = total.value.toLocaleString('de-DE');
     let kind = total.value === 1 ? 'Fall' : 'Fälle';
 
-    if (unsolved.value) {
+    if (loaded.value.unsolved) {
         kind = total.value === 1 ? 'ungelöster Fall' : 'ungelöste Fälle';
     }
 
-    return since.value ? `${count} ${kind} mit Beschluss seit ${sinceText.value}` : `${count} ${kind} insgesamt`;
+    return loaded.value.since ?
+        `${count} ${kind} mit Beschluss seit ${loaded.value.since.split('-').reverse().join('.')}` :
+        `${count} ${kind} insgesamt`;
 });
 function listQuery(value: number, order: string, window = days.value, onlyUnsolved = unsolved.value) {
     return {
@@ -194,8 +201,10 @@ function setPage(value: number, order = sort.value) {
 }
 
 const table = ref<HTMLElement>();
-function setFilter(value: string, onlyUnsolved = unsolved.value, focus = false) {
-    if (value !== days.value) {
+const emptyText = ref<HTMLElement>();
+let focusAfterLoad = false;
+function setFilter(value: string, onlyUnsolved = unsolved.value, options: { focus?: boolean, persist?: boolean } = {}) {
+    if (options.persist && value !== days.value) {
         try {
             window.localStorage.setItem(storageKey, value);
         } catch {
@@ -203,11 +212,8 @@ function setFilter(value: string, onlyUnsolved = unsolved.value, focus = false) 
         }
     }
 
-    void router.replace({ path: `/${props.useCase}/patients`, query: listQuery(1, sort.value, value, onlyUnsolved) }).then(() => {
-        if (focus) {
-            table.value?.focus();
-        }
-    });
+    focusAfterLoad = !!options.focus;
+    void router.replace({ path: `/${props.useCase}/patients`, query: listQuery(1, sort.value, value, onlyUnsolved) });
 }
 
 async function load() {
@@ -222,6 +228,9 @@ async function load() {
 
     const requestedPage = page.value;
     const order = sort.value;
+    const filter = { since: since.value, unsolved: unsolved.value };
+
+    loaded.value = undefined;
 
     try {
         const result = await store.getDirectory(props.useCase, {
@@ -229,8 +238,8 @@ async function load() {
             limit: 50,
             sort: { [order.replace(/^-/, '')]: order.startsWith('-') ? 'desc' : 'asc' },
             filters: {
-                ...(since.value ? { since: since.value } : {}),
-                ...(unsolved.value ? { unsolved: 'true' } : {}),
+                ...(filter.since ? { since: filter.since } : {}),
+                ...(filter.unsolved ? { unsolved: 'true' } : {}),
             },
         }, api.value);
 
@@ -239,6 +248,7 @@ async function load() {
         }
 
         total.value = result.size ?? result.entries.length;
+        loaded.value = filter;
 
         const lastPage = Math.max(1, Math.ceil(total.value / 50));
 
@@ -255,6 +265,11 @@ async function load() {
     } finally {
         if (version === listVersion) {
             loading.value = false;
+
+            if (focusAfterLoad && !reloadPending) {
+                focusAfterLoad = false;
+                void nextTick(() => (rows.value.length ? table.value : emptyText.value)?.focus());
+            }
 
             if (reloadPending && !disposed) {
                 reloadPending = false;
@@ -381,13 +396,18 @@ function onPaste(event: ClipboardEvent) {
 }
 
 onMounted(() => {
+    const before = since.value;
+
     mounted.value = true;
 
     if (!dayChoices.includes(String(route.query.days))) {
         void setPage(page.value);
     }
 
-    void load();
+    // A stored setting other than 14 days changes `since`, and its watcher loads the list.
+    if (since.value === before) {
+        void load();
+    }
 });
 watch(panel, () => {
     if (window.matchMedia('(min-width: 768px)').matches) {
@@ -518,7 +538,7 @@ onBeforeUnmount(() => {
                         v-if="miss"
                         class="mb-0 mt-2"
                     >
-                        Kein Patient mit diesem Pseudonym im Suchmodul dieses Standorts.
+                        Kein Patient mit dieser Kurzkennung oder diesem Pseudonym im Suchmodul dieses Standorts.
                         <template v-if="input.trim().length < 8 && input.trim().length !== 4">
                             Für eine Suche nach dem Anfang eines Pseudonyms sind mindestens 8 Zeichen nötig.
                         </template>
@@ -638,7 +658,7 @@ onBeforeUnmount(() => {
                         <select
                             class="rounded-sm border border-border bg-bg px-1 py-0.5"
                             :value="days"
-                            @change="setFilter(($event.target as HTMLSelectElement).value)"
+                            @change="setFilter(($event.target as HTMLSelectElement).value, unsolved, { persist: true })"
                         >
                             <option
                                 v-for="choice in dayChoices"
@@ -689,7 +709,11 @@ onBeforeUnmount(() => {
                     v-if="filteredEmpty"
                     class="mb-2 rounded-md border border-border bg-bg px-3 py-2"
                 >
-                    <p class="mb-2">
+                    <p
+                        ref="emptyText"
+                        tabindex="-1"
+                        class="mb-2"
+                    >
                         Keine {{ unsolved ? 'ungelösten ' : '' }}Fälle{{ since ? ` mit Beschluss seit ${sinceText}` : '' }}.
                     </p>
                     <div class="flex flex-wrap gap-2">
@@ -699,7 +723,7 @@ onBeforeUnmount(() => {
                             size="sm"
                             color="neutral"
                             variant="outline"
-                            @click="setFilter('90', unsolved, true)"
+                            @click="setFilter('90', unsolved, { focus: true })"
                         >
                             Zeitraum erweitern (90 Tage)
                         </VCButton>
@@ -708,7 +732,7 @@ onBeforeUnmount(() => {
                             size="sm"
                             color="neutral"
                             variant="outline"
-                            @click="setFilter('all', false, true)"
+                            @click="setFilter('all', false, { focus: true })"
                         >
                             Alle anzeigen
                         </VCButton>
@@ -817,6 +841,12 @@ onBeforeUnmount(() => {
                     aria-live="polite"
                 >
                     {{ loading ? 'Patienten werden geladen …' : '' }}
+                </p>
+                <p
+                    v-if="rows.some((row) => row.shortIdShared)"
+                    class="mb-0 mt-1 text-xs text-fg-muted"
+                >
+                    * Kurzkennung mehrfach vergeben: Pseudonym prüfen.
                 </p>
                 <nav
                     v-show="!filteredEmpty"
