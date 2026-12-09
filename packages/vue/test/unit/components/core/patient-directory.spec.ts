@@ -249,7 +249,7 @@ describe('patient directory', () => {
 
         expect(headers[4]!.text()).toBe(useCase === 'rd' ? 'Diagnose' : 'Hauptdiagnose');
         expect(headers[5]!.text()).toBe('Letzter Beschluss');
-        expect(wrapper.get(`#patient-directory-${  useCase  }-hint`).text()).toBe('Die Kurzkennung (4 Zeichen, siehe Liste) oder das Pseudonym, das der Standort an DNPM:DIP übermittelt: vollständig oder mindestens seine ersten 8 Zeichen. Die Suche umfasst alle Patienten, unabhängig von den Filtern der Liste. Nicht Name oder Patientennummer der Klinik. Groß- und Kleinschreibung spielen keine Rolle.');
+        expect(wrapper.get(`#patient-directory-${  useCase  }-hint`).text()).toBe('Die Kurzkennung (6 Zeichen, siehe Liste) oder das Pseudonym, das der Standort an DNPM:DIP übermittelt: vollständig oder mindestens seine ersten 8 Zeichen. Die Suche umfasst alle Patienten, unabhängig von den Filtern der Liste. Nicht Name oder Patientennummer der Klinik. Groß- und Kleinschreibung spielen keine Rolle.');
     });
 
     it.each([
@@ -398,7 +398,7 @@ describe('patient directory', () => {
         expect(client.requests.filter((req) => req.url.includes(':lookup'))).toHaveLength(1);
     });
 
-    it.each(['unknown', 'unknown-long', 'abcd'])('uses the neutral miss text and selects the field for %s', async (value) => {
+    it.each(['unknown', 'unknown-long', 'abcd', 'abcdef'])('uses the neutral miss text and selects the field for %s', async (value) => {
         const { wrapper } = await setup({ handlers: { 'POST /mtb/queries/:id/patient-directory:lookup': () => ({ entries: [], size: 0 }) } });
 
         await flushPromises();
@@ -407,7 +407,7 @@ describe('patient directory', () => {
         await flushPromises();
         expect(wrapper.text()).toContain('Kein Patient mit dieser Kurzkennung oder diesem Pseudonym im Suchmodul dieses Standorts.');
         expect(wrapper.find('[aria-live="polite"]').text()).toBe('Kein Treffer');
-        expect(wrapper.text().includes('Für eine Suche nach dem Anfang eines Pseudonyms sind mindestens 8 Zeichen nötig.')).toBe(value.length < 8 && value.length !== 4);
+        expect(wrapper.text().includes('Für eine Suche nach dem Anfang eines Pseudonyms sind mindestens 8 Zeichen nötig.')).toBe(value.length < 8 && value.length !== 6);
 
         const field = wrapper.get('input').element as HTMLInputElement;
 
@@ -542,7 +542,7 @@ describe('patient directory', () => {
         });
     });
 
-    it('toggles all eight sort values with aria-sort and updates URL paging', async () => {
+    it('toggles the six sort values with aria-sort and updates URL paging', async () => {
         const {
             wrapper,
             router,
@@ -553,11 +553,13 @@ describe('patient directory', () => {
 
         const headers = () => wrapper.findAll('[role="columnheader"]');
 
-        expect(headers()[0]!.attributes('aria-sort')).toBe('none');
+        expect(headers()[0]!.attributes('aria-sort')).toBeUndefined();
         expect(headers()[5]!.attributes('aria-sort')).toBe('descending');
         expect(headers()[5]!.getComponent(VCIcon).props('name')).toBe('fa6-solid:arrow-down');
 
-        for (const [head, sort] of [[0, 'id'], [0, '-id'], [1, 'age'], [1, '-age'], [4, 'mainDiagnosis'], [4, '-mainDiagnosis'], [5, 'lastBoardDecision'], [5, '-lastBoardDecision']] as const) {
+        expect(headers()[0]!.find('button').exists()).toBe(false);
+
+        for (const [head, sort] of [[1, 'age'], [1, '-age'], [4, 'mainDiagnosis'], [4, '-mainDiagnosis'], [5, 'lastBoardDecision'], [5, '-lastBoardDecision']] as const) {
             await headers()[head]!.get('button').trigger('click');
             await flushPromises();
             expect(router.currentRoute.value.query).toEqual({
@@ -1022,20 +1024,20 @@ describe('patient directory filters', () => {
 
 describe('patient directory row', () => {
     it.each([
-        [false, 'Kurzkennung S D H H, Pseudonym', 'SDHH'],
-        [true, 'Kurzkennung S D H H, mehrfach vergeben, Pseudonym', 'SDHH*'],
-    ])('renders the short code with its pseudonym (shared %s)', async (shared, spoken, shown) => {
+        [false, 'Kurzkennung 5 5 S C M N', '55SCMN'],
+        [true, 'Kurzkennung 5 5 S C M N, mehrfach vergeben', '55SCMN*'],
+    ])('renders the short code with the pseudonym as tooltip (shared %s)', async (shared, spoken, shown) => {
         const { wrapper } = await setup({
             handlers: {
                 'GET /mtb/queries/:id/patient-directory': () => ({
                     entries: [{
-                        ...patient, 
-                        shortId: 'SDHH', 
-                        shortIdShared: shared, 
+                        ...patient,
+                        shortId: '55SCMN',
+                        shortIdShared: shared,
                     }],
-                    size: 1, 
-                }), 
-            }, 
+                    size: 1,
+                }),
+            },
         });
 
         await flushPromises();
@@ -1045,14 +1047,9 @@ describe('patient directory row', () => {
 
         expect(code.text()).toBe(shown);
         expect(code.classes()).toContain('font-bold');
+        expect(code.attributes('title')).toBe(`Pseudonym ${patient.id}`);
         expect(cell.get('.sr-only').text()).toBe(spoken);
-        expect(cell.get('.text-fg-muted').text()).toBe(patient.id);
-        expect(cell.get('.text-fg-muted').classes()).toContain('text-xs');
-        expect(code.find('[title]').exists()).toBe(shared);
-
-        if (shared) {
-            expect(code.get('[title]').attributes('title')).toBe('Kurzkennung mehrfach vergeben: Pseudonym prüfen');
-        }
+        expect(cell.text()).not.toContain(patient.id);
     });
 
     it('renders only the pseudonym without a short code', async () => {
@@ -1064,7 +1061,7 @@ describe('patient directory row', () => {
 
         expect(cell.text()).toBe(patient.id);
         expect(cell.find('.sr-only').exists()).toBe(false);
-        expect(cell.find('.text-fg-muted').exists()).toBe(false);
+        expect(cell.find('[title]').exists()).toBe(false);
     });
 
     it.each([true, false])('marks solved cases (%s)', async (solved) => {
@@ -1085,18 +1082,18 @@ describe('patient directory row', () => {
         expect(row.findAll('p')[1]!.attributes('title')).toBe(`Beschluss 03.11.2026 · ORPHA:558 Marfan syndrome${solved ? ' · gelöst' : ''}`);
     });
 
-    it('focuses the open link for a single hit found by a four-character short code', async () => {
-        const { wrapper, client } = await setup({ handlers: { 'POST /mtb/queries/:id/patient-directory:lookup': () => ({ entries: [{ ...patient, shortId: 'SDHH' }], size: 1 }) } });
+    it('focuses the open link for a single hit found by a six-character short code', async () => {
+        const { wrapper, client } = await setup({ handlers: { 'POST /mtb/queries/:id/patient-directory:lookup': () => ({ entries: [{ ...patient, shortId: '55SCMN' }], size: 1 }) } });
 
         await flushPromises();
-        await wrapper.get('input').setValue('sdhh');
+        await wrapper.get('input').setValue('55scmn');
         await wrapper.get('form').trigger('submit');
         await flushPromises();
-        expect(client.requests.find((req) => req.url.includes(':lookup'))?.body).toEqual({ id: 'sdhh' });
+        expect(client.requests.find((req) => req.url.includes(':lookup'))?.body).toEqual({ id: '55scmn' });
 
         const hit = wrapper.get('[role="table"][aria-label="Treffer"]').getComponent(DPatientDirectoryRow);
 
         expect(document.activeElement).toBe(hit.get('a').element);
-        expect(hit.get('.sr-only').text()).toBe('Kurzkennung S D H H, Pseudonym');
+        expect(hit.get('.sr-only').text()).toBe('Kurzkennung 5 5 S C M N');
     });
 });

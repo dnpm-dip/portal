@@ -40,8 +40,8 @@ const sorts = ['id', '-id', 'age', '-age', 'mainDiagnosis', '-mainDiagnosis', 'l
 const columns = computed(() => [
     {
         key: 'id',
-        label: 'Kurzkennung · Pseudonym',
-        sortable: true,
+        label: 'Kurzkennung',
+        sortable: false,
     },
     {
         key: 'age',
@@ -327,7 +327,7 @@ async function lookup() {
             return;
         }
 
-        if (hits.value.length === 1 && (hits.value[0]!.id.length === value.length || value.length === 4)) {
+        if (hits.value.length === 1 && (hits.value[0]!.id.length === value.length || value.length === 6)) {
             hitBlock.value?.querySelector<HTMLElement>('a')?.focus();
         } else if (hits.value.length) {
             hitHeading.value?.focus();
@@ -516,7 +516,7 @@ onBeforeUnmount(() => {
                             :id="`${inputId}-hint`"
                             class="mb-0 mt-2 text-xs text-fg-muted"
                         >
-                            Die Kurzkennung (4 Zeichen, siehe Liste) oder das Pseudonym, das der Standort an DNPM:DIP übermittelt:
+                            Die Kurzkennung (6 Zeichen, siehe Liste) oder das Pseudonym, das der Standort an DNPM:DIP übermittelt:
                             vollständig oder mindestens seine ersten 8 Zeichen.
                             Die Suche umfasst alle Patienten, unabhängig von den Filtern der Liste.
                             Nicht Name oder Patientennummer der Klinik. Groß- und Kleinschreibung spielen keine Rolle.
@@ -540,7 +540,7 @@ onBeforeUnmount(() => {
                         class="mb-0 mt-2"
                     >
                         Kein Patient mit dieser Kurzkennung oder diesem Pseudonym im Suchmodul dieses Standorts.
-                        <template v-if="input.trim().length < 8 && input.trim().length !== 4">
+                        <template v-if="input.trim().length < 8 && input.trim().length !== 6">
                             Für eine Suche nach dem Anfang eines Pseudonyms sind mindestens 8 Zeichen nötig.
                         </template>
                     </p>
@@ -847,7 +847,7 @@ onBeforeUnmount(() => {
                     v-if="rows.some((row) => row.shortIdShared)"
                     class="mb-0 mt-1 text-xs text-fg-muted"
                 >
-                    * Kurzkennung mehrfach vergeben: Pseudonym prüfen.
+                    * Kurzkennung mehrfach vergeben. Das Pseudonym erscheint beim Zeigen auf die Kurzkennung.
                 </p>
                 <nav
                     v-show="!filteredEmpty"

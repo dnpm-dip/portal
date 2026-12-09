@@ -31,18 +31,15 @@ const summary = computed(() => [decision.value ? `Beschluss ${decision.value}` :
                 <span
                     class="shrink-0 font-bold tracking-wide"
                     aria-hidden="true"
-                >{{ match.shortId }}<span
-                    v-if="match.shortIdShared"
-                    title="Kurzkennung mehrfach vergeben: Pseudonym prüfen"
-                >*</span></span>
+                    :title="`Pseudonym ${match.id}`"
+                >{{ match.shortId }}<span v-if="match.shortIdShared">*</span></span>
                 <span class="sr-only">
-                    Kurzkennung {{ match.shortId.split('').join(' ') }}{{ match.shortIdShared ? ', mehrfach vergeben' : '' }}, Pseudonym
+                    Kurzkennung {{ match.shortId.split('').join(' ') }}{{ match.shortIdShared ? ', mehrfach vergeben' : '' }}
                 </span>
             </template>
             <span
-                class="min-w-0"
-                :class="match.shortId ? 'truncate text-xs text-fg-muted' : 'break-all'"
-                :title="match.shortId ? match.id : undefined"
+                v-else
+                class="min-w-0 break-all"
             >{{ match.id }}</span>
         </div>
         <div
