@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shortId } from '@dnpm-dip/kit';
 import { extend } from '@vuecs/core';
 import {
     marker,
@@ -65,6 +66,10 @@ function barTitle(modality : Modality) {
     <article class="min-w-0 border-b border-border px-3 py-2 text-sm">
         <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <span class="w-5 shrink-0 text-right text-xs tabular-nums text-fg-muted"><span class="sr-only">Rang </span>{{ row.rank }}</span>
+            <span
+                class="shrink-0 font-mono text-xs font-bold"
+                :title="`Pseudonym ${row.patientId}`"
+            ><span class="sr-only">Kurzkennung </span>{{ shortId(row.patientId) }}</span>
             <DSimilarityLabel
                 class="font-semibold"
                 :label="label"
