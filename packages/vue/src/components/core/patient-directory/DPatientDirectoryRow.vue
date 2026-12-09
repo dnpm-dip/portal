@@ -40,8 +40,9 @@ const summary = computed(() => [decision.value ? `Beschluss ${decision.value}` :
                 </span>
             </template>
             <span
-                class="min-w-0 break-all"
-                :class="{ 'text-xs text-fg-muted': match.shortId }"
+                class="min-w-0"
+                :class="match.shortId ? 'truncate text-xs text-fg-muted' : 'break-all'"
+                :title="match.shortId ? match.id : undefined"
             >{{ match.id }}</span>
         </div>
         <div

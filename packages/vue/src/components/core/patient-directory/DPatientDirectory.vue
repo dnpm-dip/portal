@@ -119,6 +119,7 @@ const since = computed(() => {
     return date.toISOString().slice(0, 10);
 });
 const sinceText = computed(() => since.value?.split('-').reverse().join('.'));
+const filteredEmpty = computed(() => !loading.value && !listError.value && !rows.value.length && !!(since.value || unsolved.value));
 const countText = computed(() => {
     const count = total.value.toLocaleString('de-DE');
     let kind = total.value === 1 ? 'Fall' : 'Fälle';
@@ -560,7 +561,7 @@ onBeforeUnmount(() => {
                         role="table"
                         aria-label="Treffer"
                         class="xl:grid
-                            xl:grid-cols-[minmax(21rem,max-content)_4rem_5.5rem_5.5rem_minmax(7.25rem,1fr)_5.5rem_minmax(min-content,auto)]"
+                            xl:grid-cols-[minmax(21rem,max-content)_4rem_5.5rem_5.5rem_minmax(7.25rem,1fr)_max-content_minmax(min-content,auto)]"
                     >
                         <div
                             role="rowgroup"
@@ -685,7 +686,7 @@ onBeforeUnmount(() => {
                     </VCButton>
                 </VCAlert>
                 <div
-                    v-if="!loading && !listError && !rows.length && (since || unsolved)"
+                    v-if="filteredEmpty"
                     class="mb-2 rounded-md border border-border bg-bg px-3 py-2"
                 >
                     <p class="mb-2">
@@ -714,13 +715,14 @@ onBeforeUnmount(() => {
                     </div>
                 </div>
                 <div
+                    v-show="!filteredEmpty"
                     ref="table"
                     role="table"
                     tabindex="-1"
                     aria-label="Patienten des Standorts"
                     :aria-busy="loading"
                     class="rounded-md border border-border bg-bg xl:grid
-                        xl:grid-cols-[minmax(21rem,max-content)_4rem_5.5rem_5.5rem_minmax(7.25rem,1fr)_5.5rem_minmax(min-content,auto)]"
+                        xl:grid-cols-[minmax(21rem,max-content)_4rem_5.5rem_5.5rem_minmax(7.25rem,1fr)_max-content_minmax(min-content,auto)]"
                     :class="{ 'opacity-60': loading && rows.length }"
                 >
                     <div
@@ -744,7 +746,7 @@ onBeforeUnmount(() => {
                                 <button
                                     v-if="column.sortable"
                                     type="button"
-                                    class="min-h-6 min-w-6 text-left text-sm font-semibold"
+                                    class="min-h-6 min-w-6 whitespace-nowrap text-left text-sm font-semibold"
                                     @click="toggleSort(column.key)"
                                 >
                                     {{ column.label }}
@@ -817,6 +819,7 @@ onBeforeUnmount(() => {
                     {{ loading ? 'Patienten werden geladen …' : '' }}
                 </p>
                 <nav
+                    v-show="!filteredEmpty"
                     aria-label="Seiten der eigenen Fälle"
                     class="mt-3"
                 >
