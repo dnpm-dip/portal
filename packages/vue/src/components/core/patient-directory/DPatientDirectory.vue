@@ -81,6 +81,7 @@ const page = computed(() => {
     return Number.isSafeInteger(value) ? value : 1;
 });
 const sort = computed(() => typeof route.query.sort === 'string' && sorts.includes(route.query.sort) ? route.query.sort : '-lastBoardDecision');
+const pageSize = 25;
 const dayChoices = ['7', '14', '30', '90', '365', 'all'];
 const storageKey = `dip.directory.${props.useCase}.days`;
 function storedDays() {
@@ -92,7 +93,7 @@ function storedDays() {
         return undefined;
     }
 }
-// URL first, then the user's stored setting (read after mount, so server and client render alike), then 14 days.
+// URL first, then the user's stored setting (read after mount, so server and client render alike), then no window.
 const mounted = ref(false);
 const days = computed(() => {
     const raw = route.query.days;
@@ -101,7 +102,7 @@ const days = computed(() => {
         return raw;
     }
 
-    return (mounted.value ? storedDays() : undefined) ?? '14';
+    return (mounted.value ? storedDays() : undefined) ?? 'all';
 });
 const canFilterSolved = computed(() => props.useCase === 'rd');
 const unsolved = computed(() => canFilterSolved.value && route.query.unsolved !== '0');
@@ -234,8 +235,8 @@ async function load() {
 
     try {
         const result = await store.getDirectory(props.useCase, {
-            offset: (requestedPage - 1) * 50,
-            limit: 50,
+            offset: (requestedPage - 1) * pageSize,
+            limit: pageSize,
             sort: { [order.replace(/^-/, '')]: order.startsWith('-') ? 'desc' : 'asc' },
             filters: {
                 ...(filter.since ? { since: filter.since } : {}),
@@ -250,7 +251,7 @@ async function load() {
         total.value = result.size ?? result.entries.length;
         loaded.value = filter;
 
-        const lastPage = Math.max(1, Math.ceil(total.value / 50));
+        const lastPage = Math.max(1, Math.ceil(total.value / pageSize));
 
         if (requestedPage > lastPage) {
             await setPage(lastPage);
@@ -404,7 +405,7 @@ onMounted(() => {
         void setPage(page.value);
     }
 
-    // A stored setting other than 14 days changes `since`, and its watcher loads the list.
+    // A stored window setting changes `since`, and its watcher loads the list.
     if (since.value === before) {
         void load();
     }
@@ -856,10 +857,10 @@ onBeforeUnmount(() => {
                     <VCPagination
                         class="flex-wrap"
                         :total="total"
-                        :limit="50"
-                        :offset="(page - 1) * 50"
+                        :limit="pageSize"
+                        :offset="(page - 1) * pageSize"
                         :busy="loading"
-                        @load="setPage(Math.floor($event.offset / 50) + 1)"
+                        @load="setPage(Math.floor($event.offset / pageSize) + 1)"
                     />
                 </nav>
             </section>
