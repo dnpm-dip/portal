@@ -427,28 +427,29 @@ function barTitle(modality : Modality) {
                     </button>
                 </dd>
             </div>
-            <div
-                v-if="rowFacts.length"
-                class="break-inside-avoid truncate"
-            >
-                <template
-                    v-for="(fact, index) in rowFacts"
-                    :key="index"
-                >
-                    <span
-                        v-if="index"
-                        aria-hidden="true"
-                    > · </span><span
-                        v-if="index"
-                        class="sr-only"
-                    >; </span><template v-if="glyph(fact.tone)">
-                        <span aria-hidden="true">{{ marker(fact.tone) }}</span><span
-                            class="sr-only"
-                        >{{ markerSpeech(fact.tone) }}</span>
-                    </template>{{ fact.text }}
-                </template>
-            </div>
         </dl>
+        <p
+            v-if="rowFacts.length"
+            data-row-facts
+            class="mt-1 mb-0 truncate text-xs leading-5 sm:ps-8"
+        >
+            <template
+                v-for="(fact, index) in rowFacts"
+                :key="index"
+            >
+                <span
+                    v-if="index"
+                    aria-hidden="true"
+                > · </span><span
+                    v-if="index"
+                    class="sr-only"
+                >; </span><template v-if="glyph(fact.tone)">
+                    <span aria-hidden="true">{{ marker(fact.tone) }}</span><span
+                        class="sr-only"
+                    >{{ markerSpeech(fact.tone) }}</span>
+                </template>{{ fact.text }}
+            </template>
+        </p>
         <p
             v-if="descriptor.modalityScale.text"
             class="sr-only"

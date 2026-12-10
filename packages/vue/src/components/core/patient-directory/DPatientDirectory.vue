@@ -702,6 +702,7 @@ onBeforeUnmount(() => {
                     >
                         <input
                             type="checkbox"
+                            class="size-6 shrink-0"
                             :checked="unsolved"
                             @change="setFilter(days, ($event.target as HTMLInputElement).checked)"
                         >

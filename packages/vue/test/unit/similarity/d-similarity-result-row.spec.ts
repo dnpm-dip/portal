@@ -274,7 +274,7 @@ describe('DSimilarityResultRow', () => {
         await flushPromises();
 
         const label = wrapper.getComponent(DSimilarityLabel);
-        const line = () => wrapper.findAll('dl > div').filter((entry) => !entry.find('dt').exists());
+        const line = () => wrapper.findAll('[data-row-facts]');
 
         expect(wrapper.get('dl').text()).not.toContain('Gemeinsames Gen FBN1');
         expect(wrapper.get('dl').text()).not.toContain('Phänotyp-Evidenz schwach');
