@@ -4,7 +4,7 @@ import { shortId } from '@dnpm-dip/kit';
 import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
 import { DSimilarityWorkspace, PageMetaKey, getPatientDirectoryFrom } from '@dnpm-dip/vue';
-import { definePageMeta, useRoute } from '#imports';
+import { definePageMeta, navigateTo, useRoute } from '#imports';
 import { injectHTTPClient } from '../../core/http-client';
 import { PermissionName } from '../../domains';
 import MSimilarityPatientSummary from '../../components/core/similarity/MSimilarityPatientSummary.vue';
@@ -42,6 +42,10 @@ const backLink = computed(() => {
     return '/mtb';
 });
 const indexCode = computed(() => shortId(String(route.params.patientId)));
+const preset = computed(() => (typeof route.query?.profil === 'string' ? route.query.profil : undefined));
+function updatePreset(id : string) {
+    void navigateTo({ query: { ...route.query, profil: id.toLowerCase() } }, { replace: true });
+}
 const backLabel = computed(() => {
     const path = backLink.value.split(/[?#]/)[0] ?? '';
 
@@ -77,10 +81,12 @@ const backLabel = computed(() => {
                     Ähnliche Patienten
                 </h1>
                 <p
-                    class="mb-0 truncate text-sm text-fg-muted"
+                    class="mb-0 text-sm break-words text-fg-muted"
                     :title="`Pseudonym ${String(route.params.patientId)}`"
                 >
-                    Molekulares Tumorboard · Indexpatient <span class="font-mono font-bold text-fg">{{ indexCode }}</span>
+                    Indexpatient <span class="font-mono font-bold text-fg">{{ indexCode }}</span><span
+                        class="max-sm:hidden"
+                    > · Molekulares Tumorboard</span>
                 </p>
             </div>
             <VCButton
@@ -118,6 +124,8 @@ const backLabel = computed(() => {
             :api="api"
             use-case="MTB"
             :patient-id="String(route.params.patientId)"
+            :preset="preset"
+            @update:preset="updatePreset"
         >
             <template #summary="{ summary, variant, modality }">
                 <MSimilarityPatientSummary
@@ -133,9 +141,10 @@ const backLabel = computed(() => {
                     variant="compare"
                 />
             </template>
-            <template #overview="{ overview, variant }">
+            <template #overview="{ overview, variant, hitLabel }">
                 <MSimilarityOverview
                     :overview="overview"
+                    :hit-label="hitLabel"
                     :variant="variant"
                 />
             </template>

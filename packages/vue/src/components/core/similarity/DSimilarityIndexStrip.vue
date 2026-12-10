@@ -107,7 +107,7 @@ const groups = computed(() => {
         @focusout="leaveRegion"
     >
         <div class="flex flex-wrap items-center justify-between gap-1 text-fg-muted sm:flex-nowrap">
-            <p>Merkmale des Indexpatienten – zum Festlegen anklicken</p>
+            <p>Merkmale des Indexpatienten – zum Festlegen auswählen</p>
             <button
                 v-if="overflow"
                 type="button"

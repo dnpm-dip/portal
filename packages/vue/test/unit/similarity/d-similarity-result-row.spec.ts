@@ -17,7 +17,15 @@ import {
 } from './helpers';
 
 import DSimilarityLabel from '../../../src/components/core/similarity/DSimilarityLabel.vue';
-import { marker } from '../../../src/components/core/similarity/utils';
+import { marker, scoreName } from '../../../src/components/core/similarity/utils';
+
+function visible(node : { element : Element }) {
+    const clone = node.element.cloneNode(true) as Element;
+
+    clone.querySelectorAll('.sr-only').forEach((hidden) => hidden.remove());
+
+    return clone.textContent ?? '';
+}
 
 afterEach(async () => {
     await flushPromises();
@@ -77,7 +85,7 @@ describe('DSimilarityResultRow', () => {
 
             const label = descriptor.labels.find((l) => l.id === row.label)!;
 
-            expect(wrapper.text()).toContain(`${label.symbol ? `${label.symbol} ` : ''}${label.text}`);
+            expect(wrapper.text()).toContain(`${label.symbol ? `${label.symbol} ` : ''}Übereinstimmung ${label.text}`);
 
             for (const modality of descriptor.modalities) {
                 const score = row.modalities.find((entry) => entry.modality === modality.id);
@@ -96,15 +104,15 @@ describe('DSimilarityResultRow', () => {
                 const detail = wrapper.findAll('dl > div > dd')[index];
 
                 for (const note of score.rowItems.notes) {
-                    expect(detail.text()).toContain(`${marker(note.tone)}${note.text}`);
+                    expect(visible(detail)).toContain(`${marker(note.tone)}${note.text}`);
                 }
 
                 for (const match of score.rowItems.matches) {
-                    expect(detail.text()).toContain(`${marker(match.tone)}${match.display ?? '–'}${match.relation ? ` · ${match.relation}` : ''}`);
+                    expect(visible(detail)).toContain(`${marker(match.tone)}${match.display ?? '–'}${match.relation ? ` · ${match.relation}` : ''}`);
                 }
 
                 for (const fact of score.rowItems.facts) {
-                    expect(detail.text()).toContain(`${fact.label}: ${fact.query ?? '–'} / ${fact.candidate ?? '–'}`);
+                    expect(visible(detail)).toContain(`${fact.label}: ${fact.query ?? '–'} / ${fact.candidate ?? '–'}`);
                 }
             }
 
@@ -113,7 +121,20 @@ describe('DSimilarityResultRow', () => {
             const modalityNotes = row.modalities.flatMap((score) => score.rowItems.notes.map(noteText));
 
             for (const note of notes.filter((text) => !modalityNotes.includes(text))) {
-                expect(wrapper.text()).not.toContain(note);
+                expect(wrapper.get('dl').text()).not.toContain(note);
+            }
+
+            if (notes.length) {
+                const toggle = wrapper.get('button[aria-expanded]');
+                const reason = wrapper.get(`#${toggle.attributes('aria-controls')}`);
+
+                expect(toggle.text()).toBe('Begründung der Einstufung');
+                expect(toggle.attributes('aria-expanded')).toBe('false');
+                expect(reason.attributes('style')).toContain('display: none');
+                await toggle.trigger('click');
+                expect(toggle.attributes('aria-expanded')).toBe('true');
+                expect(reason.attributes('style') ?? '').not.toContain('display: none');
+                expect(reason.text()).toBe(`Einstufung: ${notes.join(' · ')}`);
             }
 
             expect(wrapper.getComponent(DSimilarityLabel).attributes('title')).toBe(notes.join(' · ') || undefined);
@@ -131,7 +152,7 @@ describe('DSimilarityResultRow', () => {
                 expect(wrapper.text()).toContain('–');
             }
 
-            await wrapper.get('button[aria-label="Vergleichen"]').trigger('click');
+            await wrapper.findAll('button').find((button) => button.text().startsWith('Vergleichen'))!.trigger('click');
             expect(wrapper.emitted('compare')).toEqual([[wrapper.props('row')]]);
             wrapper.unmount();
         });
@@ -185,7 +206,7 @@ describe('DSimilarityResultRow', () => {
 
             await flushPromises();
             expect(wrapper.get('article').text()).toContain('Rang 1');
-            expect(wrapper.text()).toContain('Rangwert 0,63');
+            expect(wrapper.text()).toContain(`${scoreName(sample.descriptor.aggregation.kind)} 0,63`);
             expect(wrapper.text()).toContain(`${sample.descriptor.modalities[0].label}: nicht vergleichbar`);
             expect(wrapper.text()).not.toContain('Beitrag zur Reihenfolge');
             expect(wrapper.findAll('[title]').some((node) => node.attributes('title').includes('Beitrag zur Reihenfolge –'))).toBe(false);
@@ -207,7 +228,9 @@ describe('DSimilarityResultRow', () => {
             const bar = wrapper.findAll('[title]').find((node) => node.attributes('title').startsWith(`${label}:`))!;
 
             expect(bar.attributes('title')).toBe(`${label}: 0,70, nicht gewichtet · Beitrag zur Reihenfolge 0,05`);
-            expect(bar.classes()).toContain('opacity-40');
+            expect(bar.attributes('data-weighted')).toBe('false');
+            expect(bar.classes()).not.toContain('opacity-40');
+            expect(bar.find('.bg-fg-muted').exists()).toBe(true);
             expect(bar.text()).toContain(`${label}: 0,70, nicht gewichtet`);
             expect(bar.text()).toContain('0,70');
             expect(wrapper.findAll('dl > div > dt').map((term) => term.text())).toContain(label);
@@ -253,11 +276,13 @@ describe('DSimilarityResultRow', () => {
         const label = wrapper.getComponent(DSimilarityLabel);
         const line = () => wrapper.findAll('dl > div').filter((entry) => !entry.find('dt').exists());
 
-        expect(wrapper.text()).not.toContain('Gemeinsames Gen FBN1');
-        expect(wrapper.text()).not.toContain('Phänotyp-Evidenz schwach');
+        expect(wrapper.get('dl').text()).not.toContain('Gemeinsames Gen FBN1');
+        expect(wrapper.get('dl').text()).not.toContain('Phänotyp-Evidenz schwach');
         expect(label.attributes('title')).toBe('Gemeinsames Gen FBN1 (gleiches Gen) · Hinweis: Phänotyp-Evidenz schwach');
         expect(line()).toHaveLength(1);
-        expect(line()[0].text()).toBe('≈ FBN1 · gleiches Gen · Alter: 6 / 7');
+        expect(visible(line()[0]).trim()).toBe('≈ FBN1 · gleiches Gen · Alter: 6 / 7');
+        expect(line()[0].get('[aria-hidden=true]').text()).toBe('≈');
+        expect(line()[0].text()).toContain('verwandt: FBN1');
         await wrapper.setProps({ row: { ...row, rowItems: null } });
         expect(label.attributes('title')).toBeUndefined();
         expect(line()).toHaveLength(0);
@@ -319,8 +344,11 @@ describe('DSimilarityResultRow', () => {
         const first = sample.descriptor.modalities[0];
         const second = sample.descriptor.modalities[1];
 
-        expect(details[0].text()).toBe(`Zusammenfassung ${first.id}= KRAS G12C · gleiche Variante≈ –Alter: 61 / –${marker('WARN')}Wenig Daten`);
-        expect(details[1].text()).toBe(`Zusammenfassung ${second.id}(nicht vergleichbar)`);
+        expect(visible(details[0])).toBe(`Zusammenfassung ${first.id}= KRAS G12C · gleiche Variante≈ –Alter: 61 / –${marker('WARN')}Wenig Daten`);
+        expect(details[0].text()).toBe(`Zusammenfassung ${first.id}; = gleich: KRAS G12C · gleiche Variante; ≈ verwandt: –; Alter: 61 / –; ${marker('WARN')}Wenig Daten`);
+        expect(details[0].findAll('[aria-hidden=true]').map((glyph) => glyph.text())).toEqual(['=', '≈']);
+        expect(details[1].text()).toBe(`Zusammenfassung ${second.id}`);
+        expect(wrapper.text()).toContain(`${second.label}: nicht vergleichbar`);
         expect(summary).toHaveBeenCalledWith(expect.objectContaining({
             row,
             variant: 'criterion',
@@ -352,7 +380,7 @@ describe('DSimilarityResultRow', () => {
 
         await flushPromises();
 
-        expect(wrapper.text()).toContain('Rangwert 0,58');
+        expect(wrapper.text()).toContain(`${scoreName(sample.descriptor.aggregation.kind)} 0,58`);
         expect(wrapper.text()).not.toMatch(/Gesamt:|Abdeckung:|Treffer/);
         expect(wrapper.text()).toContain('2 von 3 vergleichbar');
         expect(wrapper.text()).toContain(`${sample.descriptor.modalities[0].label}: 0,70, nicht gewichtet`);

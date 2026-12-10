@@ -1,3 +1,4 @@
+import { shortId } from '@dnpm-dip/kit';
 import {
     afterEach,
     describe,
@@ -17,6 +18,16 @@ import { mountModuleComponent } from '../../utils';
 import * as nuxt from '../../utils/nuxt';
 
 enableAutoUnmount(afterEach);
+
+function echo(body : { preset : string }) {
+    const preset = config.metrics[0].presets.find((p) => p.id === body.preset)!;
+
+    return {
+        ...result.request,
+        preset: preset.id,
+        parameters: { ...result.request.parameters, ...preset.values },
+    };
+}
 
 describe('RSimilarityPage', () => {
     it.each([404, 500])('should keep the named page header and back link through configuration status %s', async (status) => {
@@ -134,21 +145,50 @@ describe('RSimilarityPage', () => {
         expect(rows[0].text()).toContain('Dravet-Syndrom (ORPHA:33069) · Genetische Diagnose gesichert');
         expect(rows[0].text()).toContain('1-5 J., weiblich, lebend');
         expect(rows[1].text()).toContain('6-12 J., männlich, lebend');
-        expect(rows[0].text()).toContain('= SCN1A · gleiche Variante');
+        expect(rows[0].text()).toContain('= gleich: SCN1A · gleiche Variante');
+        expect(rows[0].get('a[target=_blank]').attributes('href')).toBe(`/rd/patients/${encodeURIComponent(result.results[0].patientId)}`);
         expect(rows[0].text()).not.toContain('Gene:');
         expect(wrapper.find('[data-testid="rd-similarity-overview"]').text()).toContain('Dravet-Syndrom');
         expect(wrapper.text()).toContain('SCN1A');
         expect(client.requests.filter((request) => request.method === 'POST')).toHaveLength(1);
         expect(client.requests.filter((request) => request.url.endsWith('/similarity/config'))).toHaveLength(1);
         expect(client.requests.find((request) => request.method === 'POST')?.body).toMatchObject({ preset: patient.defaultPreset });
-        await wrapper.findAll('button').filter((button) => button.text() === 'Vergleichen')[result.results.findIndex((row) => row.patientId === explanation.row.patientId)].trigger('click');
+        await wrapper.findAll('button').filter((button) => button.text().startsWith('Vergleichen'))[result.results.findIndex((row) => row.patientId === explanation.row.patientId)].trigger('click');
         await flushPromises();
         expect(client.requests.at(-1)?.url).toContain('/rd/similarity/explanations');
 
-        const dialog = new DOMWrapper(document.body).get('[role="dialog"][aria-label="Patientenvergleich"]');
+        const dialog = new DOMWrapper(document.body).get(`[role="dialog"][aria-label="Vergleich ${shortId(String(nuxt.useRoute().params.patientId))} mit ${shortId(explanation.row.patientId)}"]`);
 
         expect(dialog.find('[aria-busy]').exists()).toBe(false);
         wrapper.unmount();
+    });
+
+    it('should keep the search profile in the address and say what Matchmaking restricts to', async () => {
+        const navigate = vi.mocked(nuxt.navigateTo);
+        const route = vi.spyOn(nuxt, 'useRoute').mockReturnValue({ params: { patientId: 'RD-Q1' }, query: { profil: 'matchmaking' } } as never);
+
+        navigate.mockClear();
+
+        try {
+            const { wrapper, client } = mountModuleComponent(SimilarityPage, {}, {
+                'GET /rd/similarity/config': () => config,
+                'GET /rd/similarity/patients/:id': () => ({ ...patient, defaultPreset: 'DIAGNOSE_ME' }),
+                'POST /rd/similarity/searches': (request) => ({
+                    ...result,
+                    request: echo(request.body as { preset : string }),
+                }),
+            });
+
+            await flushPromises();
+            expect(client.requests.find((request) => request.method === 'POST')?.body).toMatchObject({ preset: 'MATCHMAKING' });
+            expect(navigate).not.toHaveBeenCalled();
+            expect(wrapper.get('[data-testid=similarity-restriction]').text().replace(/\s+/g, ' '))
+                .toBe('Nur: Fälle mit offener Diagnose; Fälle mit gemeinsamem Gen');
+            expect(wrapper.get('main header p').text().replace(/\s+/g, ' ')).toBe(`Indexpatient ${shortId('RD-Q1')} · Seltene Erkrankungen`);
+            wrapper.unmount();
+        } finally {
+            route.mockRestore();
+        }
     });
 
     it('should recover the workspace through the retry button after a failed probe', async () => {

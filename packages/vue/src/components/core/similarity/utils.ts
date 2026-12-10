@@ -44,6 +44,30 @@ export function marker(tone : string) {
     return tone === 'WARN' ? 'Hinweis: ' : '';
 }
 
+/** Spoken form of the relation marker; the glyphs are hidden from screen readers. */
+export function markerSpeech(tone : string) {
+    if (tone === 'EXACT') {
+        return 'gleich: ';
+    }
+
+    return tone === 'PARTIAL' ? 'verwandt: ' : '';
+}
+
+/** Splits text at runs of tier glyphs (●○) so they can be hidden from screen readers. */
+export function glyphParts(text : string) {
+    return text.split(/([●○]+\s?)/).filter(Boolean).map((part) => ({ text: part, glyph: /^[●○]/.test(part) }));
+}
+
+/** Patient link page that resolves the pseudonym and opens the record. */
+export function patientHref(useCase : string, patientId : string) {
+    return `/${useCase.toLowerCase()}/patients/${encodeURIComponent(patientId)}`;
+}
+
+/** Name of the row score: a weighted sum when the metric weighs criteria, otherwise the metric's own score. */
+export function scoreName(aggregationKind : string) {
+    return aggregationKind === 'WEIGHTED_SUM' ? 'Gewichteter Wert' : 'Ähnlichkeitswert';
+}
+
 export function numberText(value : number, digits = 2) {
     return value.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { VCButton } from '@vuecs/button';
 import { extend } from '@vuecs/core';
-import { similarityFocus } from './utils';
+import { glyphParts, similarityFocus } from './utils';
 import { VCAlert, VCAlertTitle, VCEmptyState } from '@vuecs/elements';
 import { VCPlaceholder } from '@vuecs/placeholder';
 import { VCIcon } from '@vuecs/icon';
@@ -36,7 +36,9 @@ const props = defineProps<{
     api : ISimilarityAPI,
     useCase : UseCase | Lowercase<UseCase>,
     patientId : string,
+    preset? : string,
 }>();
+const emit = defineEmits<{ 'update:preset' : [id : string] }>();
 const store = useSimilarityWorkspaceStore();
 const prefix = useId();
 const results = ref<InstanceType<typeof DSimilarityResultList>>();
@@ -73,37 +75,29 @@ watch(() => [store.result?.warnings ?? store.view?.warnings, replacementNotice.v
     measureWarnings();
 });
 
-const legend = ref<HTMLElement>();
-const legendOverflow = ref(false);
-let legendObserver : ResizeObserver | undefined;
-
-watchEffect(() => {
-    legendObserver?.disconnect();
-
-    if (!legend.value || typeof ResizeObserver === 'undefined') {
-        return;
-    }
-
-    legendObserver = new ResizeObserver(() => {
-        if (!legendExpanded.value && legend.value) {
-            legendOverflow.value = legend.value.scrollHeight > legend.value.clientHeight;
-        }
-    });
-    legendObserver.observe(legend.value);
-});
-
 onUnmounted(() => {
-    legendObserver?.disconnect();
     warningObserver?.disconnect();
     store.clearResult();
 });
 
 onMounted(() => {
-    void store.load(props.api, props.useCase, props.patientId);
+    void store.load(props.api, props.useCase, props.patientId, { preset: props.preset });
 });
 watch(() => [props.api, props.useCase, props.patientId] as const, () => {
     store.closeComparison();
-    void store.load(props.api, props.useCase, props.patientId);
+    void store.load(props.api, props.useCase, props.patientId, { preset: props.preset });
+});
+watch(() => store.profile?.preset, (id) => {
+    if (id && store.view && id.toLowerCase() !== props.preset?.toLowerCase()) {
+        emit('update:preset', id);
+    }
+});
+watch(() => props.preset, (id) => {
+    const match = id ? store.descriptor?.presets.find((p) => p.id.toLowerCase() === id.toLowerCase()) : undefined;
+
+    if (match && store.view && store.profile && match.id !== store.profile.preset && store.status !== 'loading') {
+        void store.setPreset(match.id);
+    }
 });
 
 async function requery() {
@@ -154,13 +148,30 @@ const selectedPreset = computed(() => store.descriptor?.presets.find((p) => p.id
 const hasWeights = computed(() => store.descriptor?.aggregation.kind === 'WEIGHTED_SUM' &&
     store.descriptor.parameters.some((p) => p.kind === 'WEIGHT_STEP' && p.visibility === 'USER' && p.modality !== null));
 const sortSentence = computed(() => {
+    const score = store.descriptor?.aggregation.kind === 'WEIGHTED_SUM' ? 'dem gewichteten Wert' : 'dem Ähnlichkeitswert';
+
     if (selectedPreset.value?.sortMode === 'LABEL') {
-        return hasWeights.value ? 'Sortiert nach Einstufung, innerhalb einer Stufe nach der Gewichtung.' :
-            'Sortiert nach Einstufung, innerhalb einer Stufe nach dem Rangwert.';
+        return `Sortiert nach Einstufung, innerhalb einer Stufe nach ${score}.`;
     }
 
-    return hasWeights.value ? 'Sortiert nach der Gewichtung. Die Einstufung folgt festen Regeln und ändert sich mit der Gewichtung nicht.' :
-        'Sortiert nach dem Rangwert.';
+    return hasWeights.value ? `Sortiert nach ${score}. Die Einstufung folgt festen Regeln und ändert sich mit der Gewichtung nicht.` :
+        `Sortiert nach ${score}.`;
+});
+const legendText = computed(() => store.result?.labelLegend ?? store.view?.labelLegend ?? '');
+const hitLabel = computed(() => store.descriptor?.labels.find((l) => l.rank === store.descriptor?.hitMinRank)?.text ?? '');
+const restriction = computed(() => {
+    const parameters = store.profile?.parameters ?? {};
+    const pools = (store.config?.filters ?? []).filter((f) => f.kind === 'BOOLEAN');
+    const narrowed = pools.some((f) => parameters[f.id] === false);
+    const items = narrowed ? pools.filter((f) => parameters[f.id] === true).map((f) => f.label) : [];
+
+    for (const p of store.descriptor?.parameters ?? []) {
+        if (p.kind === 'BOOLEAN' && p.visibility !== 'HIDDEN' && parameters[p.id] === true && p.label.startsWith('Nur ')) {
+            items.push(p.label.replace(/^Nur /, ''));
+        }
+    }
+
+    return items.join('; ');
 });
 const moreAtMinimum = computed(() => {
     if (!store.result?.counts.byLabel || !store.descriptor) {
@@ -250,6 +261,13 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             />{{ weight.label }} <span class="font-semibold">{{ weight.text }}</span>
                         </span>
                     </p>
+                    <p
+                        v-if="restriction"
+                        class="mb-0 min-w-0"
+                        data-testid="similarity-restriction"
+                    >
+                        <span class="text-fg-muted">Nur:</span> <span class="font-semibold">{{ restriction }}</span>
+                    </p>
                 </div>
                 <div
                     v-show="profileOpen"
@@ -284,7 +302,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
             <div>
                 <div class="min-w-0 flex flex-col gap-1">
                     <section
-                        class="mb-2 min-w-0 rounded-md border border-border bg-bg px-3 py-2"
+                        class="mb-1 min-w-0 rounded-md border border-border bg-bg px-3 py-2"
                         aria-label="Indexpatient"
                     >
                         <div class="flex min-w-0 items-center gap-2">
@@ -340,8 +358,6 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                     </h2>
                     <DSimilarityStatusBar
                         ref="statusBar"
-                        :filters="store.config?.filters"
-                        :parameters="store.profile?.parameters"
                         :counts="store.result?.counts"
                         :descriptor="store.descriptor"
                         :reason="store.requeryReason"
@@ -370,29 +386,32 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         <div
                             :id="`${prefix}-display`"
                             :class="displayOpen ? 'flex' : 'hidden sm:flex'"
-                            class="flex-wrap items-baseline gap-1"
+                            class="flex-wrap items-center gap-x-3 gap-y-1"
                         >
                             <VCFormGroup
                                 label-content="Mindestübereinstimmung"
-                                :theme-class="{ root: 'flex min-w-0 flex-row items-baseline gap-1',
+                                :theme-class="{ root: 'flex min-w-0 flex-row items-center gap-1',
                                                 label: 'text-xs font-semibold mb-0 whitespace-nowrap hyphens-none' }"
                             >
                                 <template #label>
                                     <span :id="`${prefix}-minimum-label`">Mindestübereinstimmung</span>
                                 </template>
                                 <VCFormSelect
-                                    :theme-class="{ trigger: extend(`${similarityFocus} px-2! gap-1!`), item: extend(similarityFocus) }"
+                                    :theme-class="{
+                                        trigger: extend(`${similarityFocus} h-7! py-0! px-2! gap-1! text-xs!`),
+                                        item: extend(similarityFocus),
+                                    }"
                                     aria-label="Mindestübereinstimmung"
                                     :aria-labelledby="`${prefix}-minimum-label`"
                                     :model-value="store.minLabel"
-                                    :options="store.descriptor.labels.map(label => ({ value: label.id, label: `${label.symbol} ${label.text}` }))"
+                                    :options="store.descriptor.labels.map(label => ({ value: label.id, label: label.text }))"
                                     :disabled="store.status === 'loading'"
                                     @update:model-value="store.setMinLabel(String($event))"
                                 />
                             </VCFormGroup>
                             <VCFormGroup
                                 label-content="Anzahl"
-                                :theme-class="{ root: 'flex min-w-0 flex-row items-baseline gap-1',
+                                :theme-class="{ root: 'flex min-w-0 flex-row items-center gap-1',
                                                 label: 'text-xs font-semibold mb-0 whitespace-nowrap hyphens-none' }"
                             >
                                 <template #label>
@@ -400,7 +419,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                                 </template>
                                 <VCFormInput
                                     v-model="limitInput"
-                                    :theme-class="{ root: extend(`${similarityFocus} px-2!`) }"
+                                    :theme-class="{ root: extend(`${similarityFocus} h-7! w-16! py-0! px-2! text-xs!`) }"
                                     aria-label="Anzahl"
                                     :aria-labelledby="`${prefix}-limit-label`"
                                     type="number"
@@ -413,6 +432,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         </div>
                     </DSimilarityStatusBar>
                     <div
+                        v-show="replacementNotice || (store.result?.warnings ?? store.view.warnings).length"
                         class="flex min-w-0 items-start gap-1 px-[calc(0.75rem+1px)] text-xs leading-4 text-fg"
                         :class="warningsExpanded ? 'min-h-4' : 'h-4'"
                     >
@@ -453,46 +473,70 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             {{ warningsExpanded ? 'Weniger anzeigen' : 'Mehr anzeigen' }}
                         </button>
                     </div>
-                    <div
-                        v-if="store.result?.results.length"
-                        class="px-[calc(0.75rem+1px)]"
-                        :class="{ 'opacity-60': store.status === 'requerying' }"
-                        :aria-busy="store.status === 'requerying' ? true : undefined"
-                    >
-                        <slot
-                            name="overview"
-                            :overview="store.result.overview"
-                            :counts="store.result.counts"
-                            variant="compact"
-                        />
-                    </div>
-                    <div
-                        :class="displayOpen ? 'block' : 'hidden sm:block'"
-                        class="px-[calc(0.75rem+1px)] text-xs text-fg-muted"
-                    >
-                        <p
-                            v-if="store.result?.labelLegend ?? store.view.labelLegend"
-                            :id="`${prefix}-legend`"
-                            ref="legend"
-                            :class="{ 'line-clamp-1': !legendExpanded }"
-                            class="whitespace-pre-line"
+                    <div class="flex min-w-0 items-start gap-x-3 px-[calc(0.75rem+1px)] text-xs">
+                        <div
+                            class="min-w-0 flex-1"
+                            :class="{ 'opacity-60': store.status === 'requerying' }"
+                            :aria-busy="store.status === 'requerying' ? true : undefined"
                         >
-                            <span class="font-semibold text-fg">So wird eingestuft:</span> {{ store.result?.labelLegend ?? store.view.labelLegend }}
-                        </p>
-                        <VCButton
-                            v-if="legendOverflow"
-                            :theme-class="{ root: extend(similarityFocus) }"
-                            size="sm"
-                            color="neutral"
-                            variant="ghost"
+                            <slot
+                                v-if="store.result?.results.length"
+                                name="overview"
+                                :overview="store.result.overview"
+                                :counts="store.result.counts"
+                                :hit-label="hitLabel"
+                                variant="compact"
+                            />
+                        </div>
+                        <button
+                            type="button"
+                            :class="similarityFocus"
+                            class="shrink-0 rounded-sm text-xs leading-4 font-semibold text-fg hover:underline"
                             :aria-expanded="legendExpanded"
                             :aria-controls="`${prefix}-legend`"
-                            class="-ms-2"
                             @click="legendExpanded = !legendExpanded"
                         >
-                            {{ legendExpanded ? 'Weniger anzeigen' : 'Mehr anzeigen' }}
-                        </VCButton>
+                            Legende <VCIcon
+                                :name="legendExpanded ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'"
+                                aria-hidden="true"
+                            />
+                        </button>
+                    </div>
+                    <div
+                        v-show="legendExpanded"
+                        :id="`${prefix}-legend`"
+                        class="space-y-1 px-[calc(0.75rem+1px)] text-xs text-fg-muted"
+                        data-testid="similarity-legend"
+                    >
+                        <p
+                            v-if="legendText"
+                            class="whitespace-pre-line"
+                        >
+                            <span class="font-semibold text-fg">Einstufung{{ selectedPreset ? ` (${selectedPreset.label})` : '' }}:</span>{{ ' ' }}
+                            <template
+                                v-for="(part, index) in glyphParts(legendText)"
+                                :key="index"
+                            >
+                                <span
+                                    v-if="part.glyph"
+                                    aria-hidden="true"
+                                >{{ part.text }}</span><template v-else>
+                                    {{ part.text }}
+                                </template>
+                            </template>
+                        </p>
+                        <p v-if="hitLabel">
+                            Als Treffer zählen Fälle ab Übereinstimmung {{ hitLabel }};
+                            die Mindestübereinstimmung legt nur fest, welche Fälle angezeigt werden.
+                        </p>
                         <p>{{ sortSentence }}</p>
+                        <p v-if="store.descriptor.modalityScale.kind !== 'NONE'">
+                            Balken: Übereinstimmung je Kriterium{{ store.descriptor.modalityScale.kind === 'UNIT_INTERVAL' ? ' (0 bis 1)' : '' }} ·
+                            grau: nicht gewichtet · <span
+                                class="inline-block h-2 w-3 bg-[repeating-linear-gradient(135deg,transparent_0_3px,var(--vc-color-fg-muted)_3px_5px)]"
+                                aria-hidden="true"
+                            /> schraffiert: nicht vergleichbar (Angaben fehlen bei einem der beiden Patienten)
+                        </p>
                     </div>
                     <VCAlert
                         v-if="store.status === 'error'"
@@ -528,10 +572,10 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                     <DSimilarityResultList
                         v-if="store.result || store.status === 'loading'"
                         ref="results"
-                        class="mt-1"
                         :loading="store.status === 'loading' || store.status === 'requerying'"
                         :failed="store.status === 'error'"
                         :sort-mode="store.descriptor.presets.find((p) => p.id === store.profile?.preset)?.sortMode"
+                        :use-case="useCase"
                         :descriptor="store.descriptor"
                         :rows="store.result?.results ?? []"
                         @compare="store.openComparison"
@@ -572,6 +616,8 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                 v-if="store.comparison"
                 :comparison="store.comparison"
                 :patient="store.view.patient"
+                :use-case="useCase"
+                :index-patient-id="patientId"
                 :descriptor="store.descriptor"
                 @close="store.closeComparison"
                 @retry="store.retryComparison"
