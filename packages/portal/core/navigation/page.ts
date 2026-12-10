@@ -86,7 +86,10 @@ export function formatPageTitle(title?: string | null): string {
  */
 export function resolveSidebarPath(path: string, from: unknown, depth = 0): string {
     if (typeof from !== 'string') {
-        return path;
+        // A similarity page opened by a direct or shared link returns to the own cases (its back link does too).
+        const direct = depth === 0 ? /^\/([a-z]+)\/similarity\//i.exec(path) : null;
+
+        return direct && USE_CASES[direct[1]!.toLowerCase()] ? `/${direct[1]!.toLowerCase()}/patients` : path;
     }
 
     const match = /^\/([a-z]+)\/patients\/?(?:[?#]|$)/i.exec(from);

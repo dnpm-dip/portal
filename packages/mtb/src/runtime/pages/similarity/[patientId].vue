@@ -9,7 +9,12 @@ import {
     PageMetaKey,
     getPatientDirectoryFrom,
 } from '@dnpm-dip/vue';
-import { definePageMeta, navigateTo, useRoute } from '#imports';
+import { 
+    definePageMeta, 
+    navigateTo, 
+    useHead, 
+    useRoute, 
+} from '#imports';
 import { injectHTTPClient } from '../../core/http-client';
 import { PermissionName } from '../../domains';
 import MSimilarityPatientSummary from '../../components/core/similarity/MSimilarityPatientSummary.vue';
@@ -40,16 +45,23 @@ const backLink = computed(() => {
                 return url.pathname + url.search + url.hash;
             }
         } catch {
-            return '/mtb';
+            return '/mtb/patients';
         }
     }
 
-    return '/mtb';
+    // A direct or shared link has no search to return to: offer the own cases instead.
+    return '/mtb/patients';
 });
 const patientId = computed(() => String(route.params.patientId));
 // While a short code in the address is unresolved it is shown as typed, never hashed into another code.
 const codeState = ref('pass');
 const indexCode = computed(() => (codeState.value === 'pass' ? shortId(patientId.value) : patientId.value.trim().toUpperCase()));
+const indexMissing = ref(false);
+// An unresolved address names no patient: neither title, heading nor subtitle may claim an index patient (WCAG 2.4.2).
+const missing = computed(() => codeState.value === 'miss' || (codeState.value === 'pass' && indexMissing.value));
+
+useHead({ title: computed(() => (missing.value ? 'Patient nicht gefunden · MTB' : undefined)) });
+
 function similarityPath(pseudonym : string) {
     const query = new URLSearchParams();
 
@@ -80,6 +92,9 @@ const backLabel = computed(() => {
 
     return /^\/mtb\/query\/[^/]+\/patients$/.test(path) ? 'Zur Trefferliste' : 'Zur Suche';
 });
+// The record of the index patient, unless the page was opened from that record (then the back link leads there).
+const indexRecord = computed(() => (codeState.value === 'pass' && !missing.value && backLabel.value !== 'Zum Patienten' ?
+    `/mtb/patients/${encodeURIComponent(patientId.value)}` : undefined));
 </script>
 <template>
     <main
@@ -99,15 +114,30 @@ const backLabel = computed(() => {
                     class="mb-0 text-xl sm:text-2xl font-bold tracking-tight"
                     tabindex="-1"
                 >
-                    Ähnliche Patienten
+                    {{ missing ? 'Patient nicht gefunden' : 'Ähnliche Patienten' }}
                 </h1>
                 <p
+                    v-if="missing"
                     class="mb-0 text-sm break-words text-fg-muted"
-                    :title="codeState === 'pass' ? `Pseudonym ${patientId}` : undefined"
                 >
-                    Indexpatient <span class="font-mono font-bold text-fg">{{ indexCode }}</span><span
+                    Ähnliche Patienten – kein Indexpatient<span class="max-sm:hidden"> · Molekulares Tumorboard</span>
+                </p>
+                <p
+                    v-else
+                    class="mb-0 text-sm break-words text-fg-muted"
+                >
+                    <span :title="codeState === 'pass' ? `Pseudonym ${patientId}` : undefined">Indexpatient <span
+                        class="font-mono font-bold text-fg"
+                    >{{ indexCode }}</span></span><span
                         class="max-sm:hidden"
-                    > · Molekulares Tumorboard</span>
+                    > · Molekulares Tumorboard</span><template v-if="indexRecord">
+                        · <NuxtLink
+                            :to="indexRecord"
+                            class="inline-block py-0.5 font-medium text-fg underline! underline-offset-2"
+                        ><span class="max-sm:hidden">Indexpatient öffnen</span><span class="sm:hidden">Akte öffnen</span><span
+                            class="sr-only"
+                        > ({{ indexCode }})</span></NuxtLink>
+                    </template>
                 </p>
             </div>
             <VCButton
@@ -153,6 +183,7 @@ const backLabel = computed(() => {
                 :patient-id="patientId"
                 :preset="preset"
                 @update:preset="updatePreset"
+                @index-missing="indexMissing = $event"
             >
                 <template #summary="{ summary, variant, modality }">
                     <MSimilarityPatientSummary

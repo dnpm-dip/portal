@@ -7,7 +7,11 @@ import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
 import { formatDate } from '../../../utils';
 
-const props = defineProps<{ explanation : Explanation }>();
+const props = defineProps<{
+    explanation : Explanation,
+    /** Name of the criterion; heads rows whose items carry no group of their own. */
+    label? : string
+}>();
 const sides = ['query', 'candidate'] as const;
 const opened = ref({ query: true, candidate: true });
 const oneSided = computed(() => props.explanation.matches.filter((m) => !m.query || !m.candidate));
@@ -55,9 +59,9 @@ function feature(value : Explanation['matches'][number]['query']) {
                 class="col-span-full grid grid-cols-subgrid gap-y-1 py-1"
             >
                 <span
-                    role="cell"
-                    class="hidden sm:block"
-                />
+                    role="rowheader"
+                    class="max-sm:sr-only"
+                ><span class="sr-only">{{ match.group ?? label ?? 'Merkmal' }}</span></span>
                 <span
                     v-for="side in sides"
                     :key="side"
@@ -127,6 +131,12 @@ function feature(value : Explanation['matches'][number]['query']) {
                         class="text-xs font-normal text-fg-muted whitespace-nowrap"
                     >(nicht gewertet)</span>
                 </span>
+                <span
+                    role="cell"
+                    class="col-span-2 text-xs font-normal text-fg-muted sm:col-span-1"
+                ><template v-if="fact.query?.display && fact.query.display === fact.candidate?.display"><span
+                    aria-hidden="true"
+                >= </span>gleich</template></span>
             </div>
         </template>
         <div
@@ -159,9 +169,9 @@ function feature(value : Explanation['matches'][number]['query']) {
             class="col-span-full grid grid-cols-subgrid gap-y-1 py-1"
         >
             <span
-                role="cell"
-                class="hidden sm:block"
-            />
+                role="rowheader"
+                class="max-sm:sr-only"
+            ><span class="sr-only">{{ label ? `${label}: ohne Gegenstück` : 'Ohne Gegenstück' }}</span></span>
             <div
                 v-for="side in sides"
                 :key="side"

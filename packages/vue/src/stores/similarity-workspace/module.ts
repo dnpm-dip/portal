@@ -94,6 +94,8 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
     const requeryReason = ref('');
     const message = ref('');
     const errorTitle = ref('');
+    /** HTTP status of the last failure, e.g. 404 when the index patient does not exist. */
+    const errorStatus = ref<number | null>(null);
     let feedbackTimer : ReturnType<typeof setTimeout> | undefined;
     function feedback(text : string) {
         clearTimeout(feedbackTimer);
@@ -256,6 +258,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
     }
     function fail(error : unknown, operation = 'Suche') {
         errorTitle.value = statusCode(error) ? `HTTP ${statusCode(error)}` : '';
+        errorStatus.value = statusCode(error) ?? null;
         status.value = 'error';
         message.value = errorText(error, operation);
     }
@@ -705,6 +708,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
         message.value = '';
         requeryReason.value = '';
         errorTitle.value = '';
+        errorStatus.value = null;
         patientId = '';
     }
     /** Clears the workspace and all session-scoped availability, site and metric caches. */
@@ -748,6 +752,7 @@ export function createSimilarityWorkspaceStore(options : { registry : Similarity
         status,
         message,
         errorTitle,
+        errorStatus,
         requeryReason,
         availability,
         ensureConfig,

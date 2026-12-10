@@ -66,8 +66,11 @@ const GERMAN_DISPLAYS: Record<string, string> = {
     'compound heterozygous': 'compound-heterozygot',
     pathogenic: 'pathogen',
     'likely pathogenic': 'wahrscheinlich pathogen',
-    'uncertain significance': 'unklare Signifikanz',
-    'variant of uncertain significance': 'unklare Signifikanz',
+    'uncertain significance': 'unklare Signifikanz (VUS)',
+    'variant of uncertain significance': 'unklare Signifikanz (VUS)',
+    unclear: 'unklare Signifikanz (VUS)',
+    'comp-het': 'compound-heterozygot',
+    hemi: 'hemizygot',
     'likely benign': 'wahrscheinlich benigne',
     benign: 'benigne',
     exome: 'Exom',
@@ -78,7 +81,60 @@ const GERMAN_DISPLAYS: Record<string, string> = {
     'mutations per megabase': 'Mut/Mb',
     'mutations/mb': 'Mut/Mb',
     'mut/mb': 'Mut/Mb',
+    // RD variant significance and inheritance
+    'candidate variant': 'Kandidatenvariante',
+    candidate: 'Kandidatenvariante',
+    "variant in context of patient's disease": 'Variante im Kontext der Erkrankung',
+    primary: 'Variante im Kontext der Erkrankung',
+    dominant: 'dominant',
+    recessive: 'rezessiv',
+    'x-linked': 'X-chromosomal',
+    // RD NGS report conclusions (the backend may send the bare code)
+    'unclear-variant-in-disease': 'unklare Variante bei genetischer Erkrankung',
+    'unclear variant in disease': 'unklare Variante bei genetischer Erkrankung',
+    solved: 'gelöst',
+    'partially-solved': 'teilweise gelöst',
+    unsolved: 'ungelöst',
+    // MTB copy number variant types
+    'high-level-gain': 'hochgradige Amplifikation',
+    'high level gain': 'hochgradige Amplifikation',
+    'low-level-gain': 'geringgradiger Zugewinn',
+    'low level gain': 'geringgradiger Zugewinn',
+    loss: 'Verlust',
 };
+
+/** Short German ACMG class for a code 1–5 (`3` → `VUS`), for summary lines. */
+const ACMG_SHORT: Record<string, string> = {
+    1: 'benigne',
+    2: 'wahrscheinlich benigne',
+    3: 'VUS',
+    4: 'wahrscheinlich pathogen',
+    5: 'pathogen',
+};
+
+/** Long German ACMG class (`3` → `3 – unklare Signifikanz (VUS)`), shown after the label "ACMG-Klasse". */
+const ACMG_LONG: Record<string, string> = {
+    1: '1 – benigne',
+    2: '2 – wahrscheinlich benigne',
+    3: '3 – unklare Signifikanz (VUS)',
+    4: '4 – wahrscheinlich pathogen',
+    5: '5 – pathogen',
+};
+
+/**
+ * German ACMG class of a coding. `short` gives the compact form for summary lines (`VUS`, `pathogen`);
+ * otherwise the class number with its meaning (`3 – unklare Signifikanz (VUS)`). Unknown codes fall back to the translated display.
+ */
+export function acmgDisplay(value?: { code?: string, display?: string } | null, short = false): string {
+    if (!value) {
+        return '';
+    }
+
+    const code = (value.code ?? '').trim();
+    const known = short ? ACMG_SHORT[code] : ACMG_LONG[code];
+
+    return known ?? germanDisplay(value.display || value.code);
+}
 
 /**
  * German text for a backend display value (`Heterozygous` → `heterozygot`, `Likely pathogenic` →
@@ -103,4 +159,13 @@ export function codingDisplay(value?: { code?: string, display?: string } | stri
     }
 
     return germanDisplay(value.display || value.code);
+}
+
+/** German percentage of a fraction (`0.7` → `70 %`, `0.125` → `12,5 %`). Non-numbers give `''`. */
+export function formatPercent(fraction?: number | null, maximumFractionDigits = 1): string {
+    if (typeof fraction !== 'number' || Number.isNaN(fraction)) {
+        return '';
+    }
+
+    return fraction.toLocaleString('de-DE', { style: 'percent', maximumFractionDigits });
 }

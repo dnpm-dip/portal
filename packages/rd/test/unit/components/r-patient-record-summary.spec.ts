@@ -30,7 +30,7 @@ function createRecord(extra: Partial<PatientRecord> = {}): PatientRecord {
                     {
                         id: 's-2', 
                         genes: [{ code: 'HGNC:1', display: 'TTN' }], 
-                        acmgClass: { code: '3', display: 'Uncertain significance' }, 
+                        acmgClass: { code: '3', display: 'Unclear' }, 
                     },
                     {
                         id: 's-1', 
@@ -50,7 +50,7 @@ describe('RD record summary', () => {
         expect(summarizePatientRecord(createRecord())).toEqual({
             diagnosis: 'ORPHA:284963 Marfan-Syndrom Typ 1',
             status: 'gelöst',
-            genes: ['FBN1 (pathogen)', 'TTN (unklare Signifikanz)'],
+            genes: ['FBN1 (pathogen)', 'TTN (VUS)'],
             moreGenes: 0,
             lastBoardDecision: '2026-11-04',
         });
@@ -60,7 +60,7 @@ describe('RD record summary', () => {
     it('renders one line with German dates and spoken separators', () => {
         const { wrapper } = mountModuleComponent(RPatientRecordSummary, { record: createRecord() });
 
-        expect(wrapper.text().replace(/\s+/g, ' ')).toBe('ORPHA:284963 Marfan-Syndrom Typ 1 · ; gelöst · ; FBN1 (pathogen), TTN (unklare Signifikanz) · ; letzter Beschluss 04.11.2026');
+        expect(wrapper.text().replace(/\s+/g, ' ')).toBe('ORPHA:284963 Marfan-Syndrom Typ 1 · ; gelöst · ; FBN1 (pathogen), TTN (VUS) · ; letzter Beschluss 04.11.2026');
     });
 
     it('says when there is no report or decision', () => {

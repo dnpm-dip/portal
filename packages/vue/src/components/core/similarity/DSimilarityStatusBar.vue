@@ -10,7 +10,10 @@ defineProps<{
     reason? : string,
     status? : string,
     message? : string,
-    notice? : string
+    notice? : string,
+    /** One line on what "vergleichbar" means while the search is restricted. */
+    eligibleNote? : string,
+    eligibleTitle? : string
 }>();
 </script>
 <template>
@@ -44,6 +47,14 @@ defineProps<{
                 >
                     <DSimilarityLabel :label="label" /> {{ counts.byLabel?.[label.id]?.toLocaleString('de-DE') }}
                 </span>
+            </p>
+            <p
+                v-if="counts && counts.eligible !== null && eligibleNote"
+                class="min-w-0 basis-full truncate text-fg-muted"
+                :title="eligibleTitle || eligibleNote"
+                data-testid="similarity-eligible-note"
+            >
+                {{ eligibleNote }}
             </p>
             <p
                 v-if="descriptor && (status === 'loading' || status === 'requerying')"

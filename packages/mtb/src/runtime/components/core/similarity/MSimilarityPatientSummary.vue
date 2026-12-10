@@ -51,6 +51,21 @@ function isEqual(value : string | number | null | undefined, other : string | nu
     return value != null && value !== '' && value === other;
 }
 const candidateFields = computed(() => summaryFields(props.candidate));
+function medications(summary : unknown) {
+    const parsed = mtbSimilaritySummarySchema.safeParse(summary);
+
+    return parsed.success ? (parsed.data.lastRecommendation?.medications ?? []).map((m) => m.code || m.display).sort().join('|') : '';
+}
+// An evidence level is only "the same" for the same drugs; m1A for crizotinib and m1A for another drug say nothing in common.
+function sameValue(label : string, index : number) {
+    const value = fields.value[index]?.[1];
+
+    if (!isEqual(value, candidateFields.value[index]?.[1])) {
+        return false;
+    }
+
+    return label !== 'Evidenzgrad' || (medications(props.summary) !== '' && medications(props.summary) === medications(props.candidate));
+}
 const compact = computed(() => {
     const p = patient.value;
 
@@ -167,7 +182,7 @@ function parts(value : string | number) {
             <span
                 role="cell"
                 class="col-span-2 text-xs font-normal text-fg-muted sm:col-span-1"
-            ><template v-if="isEqual(value, candidateFields[index]?.[1])"><span aria-hidden="true">= </span>gleich</template></span>
+            ><template v-if="sameValue(label, index)"><span aria-hidden="true">= </span>gleich</template></span>
         </div>
     </div>
     <span

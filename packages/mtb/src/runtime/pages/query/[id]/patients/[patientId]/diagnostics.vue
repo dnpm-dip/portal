@@ -4,6 +4,7 @@ import {
     DExpandableContent,
     codingDisplay,
     formatDate,
+    formatPercent,
     germanDisplay,
 } from '@dnpm-dip/vue';
 import { VCEmptyState } from '@vuecs/elements';
@@ -38,12 +39,31 @@ export default defineNuxtComponent({
             required: true,
         },
     },
-    setup() {
+    setup(props) {
+        // The NGS report references its sample by id; show the sample by type and collection date instead.
+        const specimenText = (reference: { id: string, display?: string }) => {
+            const specimen = (props.record.specimens ?? []).find((item) => item.id === reference.id);
+
+            if (specimen) {
+                return [
+                    specimen.type ? codingDisplay(specimen.type) : 'Tumorprobe',
+                    specimen.collection?.date ? `entnommen ${formatDate(specimen.collection.date)}` : '',
+                ].filter(Boolean).join(', ');
+            }
+
+            return reference.display || '';
+        };
+
+        const hrdText = (value: number) => value.toLocaleString('de-DE', { maximumFractionDigits: 2 });
+
         return {
             codingDisplay,
             formatDate,
+            formatPercent,
+            hrdText,
             germanDisplay,
             ngsCounts,
+            specimenText,
         };
     },
 });
@@ -123,7 +143,7 @@ export default defineNuxtComponent({
 
                                 <div>
                                     <strong><VCIcon name="fa6-solid:code" /> Wert</strong>
-                                    {{ (item.results.tumorCellContent.value * 100).toFixed(2) }}%
+                                    {{ formatPercent(item.results.tumorCellContent.value) }}
                                 </div>
                                 <div>
                                     <strong><VCIcon name="fa6-solid:flask" /> Methode</strong>
@@ -308,17 +328,22 @@ export default defineNuxtComponent({
                                     {{ codingDisplay(item.type) }}
                                 </div>
                                 <div v-if="item.specimen">
-                                    <strong><VCIcon name="fa6-solid:vial" /> Probe</strong>
-                                    {{ item.specimen.display || item.specimen.id }}
+                                    <strong><VCIcon name="fa6-solid:vial" /> Probe</strong> <span
+                                        v-if="specimenText(item.specimen)"
+                                    >{{ specimenText(item.specimen) }}</span><span
+                                        v-else
+                                        class="text-fg-muted"
+                                        :title="item.specimen.id"
+                                    >interne ID {{ item.specimen.id.slice(0, 8) }}</span>
                                 </div>
                             </div>
                         </div>
                         <div class="flex-1 basis-0 px-2">
                             <template v-if="item.results.tumorCellContent">
-                                <div><strong>Tumorzellgehalt</strong> {{ (item.results.tumorCellContent.value * 100).toFixed(2) }}%</div>
+                                <div><strong>Tumorzellgehalt</strong> {{ formatPercent(item.results.tumorCellContent.value) }}</div>
                             </template>
                             <template v-if="item.results.brcaness">
-                                <div><strong>BRCAness</strong> {{ (item.results.brcaness.value * 100).toFixed(2) }}%</div>
+                                <div><strong>BRCAness</strong> {{ formatPercent(item.results.brcaness.value) }}</div>
                             </template>
                             <template v-if="item.results.tmb">
                                 <div>
@@ -327,7 +352,7 @@ export default defineNuxtComponent({
                                 </div>
                             </template>
                             <template v-if="item.results.hrdScore">
-                                <div><strong>HRD</strong> {{ item.results.hrdScore.value.toFixed(2) }}</div>
+                                <div><strong>HRD</strong> {{ hrdText(item.results.hrdScore.value) }}</div>
                             </template>
                         </div>
                     </div>

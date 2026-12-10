@@ -40,16 +40,21 @@ const tail = computed(() => {
         <template v-if="summary.diagnosis">
             <span>{{ summary.diagnosis }}</span><span aria-hidden="true"> · </span><span class="sr-only">; </span>
         </template>
-        <span
-            v-if="findingsText"
-            class="font-medium text-fg"
-        ><span
-            v-if="findingsText.supporting"
-            class="font-semibold"
-            title="Stützt die Empfehlungen des letzten Beschlusses"
-        ><span class="sr-only">Grundlage der letzten Empfehlung: </span>{{ findingsText.supporting }}</span><template
-            v-if="findingsText.supporting && findingsText.rest"
-        >, </template>{{ findingsText.rest }}</span>
+        <template v-if="findingsText">
+            <span
+                v-if="findingsText.supporting"
+                data-supporting
+            >Grundlage der letzten Empfehlung: <span class="font-semibold text-fg">{{ findingsText.supporting }}</span></span><template
+                v-if="findingsText.supporting && findingsText.rest"
+            >
+                <span aria-hidden="true"> · </span><span class="sr-only">; </span>
+            </template><span
+                v-if="findingsText.rest"
+                data-other
+            ><template v-if="findingsText.supporting">weitere Befunde: </template><span
+                class="font-medium text-fg"
+            >{{ findingsText.rest }}</span></span>
+        </template>
         <span v-else>{{ record.ngsReports?.length ? 'keine Alterationen berichtet' : 'kein NGS-Bericht' }}</span>
         <template
             v-for="(text, index) in tail"

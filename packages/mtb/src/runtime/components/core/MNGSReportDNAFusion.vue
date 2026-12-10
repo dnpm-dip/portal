@@ -24,13 +24,13 @@ export default defineComponent({
                 class="flex flex-col"
                 style="flex: 1 1 0;"
             >
-                <h4 class="text-sm font-semibold text-fg">
+                <h4 class="text-sm font-semibold text-fg!">
                     5'-Partner
                 </h4>
                 <div>
                     <strong>Gen</strong> {{ entity.fusionPartner5prime.gene.display }}
                 </div>
-                <div>
+                <div v-if="entity.fusionPartner5prime.chromosome">
                     <strong>Chromosom</strong> <small>{{ entity.fusionPartner5prime.chromosome }}</small>
                 </div>
                 <div>
@@ -41,13 +41,13 @@ export default defineComponent({
                 class="flex flex-col"
                 style="flex: 1 1 0;"
             >
-                <h4 class="text-sm font-semibold text-fg">
+                <h4 class="text-sm font-semibold text-fg!">
                     3'-Partner
                 </h4>
                 <div>
                     <strong>Gen</strong> {{ entity.fusionPartner3prime.gene.display }}
                 </div>
-                <div>
+                <div v-if="entity.fusionPartner3prime.chromosome">
                     <strong>Chromosom</strong> <small>{{ entity.fusionPartner3prime.chromosome }}</small>
                 </div>
                 <div>

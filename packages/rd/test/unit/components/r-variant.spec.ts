@@ -62,11 +62,11 @@ describe('RVariant', () => {
             significance: { code: 'primary', display: 'Primary' },
         }));
 
-        expect(text).toContain('ACMG-Klasse pathogen');
+        expect(text).toContain('ACMG-Klasse 5 – pathogen');
         expect(text).toContain('Zygotie homozygot');
         expect(text).toContain('Segregationsanalyse De novo');
         expect(text).toContain('Vererbungsmodus Autosomal dominant');
-        expect(text).toContain('Signifikanz Primary');
+        expect(text).toContain('Signifikanz Variante im Kontext der Erkrankung');
     });
 
     it('should render every acmg criterion as a comma separated list', () => {
@@ -95,7 +95,7 @@ describe('RVariant', () => {
             ],
         }));
 
-        expect(text).toContain('Publikationen PMID 12345678, PMID 10756346, doc-7');
+        expect(text).toContain('Publikationen PMID 12345678 (neuer Tab), PMID 10756346 (neuer Tab), doc-7');
         expect(text).not.toContain('Publication');
         expect(wrapper.findAll('a').map((link) => link.attributes('href'))).toEqual([
             'https://pubmed.ncbi.nlm.nih.gov/12345678/',
@@ -152,10 +152,29 @@ describe('RVariant', () => {
         }));
         const link = wrapper.get('a[href="https://pubmed.ncbi.nlm.nih.gov/10756346/"]');
 
-        expect(text).toContain('ACMG-Klasse wahrscheinlich pathogen');
+        expect(text).toContain('ACMG-Klasse 4 – wahrscheinlich pathogen');
         expect(text).toContain('Zygotie heterozygot');
-        expect(text).toContain('Signifikanz unklare Signifikanz');
-        expect(link.text()).toBe('PMID 10756346');
-        expect(link.classes()).toContain('underline');
+        expect(text).toContain('Signifikanz unklare Signifikanz (VUS)');
+        expect(link.text()).toBe('PMID 10756346 (neuer Tab)');
+        expect(link.get('.sr-only').text()).toBe('(neuer Tab)');
+        expect(link.classes()).toContain('underline!');
+        // The theme's link colours computed grey on the dark card (2.05:1); the body text colour passes.
+        expect(link.classes()).toContain('text-fg!');
+        expect(link.classes()).not.toContain('text-primary-600');
+    });
+
+    it('should show the backend\'s English RD values in German (ACMG 3, significance, zygosity, inheritance)', () => {
+        const { text } = mountVariant(createVariant({
+            acmgClass: { code: '3', display: 'Unclear' },
+            zygosity: { code: 'comp-het', display: 'Compound heterozygous' },
+            modeOfInheritance: { code: 'X-linked', display: 'X-linked' },
+            significance: { code: 'candidate', display: 'Candidate variant' },
+        }));
+
+        expect(text).toContain('ACMG-Klasse 3 – unklare Signifikanz (VUS)');
+        expect(text).toContain('Zygotie compound-heterozygot');
+        expect(text).toContain('Vererbungsmodus X-chromosomal');
+        expect(text).toContain('Signifikanz Kandidatenvariante');
+        expect(text).not.toMatch(/Unclear|Candidate variant/);
     });
 });

@@ -38,7 +38,11 @@ const props = defineProps<{
     patientId : string,
     preset? : string,
 }>();
-const emit = defineEmits<{ 'update:preset' : [id : string] }>();
+const emit = defineEmits<{
+    'update:preset' : [id : string],
+    /** The index patient does not exist (HTTP 404 on loading it); the page must not name it as a patient. */
+    'index-missing' : [missing : boolean]
+}>();
 const store = useSimilarityWorkspaceStore();
 const prefix = useId();
 const results = ref<InstanceType<typeof DSimilarityResultList>>();
@@ -53,6 +57,9 @@ const warningsOverflow = ref(false);
 const replacementNotice = computed(() => store.status !== 'error' &&
     store.message.startsWith('Ihre Festlegungen zu Merkmalen wurden durch die Vorgabe „') ? store.message : '');
 let warningObserver : ResizeObserver | undefined;
+const indexMissing = computed(() => store.status === 'error' && !store.view && store.errorStatus === 404);
+
+watch(indexMissing, (value) => emit('index-missing', value), { immediate: true });
 
 watchEffect(() => {
     warningObserver?.disconnect();
@@ -172,6 +179,27 @@ const restriction = computed(() => {
     }
 
     return items.join('; ');
+});
+// What "vergleichbar" in the counts means while a gate (a "Nur …" parameter such as Matchmaking) narrows the search;
+// the full rules go in the title.
+const eligibleNote = computed(() => {
+    const parameters = store.profile?.parameters ?? {};
+    const gates = (store.descriptor?.parameters ?? []).filter((p) => p.kind === 'BOOLEAN' && p.visibility !== 'HIDDEN' &&
+        parameters[p.id] === true && p.label.startsWith('Nur '));
+
+    if (!restriction.value || !gates.length) {
+        return null;
+    }
+
+    const details = [
+        ...(store.config?.filters ?? []).filter((f) => f.kind === 'BOOLEAN' && parameters[f.id] === true),
+        ...gates,
+    ].map((p) => (p.description ? `${p.label}: ${p.description}` : p.label));
+
+    return {
+        text: `„vergleichbar“: erfüllt die Einschränkung (${restriction.value})`,
+        title: details.join('\n'),
+    };
 });
 const moreAtMinimum = computed(() => {
     if (!store.result?.counts.byLabel || !store.descriptor) {
@@ -368,6 +396,8 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         :status="store.status"
                         :message="store.status === 'error' || replacementNotice ? '' : store.message"
                         :notice="replacementNotice"
+                        :eligible-note="eligibleNote?.text"
+                        :eligible-title="eligibleNote?.title"
                     >
                         <VCButton
                             color="neutral"
@@ -673,6 +703,14 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                 />
             </template>
         </VCEmptyState>
+        <p
+            v-else-if="indexMissing"
+            role="status"
+            class="text-sm text-fg"
+        >
+            Kein Patient mit diesem Pseudonym gefunden. Der Link ist möglicherweise veraltet
+            oder gehört zu einem anderen Anwendungsfall.
+        </p>
         <VCAlert
             v-else-if="store.status === 'error' && !store.view"
             role="alert"

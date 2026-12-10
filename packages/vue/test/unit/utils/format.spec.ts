@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+    acmgDisplay,
     codingDisplay,
     formatAge,
     formatDate,
+    formatPercent,
     formatPeriod,
     germanDisplay,
 } from '../../../src';
@@ -36,11 +38,20 @@ describe('format helpers', () => {
         ['Homozygous', 'homozygot'],
         ['Pathogenic', 'pathogen'],
         ['Likely pathogenic', 'wahrscheinlich pathogen'],
-        ['Uncertain significance', 'unklare Signifikanz'],
+        ['Uncertain significance', 'unklare Signifikanz (VUS)'],
+        ['Unclear', 'unklare Signifikanz (VUS)'],
+        ['Candidate variant', 'Kandidatenvariante'],
+        ['Compound heterozygous', 'compound-heterozygot'],
+        ['X-linked', 'X-chromosomal'],
+        ['Recessive', 'rezessiv'],
+        ['unclear-variant-in-disease', 'unklare Variante bei genetischer Erkrankung'],
+        ['High-level-gain', 'hochgradige Amplifikation'],
+        ['low-level-gain', 'geringgradiger Zugewinn'],
         ['Exome', 'Exom'],
         ['Genome', 'Genom'],
         ['Mutations per megabase', 'Mut/Mb'],
-        ['Variant in context of patient\'s disease', 'Variant in context of patient\'s disease'],
+        ['Variant in context of patient\'s disease', 'Variante im Kontext der Erkrankung'],
+        ['Something new', 'Something new'],
         [undefined, ''],
     ])('translates the backend display %s', (value, expected) => {
         expect(germanDisplay(value)).toBe(expected);
@@ -51,5 +62,20 @@ describe('format helpers', () => {
         expect(codingDisplay({ code: 'exome' })).toBe('Exom');
         expect(codingDisplay('Genome')).toBe('Genom');
         expect(codingDisplay(null)).toBe('');
+    });
+
+    it('gives the ACMG class in a long form for labels and a short form for summaries', () => {
+        expect(acmgDisplay({ code: '3', display: 'Unclear' })).toBe('3 – unklare Signifikanz (VUS)');
+        expect(acmgDisplay({ code: '3', display: 'Unclear' }, true)).toBe('VUS');
+        expect(acmgDisplay({ code: '5', display: 'Pathogenic' })).toBe('5 – pathogen');
+        expect(acmgDisplay({ code: '5', display: 'Pathogenic' }, true)).toBe('pathogen');
+        expect(acmgDisplay({ code: 'x', display: 'Likely benign' })).toBe('wahrscheinlich benigne');
+        expect(acmgDisplay(null)).toBe('');
+    });
+
+    it('formats fractions as German percentages', () => {
+        expect(formatPercent(0.7)).toBe('70\u00a0%');
+        expect(formatPercent(0.125)).toBe('12,5\u00a0%');
+        expect(formatPercent(null)).toBe('');
     });
 });

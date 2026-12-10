@@ -4,6 +4,7 @@ import { extend } from '@vuecs/core';
 import {
     marker,
     markerSpeech,
+    matchText,
     numberText,
     patientHref,
     scoreName,
@@ -11,7 +12,16 @@ import {
     toneClass,
 } from './utils';
 import type { CompactRow, MetricDescriptor } from '@dnpm-dip/http-kit';
-import { computed, ref, useId } from 'vue';
+import {
+    computed,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    reactive,
+    ref,
+    useId,
+    watch,
+} from 'vue';
 import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
 import DSimilarityLabel from './DSimilarityLabel.vue';
@@ -29,8 +39,6 @@ const props = withDefaults(defineProps<{
 }>(), { headingLevel: 3 });
 const emit = defineEmits<{ compare : [row : CompactRow] }>();
 const id = useId();
-// Matches beyond this many per criterion stay readable for screen readers and in the comparison dialog.
-const MAX_VISIBLE_MATCHES = 3;
 const reasonOpen = ref(false);
 const code = computed(() => shortId(props.row.patientId));
 const label = computed(() => props.descriptor.labels.find((l) => l.id === props.row.label));
@@ -77,13 +85,128 @@ function valueText(modality : Modality) {
 
     return modality.weighted ? value : `${value}, nicht gewichtet`;
 }
-function hiddenMatches(modality : Modality) {
-    return modality.items.matches.slice(MAX_VISIBLE_MATCHES)
-        .map((m) => `${marker(m.tone)}${m.display ?? '–'}${m.relation ? ` · ${m.relation}` : ''}`).join('; ');
-}
 function hasItems(modality : Modality) {
-    return modality.items.matches.length + modality.items.facts.length + modality.items.notes.length > 0;
+    return modality.items.matches.length + modality.items.facts.length + modality.items.notes.length > 0 || onlyAncestors(modality);
 }
+/** A phenotype score above zero without any listed term: the cases share only general ancestor terms. */
+function onlyAncestors(modality : Modality) {
+    return modality.icon === 'phenotype' && !!modality.score?.assessable && (modality.score.s ?? 0) > 0 &&
+        modality.items.matches.length + modality.items.facts.length + modality.items.notes.length === 0;
+}
+
+// Each criterion takes one line (from `sm`); what does not fit is counted on a button that reveals it inline.
+const lists = new Map<string, HTMLElement>();
+const overflow = reactive<Record<string, { hidden : number, cut : boolean }>>({});
+const expanded = reactive<Record<string, boolean>>({});
+let observer : ResizeObserver | undefined;
+
+function measure(modalityId : string) {
+    const list = lists.get(modalityId);
+
+    if (!list || expanded[modalityId]) {
+        return;
+    }
+
+    const box = list.getBoundingClientRect();
+    let hidden = 0;
+    let cut = false;
+
+    // Without layout (no height) nothing is known to be hidden.
+    if (list.clientHeight > 0) {
+        for (const item of Array.from(list.children) as HTMLElement[]) {
+            if (!item.hasAttribute('data-item')) {
+                continue;
+            }
+
+            const rect = item.getBoundingClientRect();
+
+            if (rect.width === 0) {
+                continue;
+            }
+
+            const clipped = rect.top < box.top + list.clientHeight - 1 && item.scrollWidth > item.clientWidth + 1;
+
+            if (rect.top >= box.top + list.clientHeight - 1) {
+                hidden++;
+            } else if (clipped) {
+                cut = true;
+            }
+
+            // An item cut at the line end keeps its ellipsis; its full text becomes the title.
+            if (clipped && (!item.title || item.hasAttribute('data-auto-title'))) {
+                item.title = item.textContent?.trim() ?? '';
+                item.setAttribute('data-auto-title', '');
+            } else if (!clipped && item.hasAttribute('data-auto-title')) {
+                item.removeAttribute('title');
+                item.removeAttribute('data-auto-title');
+            }
+        }
+    }
+
+    const current = overflow[modalityId];
+
+    if (!current || current.hidden !== hidden || current.cut !== cut) {
+        overflow[modalityId] = { hidden, cut };
+    }
+}
+function measureAll() {
+    for (const modalityId of lists.keys()) {
+        measure(modalityId);
+    }
+}
+function listRef(modalityId : string) {
+    return (el : unknown) => {
+        const previous = lists.get(modalityId);
+
+        if (previous && previous !== el) {
+            observer?.unobserve?.(previous);
+            lists.delete(modalityId);
+        }
+
+        if (!(el instanceof HTMLElement) || previous === el) {
+            return;
+        }
+
+        lists.set(modalityId, el);
+        observer?.observe?.(el);
+    };
+}
+function toggle(modalityId : string) {
+    expanded[modalityId] = !expanded[modalityId];
+
+    if (!expanded[modalityId]) {
+        void nextTick(() => measure(modalityId));
+    }
+}
+function moreText(modalityId : string) {
+    if (expanded[modalityId]) {
+        return 'weniger';
+    }
+
+    return `+${overflow[modalityId]?.hidden ?? 0} weitere`;
+}
+function moreSpeech(modality : Modality) {
+    return expanded[modality.id] ? ` anzeigen: ${modality.label}` : `: alle Angaben zu ${modality.label} anzeigen`;
+}
+// Only items that do not fit on the line get a button; one stack of buttons per tile would also miss the 24 px target spacing.
+function showMore(modalityId : string) {
+    return !!expanded[modalityId] || !!overflow[modalityId]?.hidden;
+}
+
+onMounted(() => {
+    if (typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver(() => measureAll());
+        lists.forEach((el) => observer!.observe(el));
+    }
+
+    measureAll();
+});
+onBeforeUnmount(() => observer?.disconnect());
+watch(() => props.row, async () => {
+    await nextTick();
+    measureAll();
+});
+
 function barTitle(modality : Modality) {
     const contribution = modality.score?.contribution;
 
@@ -92,7 +215,7 @@ function barTitle(modality : Modality) {
 </script>
 <template>
     <article
-        class="min-w-0 border-b border-border px-3 py-2 text-sm"
+        class="@container min-w-0 border-b border-border px-3 py-2 text-sm"
         :aria-labelledby="`${id}-heading`"
     >
         <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -150,7 +273,7 @@ function barTitle(modality : Modality) {
                     />
                     <span class="sr-only">{{ modality.label }}: {{ valueText(modality) }}</span>
                     <span
-                        class="block h-1.5 w-6 overflow-hidden rounded-full sm:w-12"
+                        class="block h-1.5 w-6 overflow-hidden rounded-full @min-[40rem]:w-8 @min-[66rem]:w-12"
                         :class="[modality.weighted ? 'bg-criterion/20' : 'bg-border',
                                  { 'bg-[repeating-linear-gradient(135deg,transparent_0_3px,var(--vc-color-fg-muted)_3px_5px)]':
                                      !modality.score?.assessable }]"
@@ -233,50 +356,75 @@ function barTitle(modality : Modality) {
                         :class="{ 'font-semibold': modality.weighted }"
                     >{{ modality.label }}</span>
                 </dt>
-                <dd class="min-w-0 flex-1 sm:line-clamp-2">
-                    <slot
-                        name="summary"
-                        :row="row"
-                        variant="criterion"
-                        :modality="modality.id"
-                        :matched="modality.items.matches.map((m) => m.display).filter((d) : d is string => !!d)"
-                    />
-                    <template
-                        v-for="(match, index) in modality.items.matches"
-                        :key="index"
+                <dd class="flex min-w-0 flex-1 items-start gap-1">
+                    <div
+                        :id="`${id}-${modality.id}-items`"
+                        :ref="listRef(modality.id)"
+                        class="flex min-w-0 flex-1 flex-wrap gap-x-2"
+                        :class="expanded[modality.id] ? '*:overflow-visible! *:whitespace-normal!' : 'sm:max-h-5 sm:overflow-hidden'"
                     >
-                        <span class="sr-only">; </span><span
-                            class="ms-1 rounded-full px-1"
-                            :class="[toneClass(match.tone), { 'sr-only': index >= MAX_VISIBLE_MATCHES }]"
-                        ><template v-if="glyph(match.tone)"><span aria-hidden="true">{{ marker(match.tone) }}</span><span
-                            class="sr-only"
-                        >{{ markerSpeech(match.tone) }}</span></template><template
-                            v-else
-                        >{{ marker(match.tone) }}</template>{{ match.display ?? '–' }}{{ match.relation ? ` · ${match.relation}` : '' }}</span>
-                    </template>
-                    <span
-                        v-if="modality.items.matches.length > MAX_VISIBLE_MATCHES"
-                        class="ms-1 whitespace-nowrap text-fg-muted"
-                        aria-hidden="true"
-                        :title="`${hiddenMatches(modality)} – vollständig unter „Vergleichen“`"
-                    >+{{ modality.items.matches.length - MAX_VISIBLE_MATCHES }} weitere</span>
-                    <template
-                        v-for="(fact, index) in modality.items.facts"
-                        :key="`f${index}`"
+                        <span
+                            data-item
+                            class="max-w-full shrink-0 sm:truncate [&:not(:has(>:not(:empty)))]:hidden"
+                        ><slot
+                            name="summary"
+                            :row="row"
+                            variant="criterion"
+                            :modality="modality.id"
+                            :matched="modality.items.matches.map((m) => m.display).filter((d) : d is string => !!d)"
+                        /></span>
+                        <template
+                            v-for="(match, index) in modality.items.matches"
+                            :key="index"
+                        >
+                            <span class="sr-only">; </span><span
+                                data-item
+                                class="max-w-full shrink-0 sm:truncate rounded-full"
+                                :class="toneClass(match.tone)"
+                                :title="`${marker(match.tone)}${match.display ?? '–'}${match.relation ? ` · ${match.relation}` : ''}`"
+                            ><template v-if="glyph(match.tone)"><span aria-hidden="true">{{ marker(match.tone) }}</span><span
+                                class="sr-only"
+                            >{{ markerSpeech(match.tone) }}</span></template><template
+                                v-else
+                            >{{ marker(match.tone) }}</template>{{ matchText(match) }}</span>
+                        </template>
+                        <template
+                            v-for="(fact, index) in modality.items.facts"
+                            :key="`f${index}`"
+                        >
+                            <span class="sr-only">; </span><span
+                                data-item
+                                class="max-w-full shrink-0 sm:truncate"
+                            >{{ fact.label }}: {{ fact.query ?? '–' }} / {{ fact.candidate ?? '–' }}</span>
+                        </template>
+                        <template
+                            v-for="(note, index) in modality.items.notes"
+                            :key="`n${index}`"
+                        >
+                            <span class="sr-only">; </span><span
+                                data-item
+                                class="max-w-full shrink-0 sm:truncate"
+                                :class="toneClass(note.tone)"
+                            >{{ marker(note.tone) }}{{ note.text }}</span>
+                        </template>
+                        <span
+                            v-if="onlyAncestors(modality)"
+                            data-item
+                            data-filled
+                            class="max-w-full shrink-0 sm:truncate text-fg-muted"
+                        >nur allgemeine Oberbegriffe gemeinsam</span>
+                    </div>
+                    <button
+                        v-if="showMore(modality.id)"
+                        type="button"
+                        :class="similarityFocus"
+                        class="shrink-0 whitespace-nowrap rounded-sm text-fg-muted underline underline-offset-2 hover:text-fg"
+                        :aria-expanded="!!expanded[modality.id]"
+                        :aria-controls="`${id}-${modality.id}-items`"
+                        @click="toggle(modality.id)"
                     >
-                        <span class="sr-only">; </span><span
-                            class="ms-1"
-                        >{{ fact.label }}: {{ fact.query ?? '–' }} / {{ fact.candidate ?? '–' }}</span>
-                    </template>
-                    <template
-                        v-for="(note, index) in modality.items.notes"
-                        :key="`n${index}`"
-                    >
-                        <span class="sr-only">; </span><span
-                            class="ms-1"
-                            :class="toneClass(note.tone)"
-                        >{{ marker(note.tone) }}{{ note.text }}</span>
-                    </template>
+                        {{ moreText(modality.id) }}<span class="sr-only">{{ moreSpeech(modality) }}</span>
+                    </button>
                 </dd>
             </div>
             <div

@@ -31,7 +31,30 @@ export default defineNuxtComponent({
         },
     },
     setup() {
-        return { formatDate, formatPeriod };
+        // Name the code system where the code alone does not (Alpha-ID-SE codes look like `I117844`).
+        const codeText = (item: { code: string, system?: string }) => {
+            const system = (item.system ?? '').toLowerCase();
+
+            if (system.includes('alpha-id') || (!system && /^I\d{4,}$/.test(item.code))) {
+                return `Alpha-ID-SE ${item.code}`;
+            }
+
+            if (system.includes('icd-10')) {
+                return `ICD-10-GM ${item.code}`;
+            }
+
+            if ((system.includes('orpha') || system.includes('ordo')) && !item.code.startsWith('ORPHA:')) {
+                return `ORPHA:${item.code}`;
+            }
+
+            return item.code;
+        };
+
+        return {
+            codeText, 
+            formatDate, 
+            formatPeriod, 
+        };
     },
 });
 </script>
@@ -102,7 +125,7 @@ export default defineNuxtComponent({
                                         <span
                                             v-if="item.display"
                                             class="font-mono"
-                                        >{{ item.code }}</span>
+                                        >{{ codeText(item) }}</span>
                                         {{ item.display || item.code }}
                                     </span>
                                 </template>

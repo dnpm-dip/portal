@@ -18,7 +18,23 @@ const record = {
         recordedOn: '2026-11-23',
         familyControlLevel: { code: 'single-genome', display: 'Einzelgenom' },
         verificationStatus: { code: 'unsolved', display: 'Ungelöst' },
-        codes: [{ code: 'ORPHA:284963', display: 'Marfan-Syndrom Typ 1' }],
+        codes: [
+            {
+                code: 'ORPHA:284963', 
+                display: 'Marfan-Syndrom Typ 1', 
+                system: 'https://www.orpha.net', 
+            },
+            {
+                code: 'I117844', 
+                display: 'Marfan-Syndrom Typ 1', 
+                system: 'https://www.bfarm.de/DE/Kodiersysteme/Terminologien/Alpha-ID-SE', 
+            },
+            {
+                code: 'Q87.4', 
+                display: 'Marfan-Syndrom', 
+                system: 'http://fhir.de/CodeSystem/bfarm/icd-10-gm', 
+            },
+        ],
         missingCodeReason: {
             code: 'no-matching-code', 
             display: 'Kein geeigneter Code verfügbar', 
@@ -42,6 +58,9 @@ describe('RD record overview', () => {
         expect(text).toContain('Familienkontrolle Einzelgenom');
         expect(text).not.toContain('Family Control Level');
         expect(text).toContain('ORPHA:284963 Marfan-Syndrom Typ 1');
+        // Alpha-ID-SE and ICD-10-GM codes carry their system, a bare `I117844` means nothing to a reader.
+        expect(text).toContain('Alpha-ID-SE I117844 Marfan-Syndrom Typ 1');
+        expect(text).toContain('ICD-10-GM Q87.4 Marfan-Syndrom');
         expect(text).toContain('Erfasst am 23.11.2026');
         expect(text).toContain('seit 01.11.2026');
         expect(text).toContain('Geburtsmonat12.2016');

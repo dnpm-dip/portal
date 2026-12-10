@@ -29,8 +29,8 @@ export default defineComponent({
                 <div>
                     <strong>Gen</strong> {{ entity.gene.display }}
                 </div>
-                <div>
-                    <strong>Chromosom</strong> <small>{{ entity.chromosome.display }}</small>
+                <div v-if="entity.chromosome?.display || entity.chromosome?.code">
+                    <strong>Chromosom</strong> <small>{{ entity.chromosome.display || entity.chromosome.code }}</small>
                 </div>
                 <template
                     v-if="entity.proteinChange"

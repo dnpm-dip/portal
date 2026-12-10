@@ -254,6 +254,7 @@ function retry() {
                             :descriptor="descriptor"
                             :row="comparison.explained!"
                             :modality="null"
+                            label="Einstufung"
                             variant="compare"
                         />
                     </div>
@@ -435,6 +436,7 @@ function retry() {
                                 :descriptor="descriptor"
                                 :row="comparison.explained"
                                 :modality="section.modality"
+                                :label="descriptor.modalities[section.index]?.label"
                                 variant="compare"
                             />
                         </template>

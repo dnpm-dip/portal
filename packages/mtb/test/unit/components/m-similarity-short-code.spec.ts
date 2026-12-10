@@ -15,6 +15,8 @@ import {
 import SimilarityPage from '../../../src/runtime/pages/similarity/[patientId].vue';
 import { MTBAPIClient, provideHTTPClient } from '../../../src/runtime/core/http-client';
 import * as nuxt from '../../utils/nuxt';
+import { fakeResponse } from '@dnpm-dip/http-kit/testing';
+import config from '@similarity-fixtures/mtb-config.json';
 
 enableAutoUnmount(afterEach);
 afterEach(() => vi.restoreAllMocks());
@@ -37,7 +39,7 @@ const entry = (id: string) => ({
     vitalStatus: { code: 'alive', display: 'Lebend' },
 });
 
-async function mountPage(code: string, byCode: string[], query: Record<string, string> = {}) {
+async function mountPage(code: string, byCode: string[], query: Record<string, string> = {}, extra: Record<string, unknown> = {}) {
     vi.spyOn(nuxt, 'useRoute').mockReturnValue({ params: { patientId: code }, query } as never);
 
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] });
@@ -54,7 +56,8 @@ async function mountPage(code: string, byCode: string[], query: Record<string, s
             return { entries, size: entries.length };
         },
         'GET /mtb/similarity/config': () => ({ metrics: [] }),
-    }, {
+        ...extra,
+    } as never, {
         onApp: (app, client) => {
             app.use(router);
             provideToastManager(undefined, app);
@@ -87,7 +90,16 @@ describe('similarity page addressed by short code', () => {
 
         expect(replace).not.toHaveBeenCalled();
         expect(wrapper.findComponent(DSimilarityWorkspace).exists()).toBe(false);
-        expect(wrapper.get('main header p').text()).toContain('Indexpatient 3G8RQ5');
+        expect(wrapper.get('h1').text()).toBe('Patient nicht gefunden');
+        expect(wrapper.get('main header').text()).not.toContain('Indexpatient 3G8RQ5');
+        expect(wrapper.get('main header p').text()).toContain('kein Indexpatient');
+        expect(wrapper.text()).not.toContain('Indexpatient öffnen');
+        expect(wrapper.get('a[aria-label="Zu den eigenen Fällen"]').attributes('href')).toBe('/mtb/patients');
+        expect(nuxt.useHead).toHaveBeenCalled();
+
+        const head = vi.mocked(nuxt.useHead).mock.calls.at(-1)![0] as { title : { value : string | undefined } };
+
+        expect(head.title.value).toBe('Patient nicht gefunden · MTB');
         expect(wrapper.text()).not.toContain(shortId('3g8rq5'));
         expect(wrapper.get('[role=status]').text().replace(/\s+/g, ' ')).toBe('Kein Patient mit der Kurzkennung 3G8RQ5 gefunden.');
     });
@@ -109,5 +121,25 @@ describe('similarity page addressed by short code', () => {
         expect(wrapper.findComponent(DSimilarityWorkspace).exists()).toBe(true);
         expect(client.requests.some((request) => request.url.includes('patient-directory'))).toBe(false);
         expect(wrapper.get('main header p').text()).toContain(`Indexpatient ${shortId('MTB-Q1')}`);
+        expect(wrapper.findAll('a').find((link) => link.text().startsWith('Indexpatient öffnen'))!.attributes('href'))
+            .toBe('/mtb/patients/MTB-Q1');
+    });
+
+    it('names no index patient and offers no retry when the pseudonym does not exist', async () => {
+        const { wrapper } = await mountPage('MTB-Q1', [], {}, {
+            'GET /mtb/similarity/config': () => config,
+            'GET /mtb/similarity/patients/MTB-Q1': () => fakeResponse(404, { issues: [{ details: 'Patient nicht gefunden: MTB-Q1' }] }),
+        });
+
+        expect(wrapper.get('h1').text()).toBe('Patient nicht gefunden');
+        expect(wrapper.get('main header').text()).not.toContain('Indexpatient MTB');
+        expect(wrapper.text()).not.toContain('HTTP 404');
+        expect(wrapper.text()).not.toContain('Erneut versuchen');
+        expect(wrapper.find('[role=alert]').exists()).toBe(false);
+        expect(wrapper.get('[role=status]').text()).toContain('Kein Patient mit diesem Pseudonym gefunden.');
+
+        const head = vi.mocked(nuxt.useHead).mock.calls.at(-1)![0] as { title : { value : string | undefined } };
+
+        expect(head.title.value).toBe('Patient nicht gefunden · MTB');
     });
 });

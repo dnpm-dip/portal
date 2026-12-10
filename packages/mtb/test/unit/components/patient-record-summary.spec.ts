@@ -194,10 +194,57 @@ describe('patient record summary', () => {
         });
 
         const { wrapper } = mountModuleComponent(MPatientRecordSummary, { record });
-        const strong = wrapper.get('[title="Stützt die Empfehlungen des letzten Beschlusses"]');
 
-        expect(visible(strong.element)).toBe('MET Amplifikation, KRAS p.G12C');
-        expect(visible(wrapper.element)).toContain('MET Amplifikation, KRAS p.G12C, EML4::ALK · TMB');
+        // Two visible groups: only the supporting variants carry the "Grundlage" label.
+        expect(visible(wrapper.get('[data-supporting]').element)).toBe('Grundlage der letzten Empfehlung: MET Amplifikation, KRAS p.G12C');
+        expect(visible(wrapper.get('[data-other]').element)).toBe('weitere Befunde: EML4::ALK');
+        expect(visible(wrapper.element)).toContain('Grundlage der letzten Empfehlung: MET Amplifikation, KRAS p.G12C · weitere Befunde: EML4::ALK · TMB');
+        expect(wrapper.text()).toContain('KRAS p.G12C · ; weitere Befunde');
+        expect(wrapper.find('.sr-only').text()).not.toContain('Grundlage');
+    });
+
+    it('marks only variants referenced by the latest care plan as its basis (fusion supports, SNVs are passengers)', () => {
+        const record = createRecord();
+
+        record.carePlans = [{
+            id: 'cp-1',
+            patient: reference,
+            issuedOn: '2026-03-09',
+            medicationRecommendations: ['1', '2', '3'].map((priority) => ({
+                id: `m-${priority}`,
+                patient: reference,
+                priority: { code: priority },
+                issuedOn: '2026-03-09',
+                medication: [],
+                supportingVariants: [{ variant: { id: 'f-1' } }],
+            })),
+        }] as unknown as PatientRecord['carePlans'];
+
+        const { wrapper } = mountModuleComponent(MPatientRecordSummary, { record });
+
+        expect(visible(wrapper.get('[data-supporting]').element)).toBe('Grundlage der letzten Empfehlung: EML4::ALK');
+        expect(visible(wrapper.get('[data-other]').element)).toBe('weitere Befunde: KRAS p.G12C, MET Amplifikation');
+    });
+
+    it('shows no "Grundlage" label when the latest care plan references no variant', () => {
+        const { wrapper } = mountModuleComponent(MPatientRecordSummary, { record: createRecord() });
+
+        expect(wrapper.find('[data-supporting]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('Grundlage');
+        expect(wrapper.text()).not.toContain('weitere Befunde');
+    });
+
+    it('leaves out a TMB of 0 without interpretation, and keeps the record\'s own interpretation', () => {
+        const record = createRecord();
+
+        record.ngsReports![0]!.results.tmb = { value: { value: 0, unit: 'Mutations per megabase' } } as never;
+        expect(summarizePatientRecord(record).tmb).toBeUndefined();
+
+        record.ngsReports![0]!.results.tmb = { value: { value: 0 }, interpretation: { code: 'low', display: 'Niedrig' } } as never;
+        expect(summarizePatientRecord(record).tmb).toBe('TMB 0 Mut/Mb (niedrig)');
+
+        record.ngsReports![0]!.results.tmb = { value: { value: 6.85 }, interpretation: { code: 'intermediate' } } as never;
+        expect(summarizePatientRecord(record).tmb).toBe('TMB 6,9 Mut/Mb (mittel)');
     });
 
     it('shows the TMB unit in German', () => {

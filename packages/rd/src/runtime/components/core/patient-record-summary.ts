@@ -1,4 +1,4 @@
-import { germanDisplay } from '@dnpm-dip/vue';
+import { acmgDisplay, germanDisplay } from '@dnpm-dip/vue';
 import type { Coding } from '@dnpm-dip/http-kit';
 import type { PatientRecord, Variant } from '../../domains';
 
@@ -37,7 +37,7 @@ export function collectGenes(record: PatientRecord): string[] {
     const output: string[] = [];
 
     for (const { variant } of ordered) {
-        const acmg = variant.acmgClass ? germanDisplay(variant.acmgClass.display || variant.acmgClass.code) : '';
+        const acmg = acmgDisplay(variant.acmgClass, true);
 
         for (const gene of variant.genes ?? []) {
             const name = gene.display || gene.code;

@@ -34,10 +34,10 @@ describe('RSimilarityPage', () => {
         const { wrapper } = mountModuleComponent(SimilarityPage, {}, { 'GET /rd/similarity/config': () => fakeResponse(status) });
 
         expect(wrapper.get('h1').text()).toBe('Ähnliche Patienten');
-        expect(wrapper.get('a[aria-label="Zur Suche"]').attributes('href')).toBe('/rd');
+        expect(wrapper.get('a[aria-label="Zu den eigenen Fällen"]').attributes('href')).toBe('/rd/patients');
         await flushPromises();
         expect(wrapper.get('h1').text()).toBe('Ähnliche Patienten');
-        expect(wrapper.get('a[aria-label="Zur Suche"]').attributes('href')).toBe('/rd');
+        expect(wrapper.get('a[aria-label="Zu den eigenen Fällen"]').attributes('href')).toBe('/rd/patients');
         expect(wrapper.get('main').attributes('aria-labelledby')).toBe(wrapper.get('h1').attributes('id'));
         expect(wrapper.get(status === 404 ? '[role=status]' : '[role=alert]').text()).toContain('Die Suche nach ähnlichen Patienten');
         wrapper.unmount();
@@ -46,7 +46,7 @@ describe('RSimilarityPage', () => {
     it.each([
         ['/rd/query/q/patients/P', 'Zum Patienten'],
         ['/rd/query/q/patients', 'Zur Trefferliste'],
-        [undefined, 'Zur Suche'],
+        [undefined, 'Zu den eigenen Fällen'],
     ])('should render the workspace back link for %s', async (from, label) => {
         const route = vi.spyOn(nuxt, 'useRoute').mockReturnValue({ params: { patientId: 'RD-Q1' }, query: { from } } as never);
 
@@ -64,7 +64,7 @@ describe('RSimilarityPage', () => {
             expect(wrapper.findAll('a[aria-label]').map((node) => node.attributes('aria-label'))).toEqual([label, label]);
 
             expect(link.exists()).toBe(true);
-            expect(link.attributes('href')).toBe(from ?? '/rd');
+            expect(link.attributes('href')).toBe(from ?? '/rd/patients');
             wrapper.unmount();
         } finally {
             route.mockRestore();
@@ -73,23 +73,23 @@ describe('RSimilarityPage', () => {
 
     it.each([
         ['/rd/patients?page=2', '/rd/patients?page=2', 'Zu den eigenen Fällen'],
-        ['/rd/patientsX', '/rd', 'Zur Suche'],
-        ['https://outside.test/rd/patients?page=2', '/rd', 'Zur Suche'],
-        [undefined, '/rd', 'Zur Suche'],
+        ['/rd/patientsX', '/rd/patients', 'Zu den eigenen Fällen'],
+        ['https://outside.test/rd/patients?page=2', '/rd/patients', 'Zu den eigenen Fällen'],
+        [undefined, '/rd/patients', 'Zu den eigenen Fällen'],
         ['/rd/query/q', '/rd/query/q', 'Zur Suche'],
         ['/rd/query/q/patients', '/rd/query/q/patients', 'Zur Trefferliste'],
         // eslint-disable-next-line no-script-url
-        ['javascript:alert(1)', '/rd', 'Zur Suche'],
-        ['data:text/html,test', '/rd', 'Zur Suche'],
-        ['//outside.test/rd/query/q', '/rd', 'Zur Suche'],
-        ['/\\outside.test/rd/query/q', '/rd', 'Zur Suche'],
-        ['\\\\outside.test/rd/query/q', '/rd', 'Zur Suche'],
+        ['javascript:alert(1)', '/rd/patients', 'Zu den eigenen Fällen'],
+        ['data:text/html,test', '/rd/patients', 'Zu den eigenen Fällen'],
+        ['//outside.test/rd/query/q', '/rd/patients', 'Zu den eigenen Fällen'],
+        ['/\\outside.test/rd/query/q', '/rd/patients', 'Zu den eigenen Fällen'],
+        ['\\\\outside.test/rd/query/q', '/rd/patients', 'Zu den eigenen Fällen'],
         ['/rd/query/q/patients/P', '/rd/query/q/patients/P', 'Zum Patienten'],
         ['/rd/query/../query/q/patients/P', '/rd/query/q/patients/P', 'Zum Patienten'],
-        ['/rd/query/../../logout', '/rd', 'Zur Suche'],
-        ['/rd/query/%2e%2e/%2e%2e/logout', '/rd', 'Zur Suche'],
-        ['https://outside.test/rd/query/q', '/rd', 'Zur Suche'],
-        ['/mtb/query/q', '/rd', 'Zur Suche'],
+        ['/rd/query/../../logout', '/rd/patients', 'Zu den eigenen Fällen'],
+        ['/rd/query/%2e%2e/%2e%2e/logout', '/rd/patients', 'Zu den eigenen Fällen'],
+        ['https://outside.test/rd/query/q', '/rd/patients', 'Zu den eigenen Fällen'],
+        ['/mtb/query/q', '/rd/patients', 'Zu den eigenen Fällen'],
     ])('should normalise the return path %s and label its destination', async (from, destination, label) => {
         const route = vi.spyOn(nuxt, 'useRoute').mockReturnValue({ params: { patientId: 'RD-Q1' }, query: { from } } as never);
 
@@ -145,7 +145,7 @@ describe('RSimilarityPage', () => {
         expect(rows[0].text()).toContain('Dravet-Syndrom (ORPHA:33069) · Genetische Diagnose gesichert');
         expect(rows[0].text()).toContain('1-5 J., weiblich, lebend');
         expect(rows[1].text()).toContain('6-12 J., männlich, lebend');
-        expect(rows[0].text()).toContain('= gleich: SCN1A · gleiche Variante');
+        expect(rows[0].text()).toContain('= gleich: SCN1A');
         expect(rows[0].get('a[target=_blank]').attributes('href')).toBe(`/rd/patients/${encodeURIComponent(result.results[0].patientId)}`);
         expect(rows[0].text()).not.toContain('Gene:');
         expect(wrapper.find('[data-testid="rd-similarity-overview"]').text()).toContain('Dravet-Syndrom');
@@ -184,7 +184,7 @@ describe('RSimilarityPage', () => {
             expect(navigate).not.toHaveBeenCalled();
             expect(wrapper.get('[data-testid=similarity-restriction]').text().replace(/\s+/g, ' '))
                 .toBe('Nur: Fälle mit offener Diagnose; Fälle mit gemeinsamem Gen');
-            expect(wrapper.get('main header p').text().replace(/\s+/g, ' ')).toBe(`Indexpatient ${shortId('RD-Q1')} · Seltene Erkrankungen`);
+            expect(wrapper.get('main header p').text().replace(/\s+/g, ' ')).toBe(`Indexpatient ${shortId('RD-Q1')} · Seltene Erkrankungen · Indexpatient öffnenAkte öffnen (${shortId('RD-Q1')})`);
             wrapper.unmount();
         } finally {
             route.mockRestore();

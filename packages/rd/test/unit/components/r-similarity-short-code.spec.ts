@@ -87,7 +87,9 @@ describe('similarity page addressed by short code', () => {
 
         expect(replace).not.toHaveBeenCalled();
         expect(wrapper.findComponent(DSimilarityWorkspace).exists()).toBe(false);
-        expect(wrapper.get('main header p').text()).toContain('Indexpatient 3G8RQ5');
+        expect(wrapper.get('h1').text()).toBe('Patient nicht gefunden');
+        expect(wrapper.get('main header').text()).not.toContain('Indexpatient 3G8RQ5');
+        expect(wrapper.get('a[aria-label="Zu den eigenen Fällen"]').attributes('href')).toBe('/rd/patients');
         expect(wrapper.text()).not.toContain(shortId('3g8rq5'));
         expect(wrapper.get('[role=status]').text().replace(/\s+/g, ' ')).toBe('Kein Patient mit der Kurzkennung 3G8RQ5 gefunden.');
     });

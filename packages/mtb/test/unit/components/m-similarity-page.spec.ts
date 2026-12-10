@@ -37,33 +37,33 @@ describe('MSimilarityPage', () => {
         const { wrapper } = mountModuleComponent(SimilarityPage, {}, { 'GET /mtb/similarity/config': () => fakeResponse(status) });
 
         expect(wrapper.get('h1').text()).toBe('Ähnliche Patienten');
-        expect(wrapper.get('a[aria-label="Zur Suche"]').attributes('href')).toBe('/mtb');
+        expect(wrapper.get('a[aria-label="Zu den eigenen Fällen"]').attributes('href')).toBe('/mtb/patients');
         await flushPromises();
         expect(wrapper.get('h1').text()).toBe('Ähnliche Patienten');
-        expect(wrapper.get('a[aria-label="Zur Suche"]').attributes('href')).toBe('/mtb');
+        expect(wrapper.get('a[aria-label="Zu den eigenen Fällen"]').attributes('href')).toBe('/mtb/patients');
         expect(wrapper.get('main').attributes('aria-labelledby')).toBe(wrapper.get('h1').attributes('id'));
         expect(wrapper.get(status === 404 ? '[role=status]' : '[role=alert]').text()).toContain('Die Suche nach ähnlichen Patienten');
     });
 
     it.each([
         ['/mtb/patients?page=2', '/mtb/patients?page=2', 'Zu den eigenen Fällen'],
-        ['/mtb/patientsX', '/mtb', 'Zur Suche'],
-        ['https://outside.test/mtb/patients?page=2', '/mtb', 'Zur Suche'],
-        [undefined, '/mtb', 'Zur Suche'],
+        ['/mtb/patientsX', '/mtb/patients', 'Zu den eigenen Fällen'],
+        ['https://outside.test/mtb/patients?page=2', '/mtb/patients', 'Zu den eigenen Fällen'],
+        [undefined, '/mtb/patients', 'Zu den eigenen Fällen'],
         ['/mtb/query/q', '/mtb/query/q', 'Zur Suche'],
         ['/mtb/query/q/patients', '/mtb/query/q/patients', 'Zur Trefferliste'],
         // eslint-disable-next-line no-script-url
-        ['javascript:alert(1)', '/mtb', 'Zur Suche'],
-        ['data:text/html,test', '/mtb', 'Zur Suche'],
-        ['//outside.test/mtb/query/q', '/mtb', 'Zur Suche'],
-        ['/\\outside.test/mtb/query/q', '/mtb', 'Zur Suche'],
-        ['\\\\outside.test/mtb/query/q', '/mtb', 'Zur Suche'],
+        ['javascript:alert(1)', '/mtb/patients', 'Zu den eigenen Fällen'],
+        ['data:text/html,test', '/mtb/patients', 'Zu den eigenen Fällen'],
+        ['//outside.test/mtb/query/q', '/mtb/patients', 'Zu den eigenen Fällen'],
+        ['/\\outside.test/mtb/query/q', '/mtb/patients', 'Zu den eigenen Fällen'],
+        ['\\\\outside.test/mtb/query/q', '/mtb/patients', 'Zu den eigenen Fällen'],
         ['/mtb/query/q/patients/P', '/mtb/query/q/patients/P', 'Zum Patienten'],
         ['/mtb/query/../query/q/patients/P', '/mtb/query/q/patients/P', 'Zum Patienten'],
-        ['/mtb/query/../../logout', '/mtb', 'Zur Suche'],
-        ['/mtb/query/%2e%2e/%2e%2e/logout', '/mtb', 'Zur Suche'],
-        ['https://outside.test/mtb/query/q', '/mtb', 'Zur Suche'],
-        ['/rd/query/q', '/mtb', 'Zur Suche'],
+        ['/mtb/query/../../logout', '/mtb/patients', 'Zu den eigenen Fällen'],
+        ['/mtb/query/%2e%2e/%2e%2e/logout', '/mtb/patients', 'Zu den eigenen Fällen'],
+        ['https://outside.test/mtb/query/q', '/mtb/patients', 'Zu den eigenen Fällen'],
+        ['/rd/query/q', '/mtb/patients', 'Zu den eigenen Fällen'],
     ])('should normalise the return path %s and label its destination', async (from, destination, label) => {
         const route = vi.spyOn(nuxt, 'useRoute').mockReturnValue({ params: { patientId: 'MTB-Q1' }, query: { from } } as never);
 
@@ -86,7 +86,7 @@ describe('MSimilarityPage', () => {
     it.each([
         ['/mtb/query/q/patients/P', 'Zum Patienten'],
         ['/mtb/query/q/patients', 'Zur Trefferliste'],
-        [undefined, 'Zur Suche'],
+        [undefined, 'Zu den eigenen Fällen'],
     ])('should render the workspace back link for %s', async (from, label) => {
         const route = vi.spyOn(nuxt, 'useRoute').mockReturnValue({ params: { patientId: 'MTB-Q1' }, query: { from } } as never);
 
@@ -104,7 +104,7 @@ describe('MSimilarityPage', () => {
             expect(wrapper.findAll('a[aria-label]').map((node) => node.attributes('aria-label'))).toEqual([label, label]);
 
             expect(link.exists()).toBe(true);
-            expect(link.attributes('href')).toBe(from ?? '/mtb');
+            expect(link.attributes('href')).toBe(from ?? '/mtb/patients');
         } finally {
             route.mockRestore();
         }
@@ -179,7 +179,7 @@ describe('MSimilarityPage', () => {
 
             expect((search.body as { preset : string }).preset).toBe('MUTATION_EXACT');
             expect(navigate).not.toHaveBeenCalled();
-            expect(wrapper.get('main header p').text().replace(/\s+/g, ' ')).toBe(`Indexpatient ${shortId('MTB-Q1')} · Molekulares Tumorboard`);
+            expect(wrapper.get('main header p').text().replace(/\s+/g, ' ')).toBe(`Indexpatient ${shortId('MTB-Q1')} · Molekulares Tumorboard · Indexpatient öffnenAkte öffnen (${shortId('MTB-Q1')})`);
         } finally {
             route.mockRestore();
         }

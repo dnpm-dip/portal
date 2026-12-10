@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
-import { codingDisplay } from '@dnpm-dip/vue';
+import { acmgDisplay, codingDisplay } from '@dnpm-dip/vue';
 import type { Variant } from '../../domains';
 
 type Publication = NonNullable<Variant['publications']>[number];
@@ -34,6 +34,7 @@ export default defineComponent({
     },
     setup() {
         return {
+            acmgDisplay,
             changeText, 
             codingDisplay, 
             publicationOf, 
@@ -90,8 +91,8 @@ export default defineComponent({
                         <small>{{ changeText(entity.proteinChange) }}</small>
                     </div>
                 </div>
-                <div v-if="codingDisplay(entity.acmgClass)">
-                    <strong>ACMG-Klasse</strong> {{ codingDisplay(entity.acmgClass) }}
+                <div v-if="acmgDisplay(entity.acmgClass)">
+                    <strong>ACMG-Klasse</strong> {{ acmgDisplay(entity.acmgClass) }}
                 </div>
                 <div v-if="entity.acmgCriteria?.length">
                     <strong>ACMG-Kriterium</strong>
@@ -136,8 +137,9 @@ export default defineComponent({
                             :href="publicationOf(item).url"
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="text-primary-600 underline hover:text-primary-700 dark:text-primary-400"
-                        >{{ publicationOf(item).text }}</a><template v-else>
+                            class="text-fg! underline! underline-offset-2 hover:decoration-2"
+                            :title="`${publicationOf(item).text} in PubMed öffnen (neuer Tab)`"
+                        >{{ publicationOf(item).text }}<span class="sr-only"> (neuer Tab)</span></a><template v-else>
                             {{ publicationOf(item).text }}
                         </template>
                     </template>

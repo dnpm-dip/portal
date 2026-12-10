@@ -53,6 +53,24 @@ export function markerSpeech(tone : string) {
     return tone === 'PARTIAL' ? 'verwandt: ' : '';
 }
 
+// Relations an exact match ("=") already states; tiles leave them out to keep a criterion on one line.
+const IMPLIED_EXACT_RELATIONS = new Set(['gleicher Term', 'gleiche Variante', 'gleiche Diagnose', 'gleicher Wirkstoff', 'gleicher Wert']);
+
+/** Tile text of a match: its display, plus the relation unless the "=" marker already says it. */
+export function matchText(match : {
+    display? : string | null, 
+    relation? : string | null, 
+    tone : string 
+}) {
+    const display = match.display ?? '–';
+
+    if (!match.relation || (match.tone === 'EXACT' && IMPLIED_EXACT_RELATIONS.has(match.relation))) {
+        return display;
+    }
+
+    return `${display} · ${match.relation}`;
+}
+
 /** Splits text at runs of tier glyphs (●○) so they can be hidden from screen readers. */
 export function glyphParts(text : string) {
     return text.split(/([●○]+\s?)/).filter(Boolean).map((part) => ({ text: part, glyph: /^[●○]/.test(part) }));

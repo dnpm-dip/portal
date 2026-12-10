@@ -17,7 +17,7 @@ import {
 } from './helpers';
 
 import DSimilarityLabel from '../../../src/components/core/similarity/DSimilarityLabel.vue';
-import { marker, scoreName } from '../../../src/components/core/similarity/utils';
+import { marker, matchText, scoreName } from '../../../src/components/core/similarity/utils';
 
 function visible(node : { element : Element }) {
     const clone = node.element.cloneNode(true) as Element;
@@ -108,7 +108,7 @@ describe('DSimilarityResultRow', () => {
                 }
 
                 for (const match of score.rowItems.matches) {
-                    expect(visible(detail)).toContain(`${marker(match.tone)}${match.display ?? '–'}${match.relation ? ` · ${match.relation}` : ''}`);
+                    expect(visible(detail)).toContain(`${marker(match.tone)}${matchText(match)}`);
                 }
 
                 for (const fact of score.rowItems.facts) {
@@ -344,8 +344,9 @@ describe('DSimilarityResultRow', () => {
         const first = sample.descriptor.modalities[0];
         const second = sample.descriptor.modalities[1];
 
-        expect(visible(details[0])).toBe(`Zusammenfassung ${first.id}= KRAS G12C · gleiche Variante≈ –Alter: 61 / –${marker('WARN')}Wenig Daten`);
-        expect(details[0].text()).toBe(`Zusammenfassung ${first.id}; = gleich: KRAS G12C · gleiche Variante; ≈ verwandt: –; Alter: 61 / –; ${marker('WARN')}Wenig Daten`);
+        expect(visible(details[0])).toBe(`Zusammenfassung ${first.id}= KRAS G12C≈ –Alter: 61 / –${marker('WARN')}Wenig Daten`);
+        expect(details[0].text()).toBe(`Zusammenfassung ${first.id}; = gleich: KRAS G12C; ≈ verwandt: –; Alter: 61 / –; ${marker('WARN')}Wenig Daten`);
+        expect(details[0].findAll('[title]').map((item) => item.attributes('title'))).toEqual(['= KRAS G12C · gleiche Variante', '≈ –']);
         expect(details[0].findAll('[aria-hidden=true]').map((glyph) => glyph.text())).toEqual(['=', '≈']);
         expect(details[1].text()).toBe(`Zusammenfassung ${second.id}`);
         expect(wrapper.text()).toContain(`${second.label}: nicht vergleichbar`);
@@ -364,7 +365,7 @@ describe('DSimilarityResultRow', () => {
         wrapper.unmount();
     });
 
-    it('should cut long match lists after three items with a count, keeping the rest for screen readers', async () => {
+    function longRow() {
         const row = structuredClone(sample.result.results[0]);
 
         row.modalities.forEach((score) => {
@@ -376,25 +377,101 @@ describe('DSimilarityResultRow', () => {
         });
         row.modalities[0].rowItems!.matches = ['Arachnodactyly', 'Tall stature', 'Aortic root aneurysm', 'Ectopia lentis', 'Myopia']
             .map((display) => ({
-                display, 
-                relation: 'gleicher Term', 
-                tone: 'EXACT', 
+                display,
+                relation: 'gleicher Term',
+                tone: 'EXACT',
             }));
 
-        const { wrapper } = mountComponent(DSimilarityResultRow, { descriptor: sample.descriptor, row });
+        return row;
+    }
+
+    it('should keep every match in the line, without a button while nothing is known to overflow', async () => {
+        const { wrapper } = mountComponent(DSimilarityResultRow, { descriptor: sample.descriptor, row: longRow() });
 
         await flushPromises();
 
         const details = wrapper.findAll('dl > div > dd')[0]!;
-        const more = details.findAll('span').find((node) => node.text() === '+2 weitere')!;
 
-        expect(visible(details)).toContain('+2 weitere');
-        expect(visible(details)).not.toContain('Ectopia lentis');
-        expect(details.text()).toContain('Ectopia lentis');
-        expect(details.text()).toContain('Myopia');
-        expect(more.attributes('aria-hidden')).toBe('true');
-        expect(more.attributes('title')).toContain('= Ectopia lentis · gleicher Term; = Myopia · gleicher Term');
-        expect(details.classes()).toContain('sm:line-clamp-2');
+        expect(visible(details)).toBe('= Arachnodactyly= Tall stature= Aortic root aneurysm= Ectopia lentis= Myopia');
+        expect(visible(details)).not.toContain('gleicher Term');
+        expect(details.find('button').exists()).toBe(false);
+        expect(details.get('[id$=-items]').classes()).toContain('sm:max-h-5');
+    });
+
+    it('should count the matches that do not fit on the line on a button that reveals them inline', async () => {
+        // Line of 20 px: the first three items fit, the last two wrap below it.
+        const tops = new Map([['Ectopia lentis', 20], ['Myopia', 20]]);
+
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function clientHeight(this : HTMLElement) {
+            return this.id.endsWith('-items') && this.classList.contains('sm:max-h-5') ? 20 : 0;
+        });
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect(this : HTMLElement) {
+            const top = this.hasAttribute('data-item') ? tops.get((this.textContent ?? '').replace(/^.*gleich: /, '').trim()) ?? 0 : 0;
+
+            return {
+                top, 
+                bottom: top + 20, 
+                left: 0, 
+                right: 50, 
+                width: this.hasAttribute('data-item') && !this.textContent ? 0 : 50, 
+                height: 20, 
+                x: 0, 
+                y: top, 
+                toJSON: () => ({}),
+            } as DOMRect;
+        });
+
+        const { wrapper } = mountComponent(DSimilarityResultRow, { descriptor: sample.descriptor, row: longRow() });
+
+        await flushPromises();
+
+        const details = () => wrapper.findAll('dl > div > dd')[0]!;
+        const button = () => details().get('button');
+        const list = () => details().get('[id$=-items]');
+
+        expect(button().text()).toBe(`+2 weitere: alle Angaben zu ${sample.descriptor.modalities[0].label} anzeigen`);
+        expect(visible(button())).toBe('+2 weitere');
+        expect(button().attributes('aria-expanded')).toBe('false');
+        expect(button().attributes('aria-controls')).toBe(list().attributes('id'));
+        expect(details().text()).toContain('Myopia');
+
+        await button().trigger('click');
+
+        expect(button().attributes('aria-expanded')).toBe('true');
+        expect(visible(button())).toBe('weniger');
+        expect(list().classes()).not.toContain('sm:max-h-5');
+
+        await button().trigger('click');
+        await flushPromises();
+
+        expect(visible(button())).toBe('+2 weitere');
+        expect(list().classes()).toContain('sm:max-h-5');
+    });
+
+    it('should say that only general ancestor terms are shared when a phenotype score has no listed term', async () => {
+        const rd = cases.find((entry) => entry.descriptor.modalities.some((m) => m.icon === 'phenotype'))!;
+        const row = structuredClone(rd.result.results[0]);
+        const index = rd.descriptor.modalities.findIndex((m) => m.icon === 'phenotype');
+        const score = row.modalities.find((entry) => entry.modality === rd.descriptor.modalities[index]!.id)!;
+
+        score.assessable = true;
+        score.s = 0.38;
+        score.rowItems = {
+            matches: [], 
+            facts: [], 
+            notes: [], 
+        };
+
+        const { wrapper } = mountComponent(DSimilarityResultRow, { descriptor: rd.descriptor, row });
+
+        await flushPromises();
+
+        expect(wrapper.findAll('dl > div > dd')[index]!.text()).toContain('nur allgemeine Oberbegriffe gemeinsam');
+
+        score.s = 0;
+        await wrapper.setProps({ row: structuredClone(row) });
+
+        expect(wrapper.findAll('dl > div > dd')[index]!.text()).not.toContain('nur allgemeine Oberbegriffe');
     });
 
     it('should keep "Patient öffnen" named while its label is visually hidden below 2xl', async () => {

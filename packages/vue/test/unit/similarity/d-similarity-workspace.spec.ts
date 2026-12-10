@@ -878,8 +878,8 @@ describe('DSimilarityWorkspace', () => {
         [400, 'Ungültiger Wert: limit', 'Ungültiger Wert: limit'],
         [403, 'Forbidden: Zugriff verweigert', 'Zugriff verweigert'],
         [403, null, 'Die Daten konnten nicht geladen werden.'],
-        [404, 'Not found: Patient nicht gefunden: stale-id', 'Patient nicht gefunden: stale-id'],
-        [404, 'Patient nicht gefunden: stale-id', 'Patient nicht gefunden: stale-id'],
+        [404, 'Not found: Patient nicht gefunden: stale-id', 'Kein Patient mit diesem Pseudonym gefunden. Der Link ist möglicherweise veraltet oder gehört zu einem anderen Anwendungsfall.'],
+        [404, 'Patient nicht gefunden: stale-id', 'Kein Patient mit diesem Pseudonym gefunden. Der Link ist möglicherweise veraltet oder gehört zu einem anderen Anwendungsfall.'],
         [409, 'Unsupported contract, supported: v0.3', 'Unsupported contract, supported: v0.3'],
         [500, 'Server error: similarity service failed', 'similarity service failed'],
         [503, 'Similarity index not ready', 'Similarity index not ready'],
@@ -916,6 +916,16 @@ describe('DSimilarityWorkspace', () => {
             }
 
             expect(client.requests.filter((r) => r.url.includes('/patients/'))).toHaveLength(status === 503 ? 6 : 1);
+
+            // A missing index patient is a state, not a failure: no status code, no retry, and the page is told.
+            if (status === 404) {
+                expect(wrapper.text()).not.toContain('HTTP 404');
+                expect(wrapper.text()).not.toContain('Erneut versuchen');
+                expect(wrapper.find('[role=alert]').exists()).toBe(false);
+                expect(wrapper.emitted('index-missing')?.at(-1)).toEqual([true]);
+            } else {
+                expect(wrapper.emitted('index-missing')?.at(-1)).toEqual([false]);
+            }
         } finally {
             wrapper.unmount();
             vi.useRealTimers();
@@ -1451,9 +1461,15 @@ describe('DSimilarityWorkspace review round 2026-12-10', () => {
         expect(wrapper.get('[data-testid=similarity-restriction]').text().replace(/\s+/g, ' '))
             .toBe('Nur: Fälle mit offener Diagnose; Fälle mit gemeinsamem Gen');
 
+        const note = wrapper.get('[data-testid=similarity-eligible-note]');
+
+        expect(note.text()).toBe('„vergleichbar“: erfüllt die Einschränkung (Fälle mit offener Diagnose; Fälle mit gemeinsamem Gen)');
+        expect(note.attributes('title')).toContain('Nur Fälle mit gemeinsamem Gen: Nur Vergleichsfälle mit mindestens einem gemeinsamen Gen');
+
         await wrapper.getComponent(DSimilarityPresetPicker).vm.$emit('update:value', 'BALANCED');
         await flushPromises();
         expect(wrapper.find('[data-testid=similarity-restriction]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid=similarity-eligible-note]').exists()).toBe(false);
     });
 
     it('should hide an empty warnings strip, hand the hit threshold to the overview and link rows to the patient', async () => {

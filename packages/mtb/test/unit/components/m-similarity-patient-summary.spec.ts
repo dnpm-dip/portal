@@ -268,6 +268,28 @@ describe('MSimilarityPatientSummary', () => {
             expect(row.get('[role=rowheader]').text()).not.toContain('gleich');
         }
     });
+    it.each([
+        ['Crizotinib', 'Crizotinib', true],
+        ['Crizotinib', 'Margetuximab', false],
+    ])('should call the evidence level of %s and %s the same only for the same drugs', (query, other, same) => {
+        const recommendation = (drug: string) => ({
+            issuedOn: '2026-02-15',
+            medications: [{ code: drug.toLowerCase(), display: drug }],
+            levelOfEvidence: 'm1A',
+        });
+        const summary = { ...view.patient, lastRecommendation: recommendation(query) };
+        const candidate = { ...view.patient, lastRecommendation: { ...recommendation(other), issuedOn: '2024-06-28' } };
+        const { wrapper } = mountModuleComponent(MSimilarityPatientSummary, {
+            summary,
+            candidate,
+            variant: 'compare',
+        });
+        const row = wrapper.findAll('[role=row]').find((entry) => entry.get('[role=rowheader]').text() === 'Evidenzgrad')!;
+        const cells = row.findAll('[role=cell]');
+
+        expect(cells.map((cell) => cell.text())).toEqual(['m1A', 'm1A', same ? '= gleich' : '']);
+    });
+
     it('should put the outcome facts first in the compact summary', () => {
         const summary = {
             ...view.patient,

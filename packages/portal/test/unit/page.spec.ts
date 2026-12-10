@@ -44,6 +44,9 @@ describe('sidebar path', () => {
     it.each([
         ['/mtb/query/q-1/patients/x', '/mtb/patients?page=2&sort=-id', '/mtb/patients'],
         ['/rd/similarity/x', '/rd/patients', '/rd/patients'],
+        // direct or shared similarity link: no search to return to, the back link leads to the own cases
+        ['/mtb/similarity/x', undefined, '/mtb/patients'],
+        ['/rd/similarity/x?profil=a', undefined, '/rd/patients'],
         ['/rd/query/q-1/patients/x', '/mtb/patients', '/rd/query/q-1/patients/x'],
         ['/mtb/query/q-1/patients/x', '/mtb/query/q-1/patients/x', '/mtb/query/q-1/patients/x'],
         ['/mtb/query/q-1/patients/x', undefined, '/mtb/query/q-1/patients/x'],

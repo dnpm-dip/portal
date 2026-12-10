@@ -138,16 +138,34 @@ export function countSupportingFindings(record: PatientRecord): number {
     return new Set(findingItems(record).filter((item) => supporting.has(item.id)).map((item) => item.text)).size;
 }
 
+const TMB_INTERPRETATIONS: Record<string, string> = {
+    low: 'niedrig',
+    intermediate: 'mittel',
+    high: 'hoch',
+};
+
+/**
+ * TMB of the newest report that has one, with the record's own interpretation (`TMB 6,9 Mut/Mb (mittel)`).
+ * A value of 0 without an interpretation usually means "not determined", so it is left out.
+ */
 export function tmbText(record: PatientRecord): string | undefined {
     const tmb = sortedReports(record).find((report) => report.results?.tmb)?.results.tmb;
 
-    if (!tmb) {
+    if (!tmb || typeof tmb.value?.value !== 'number') {
+        return undefined;
+    }
+
+    const interpretationText = tmb.interpretation ?
+        TMB_INTERPRETATIONS[tmb.interpretation.code] ?? codingText(tmb.interpretation).toLocaleLowerCase('de-DE') :
+        '';
+
+    if (tmb.value.value <= 0 && !interpretationText) {
         return undefined;
     }
 
     const value = tmb.value.value.toLocaleString('de-DE', { maximumFractionDigits: 1 });
-    const unit = tmb.value.unit ? ` ${germanDisplay(tmb.value.unit)}` : '';
-    const interpretation = tmb.interpretation ? ` (${codingText(tmb.interpretation)})` : '';
+    const unit = ` ${tmb.value.unit ? germanDisplay(tmb.value.unit) : 'Mut/Mb'}`;
+    const interpretation = interpretationText ? ` (${interpretationText})` : '';
 
     return `TMB ${value}${unit}${interpretation}`;
 }
@@ -162,6 +180,7 @@ export function lastBoardDecision(record: PatientRecord): string | undefined {
 
 type PatientRecordSummary = {
     diagnosis?: string,
+    /** Supporting findings first (`supportingFindings` of them), then the others. */
     findings: string[],
     /** How many of `findings` (from the start) the latest recommendations rest on. */
     supportingFindings: number,
