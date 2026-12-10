@@ -1,5 +1,5 @@
 <script lang="ts">
-import { formatDate } from '@dnpm-dip/vue';
+import { codingDisplay, formatDate } from '@dnpm-dip/vue';
 import type { PropType } from 'vue';
 import { defineNuxtComponent } from '#app';
 import { VCIcon } from '@vuecs/icon';
@@ -26,13 +26,13 @@ export default defineNuxtComponent({
         },
     },
     setup() {
-        return { formatDate };
+        return { codingDisplay, formatDate };
     },
 });
 </script>
 <template>
     <h2 class="section-label mb-2">
-        NGS Berichte
+        NGS-Berichte
     </h2>
     <div class="entity-card-group flex-col">
         <template
@@ -45,9 +45,9 @@ export default defineNuxtComponent({
                         <div class="flex-1 basis-0 px-2">
                             <div>
                                 <div><strong><VCIcon name="fa6-solid:clock" /> Datum</strong> {{ formatDate(item.issuedOn) }}</div>
-                                <div>
+                                <div v-if="codingDisplay(item.type)">
                                     <strong><VCIcon name="fa6-solid:keyboard" /> Art</strong>
-                                    {{ item.type.display || item.type.code }}
+                                    {{ codingDisplay(item.type) }}
                                 </div>
                                 <!--
                                 <div><strong><VCIcon name="fa6-solid:microscope" /> Labor</strong> {{ item.performingLab.display }}</div>
@@ -55,18 +55,20 @@ export default defineNuxtComponent({
                             </div>
                         </div>
                         <div class="flex-1 basis-0 px-2">
-                            <div>
-                                <strong><VCIcon name="fa6-solid:dna" /> Sequenzierungs-Typ</strong>
-                                {{ item.sequencingInfo.platform.display || item.sequencingInfo.platform.code }}
+                            <div v-if="codingDisplay(item.sequencingInfo?.platform)">
+                                <strong><VCIcon name="fa6-solid:dna" /> Sequenzierplattform</strong>
+                                {{ codingDisplay(item.sequencingInfo.platform) }}
                             </div>
-                            <div v-if="item.conclusion">
+                            <div v-if="codingDisplay(item.conclusion)">
                                 <strong><VCIcon name="fa6-solid:lightbulb" /> Schlussfolgerung</strong>
-                                {{ item.conclusion.display || item.conclusion.code }}
+                                {{ codingDisplay(item.conclusion) }}
                             </div>
                         </div>
                         <div class="flex-1 basis-0 px-2">
-                            <div><strong><VCIcon name="fa6-solid:toolbox" /> Kit</strong> {{ item.sequencingInfo.kit }}</div>
-                            <template v-if="item.results && item.results.autozygosity">
+                            <div v-if="item.sequencingInfo?.kit">
+                                <strong><VCIcon name="fa6-solid:toolbox" /> Kit</strong> {{ item.sequencingInfo.kit }}
+                            </div>
+                            <template v-if="item.results?.autozygosity?.value !== undefined && item.results.autozygosity.value !== null">
                                 <div>
                                     <strong><VCIcon name="fa6-solid:retweet" /> Autozygotie</strong>
                                     {{ item.results.autozygosity.value }}

@@ -24,24 +24,7 @@ export default defineComponent({
                 class="flex flex-col"
                 style="flex: 1 1 0;"
             >
-                <h4 class="text-sm font-semibold">
-                    3'-Partner
-                </h4>
-                <div>
-                    <strong>Gen</strong> {{ entity.fusionPartner3prime.gene.display }}
-                </div>
-                <div>
-                    <strong>Chromosom</strong> <small>{{ entity.fusionPartner3prime.chromosome }}</small>
-                </div>
-                <div>
-                    <strong>Position</strong> <small>{{ entity.fusionPartner3prime.position }}</small>
-                </div>
-            </div>
-            <div
-                class="flex flex-col"
-                style="flex: 1 1 0;"
-            >
-                <h4 class="text-sm font-semibold">
+                <h4 class="text-sm font-semibold text-fg">
                     5'-Partner
                 </h4>
                 <div>
@@ -52,6 +35,23 @@ export default defineComponent({
                 </div>
                 <div>
                     <strong>Position</strong> <small>{{ entity.fusionPartner5prime.position }}</small>
+                </div>
+            </div>
+            <div
+                class="flex flex-col"
+                style="flex: 1 1 0;"
+            >
+                <h4 class="text-sm font-semibold text-fg">
+                    3'-Partner
+                </h4>
+                <div>
+                    <strong>Gen</strong> {{ entity.fusionPartner3prime.gene.display }}
+                </div>
+                <div>
+                    <strong>Chromosom</strong> <small>{{ entity.fusionPartner3prime.chromosome }}</small>
+                </div>
+                <div>
+                    <strong>Position</strong> <small>{{ entity.fusionPartner3prime.position }}</small>
                 </div>
             </div>
         </div>

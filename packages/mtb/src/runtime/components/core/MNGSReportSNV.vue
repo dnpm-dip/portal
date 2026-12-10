@@ -12,6 +12,11 @@ export default defineComponent({
             required: true,
         },
     },
+    setup() {
+        const frequencyText = (value: unknown) => (typeof value === 'number' ? value.toLocaleString('de-DE', { maximumFractionDigits: 4 }) : value);
+
+        return { frequencyText };
+    },
 });
 </script>
 <template>
@@ -63,7 +68,7 @@ export default defineComponent({
                 </div>
 
                 <div>
-                    <strong>Allelfrequenz</strong> <small>{{ entity.allelicFrequency }}</small>
+                    <strong>Allelfrequenz</strong> <small>{{ frequencyText(entity.allelicFrequency) }}</small>
                 </div>
             </div>
         </div>

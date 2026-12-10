@@ -8,11 +8,14 @@ defineProps<{ label? : Label, noun? : boolean }>();
     <span
         v-if="label"
         :data-tone="label.tone"
-        class="inline-block shrink-0 whitespace-nowrap rounded-full px-1.5 text-xs"
+        class="inline-block max-w-full shrink-0 whitespace-nowrap rounded-full px-1.5 text-xs"
         :class="[toneClass(label.tone), ['HIGH', 'MEDIUM', 'LOW'].includes(label.tone) ? 'font-semibold' : 'font-normal']"
     ><span
         v-if="label.symbol"
         aria-hidden="true"
-    >{{ `${label.symbol} ` }}</span>{{ noun ? `Übereinstimmung ${label.text}` : label.text }}</span>
+    >{{ `${label.symbol} ` }}</span><span
+        v-if="noun"
+        class="max-sm:sr-only"
+    >Übereinstimmung </span>{{ label.text }}</span>
     <span v-else>–</span>
 </template>

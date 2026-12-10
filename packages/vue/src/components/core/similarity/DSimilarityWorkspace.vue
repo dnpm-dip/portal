@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { VCButton } from '@vuecs/button';
 import { extend } from '@vuecs/core';
-import { glyphParts, similarityFocus } from './utils';
+import { glyphParts, indexGapText, similarityFocus } from './utils';
 import { VCAlert, VCAlertTitle, VCEmptyState } from '@vuecs/elements';
 import { VCPlaceholder } from '@vuecs/placeholder';
 import { VCIcon } from '@vuecs/icon';
@@ -207,8 +207,11 @@ const weightSummary = computed(() => {
 });
 const hasControls = computed(() => store.descriptor?.parameters.some((p) => p.visibility !== 'HIDDEN') ||
     store.config?.filters.some((p) => p.visibility !== 'HIDDEN'));
-const missingLabels = computed(() => store.descriptor?.modalities.filter((m) =>
-    (store.result?.queryAssessable ?? store.view?.queryAssessable)?.[m.id] === false).map((m) => m.label).join(', '));
+const missingLabels = computed(() => indexGapText(
+    store.descriptor?.modalities ?? [],
+    store.result?.queryAssessable ?? store.view?.queryAssessable,
+    props.useCase,
+));
 const features = computed(() => store.result?.queryFeatures ?? store.view?.queryFeatures ?? []);
 </script>
 <template>
@@ -295,6 +298,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         :preset="baseline?.parameters"
                         :filters="store.config.filters"
                         :query-assessable="store.result?.queryAssessable ?? store.view.queryAssessable"
+                        :use-case="useCase"
                         @update:parameter="store.setParameter"
                     />
                 </div>
@@ -351,7 +355,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                         v-if="!hasWeights && !hasControls && missingLabels"
                         class="px-[calc(0.75rem+1px)] text-xs text-fg-muted"
                     >
-                        Keine vergleichbaren Angaben beim Indexpatienten: {{ missingLabels }}
+                        {{ missingLabels }}
                     </p>
                     <h2 class="sr-only">
                         Ähnliche Patienten
@@ -535,7 +539,7 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             grau: nicht gewichtet · <span
                                 class="inline-block h-2 w-3 bg-[repeating-linear-gradient(135deg,transparent_0_3px,var(--vc-color-fg-muted)_3px_5px)]"
                                 aria-hidden="true"
-                            /> schraffiert: nicht vergleichbar (Angaben fehlen bei einem der beiden Patienten)
+                            /> schraffiert: nicht vergleichbar (fehlende Angaben bei einem der beiden Patienten oder Kriterium nicht anwendbar)
                         </p>
                     </div>
                     <VCAlert

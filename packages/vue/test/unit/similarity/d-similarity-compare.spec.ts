@@ -62,7 +62,7 @@ describe('DSimilarityCompare', () => {
             if (fixture.descriptor.aggregation.kind === 'WEIGHTED_SUM' && (section.w ?? section.step ?? 0) === 0) {
                 expect(text).toContain('nicht gewichtet');
             } else if (!section.assessable) {
-                expect(text).toContain('nicht vergleichbar: Angaben fehlen bei einem der beiden Patienten');
+                expect(text).toContain('nicht vergleichbar: fehlende Angaben bei einem der beiden Patienten oder Kriterium nicht anwendbar');
             } else if (section.contribution !== null) {
                 expect(text).toContain(`Beitrag zur Reihenfolge ${section.contribution.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
             }

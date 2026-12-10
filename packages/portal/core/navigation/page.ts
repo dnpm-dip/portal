@@ -15,6 +15,15 @@ function decode(value: string): string {
     }
 }
 
+// A six-character short code in the address is shown as typed, never hashed as if it were a pseudonym.
+const SHORT_CODE = /^[0-9A-HJKMNP-TV-Z]{6}$/i;
+
+function patientCode(value: string): string {
+    const id = decode(value);
+
+    return SHORT_CODE.test(id) ? id.toUpperCase() : shortId(id);
+}
+
 function useCasePageTitle(segments: string[]): string | undefined {
     const [section, id, sub, patientId] = segments;
 
@@ -24,7 +33,7 @@ function useCasePageTitle(segments: string[]): string | undefined {
         case 'patients':
             return id ? 'Patient öffnen' : 'Eigene Fälle';
         case 'similarity':
-            return id ? `Ähnliche Patienten zu ${shortId(decode(id))}` : 'Ähnliche Patienten';
+            return id ? `Ähnliche Patienten zu ${patientCode(id)}` : 'Ähnliche Patienten';
         case 'query':
             return sub === 'patients' && patientId ? `Patient ${shortId(decode(patientId))}` : 'Suchergebnis';
         case 'validation':
@@ -72,9 +81,10 @@ export function formatPageTitle(title?: string | null): string {
 
 /**
  * Path the sidebar highlights: a record or similarity page opened from "Eigene Fälle"
- * (`?from=/{uc}/patients…`) belongs to "Eigene Fälle", not to "Suche".
+ * (`?from=/{uc}/patients…`) belongs to "Eigene Fälle", not to "Suche". The origin may be one hop
+ * further back: list → record → similarity carries `from=/{uc}/query/…/patients/<id>?from=/{uc}/patients`.
  */
-export function resolveSidebarPath(path: string, from: unknown): string {
+export function resolveSidebarPath(path: string, from: unknown, depth = 0): string {
     if (typeof from !== 'string') {
         return path;
     }
@@ -82,7 +92,7 @@ export function resolveSidebarPath(path: string, from: unknown): string {
     const match = /^\/([a-z]+)\/patients\/?(?:[?#]|$)/i.exec(from);
 
     if (!match || !USE_CASES[match[1]!.toLowerCase()]) {
-        return path;
+        return depth < 2 ? resolveNestedFrom(path, from, depth) : path;
     }
 
     const useCase = match[1]!.toLowerCase();
@@ -92,4 +102,16 @@ export function resolveSidebarPath(path: string, from: unknown): string {
     }
 
     return `/${useCase}/patients`;
+}
+
+function resolveNestedFrom(path: string, from: string, depth: number): string {
+    const match = /^\/([a-z]+)\/query\/[^/?#]+\/patients\/[^/?#]+(?:\/[^?#]*)?\?([^#]*)/i.exec(from);
+
+    if (!match || !USE_CASES[match[1]!.toLowerCase()] || !path.toLowerCase().startsWith(`/${match[1]!.toLowerCase()}/`)) {
+        return path;
+    }
+
+    const nested = new URLSearchParams(match[2]).get('from');
+
+    return resolveSidebarPath(path, nested ?? undefined, depth + 1);
 }

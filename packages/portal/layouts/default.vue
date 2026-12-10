@@ -28,7 +28,10 @@ export default defineNuxtComponent({
                     <slot />
                 </div>
             </div>
-            <VCToaster position="top-center" />
+            <VCToaster
+                position="top-center"
+                label="Benachrichtigungen ({hotkey})"
+            />
             <VCAlertDialogProvider />
             <PageFooter />
         </div>

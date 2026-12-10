@@ -363,6 +363,57 @@ describe('DSimilarityResultRow', () => {
         expect(summary.mock.calls.every(([scope]) => (scope as { variant : string }).variant === 'criterion')).toBe(true);
         wrapper.unmount();
     });
+
+    it('should cut long match lists after three items with a count, keeping the rest for screen readers', async () => {
+        const row = structuredClone(sample.result.results[0]);
+
+        row.modalities.forEach((score) => {
+            score.rowItems = {
+                matches: [],
+                facts: [],
+                notes: [],
+            };
+        });
+        row.modalities[0].rowItems!.matches = ['Arachnodactyly', 'Tall stature', 'Aortic root aneurysm', 'Ectopia lentis', 'Myopia']
+            .map((display) => ({
+                display, 
+                relation: 'gleicher Term', 
+                tone: 'EXACT', 
+            }));
+
+        const { wrapper } = mountComponent(DSimilarityResultRow, { descriptor: sample.descriptor, row });
+
+        await flushPromises();
+
+        const details = wrapper.findAll('dl > div > dd')[0]!;
+        const more = details.findAll('span').find((node) => node.text() === '+2 weitere')!;
+
+        expect(visible(details)).toContain('+2 weitere');
+        expect(visible(details)).not.toContain('Ectopia lentis');
+        expect(details.text()).toContain('Ectopia lentis');
+        expect(details.text()).toContain('Myopia');
+        expect(more.attributes('aria-hidden')).toBe('true');
+        expect(more.attributes('title')).toContain('= Ectopia lentis · gleicher Term; = Myopia · gleicher Term');
+        expect(details.classes()).toContain('sm:line-clamp-2');
+    });
+
+    it('should keep "Patient öffnen" named while its label is visually hidden below 2xl', async () => {
+        const row = structuredClone(sample.result.results[0]);
+        const { wrapper } = mountComponent(DSimilarityResultRow, {
+            descriptor: sample.descriptor, 
+            row, 
+            useCase: 'MTB', 
+        });
+
+        await flushPromises();
+
+        const link = wrapper.get('a[target=_blank]');
+
+        expect(link.text()).toContain('Patient öffnen');
+        expect(link.get('.max-2xl\\:sr-only').text()).toBe('Patient öffnen');
+        expect(link.attributes('title')).toBe('Patient öffnen (neuer Tab)');
+        expect(wrapper.findAll('button').find((b) => b.text().includes('Vergleichen'))!.attributes('aria-label')).toMatch(/^Vergleichen: \S+$/);
+    });
 });
 
 describe('DSimilarityResultRow', () => {

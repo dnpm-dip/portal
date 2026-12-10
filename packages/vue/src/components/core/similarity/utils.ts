@@ -83,3 +83,24 @@ export function featureStateText(state : string, action = false) {
 
     return action ? 'berücksichtigen' : 'berücksichtigt';
 }
+
+/** Known reasons why a criterion cannot be compared for the index patient, keyed `<USE CASE>:<modality id>`. */
+const INDEX_GAP_REASONS : Record<string, string> = { 'MTB:therapy': 'keine begonnene Therapie' };
+
+/**
+ * Criteria without a basis for comparison at the index patient, with the reason where it is known:
+ * `Ohne Vergleichsgrundlage beim Indexpatienten: Therapie (keine begonnene Therapie)`.
+ */
+export function indexGapText(
+    modalities : { id : string, label : string }[],
+    assessable : Record<string, boolean> | undefined | null,
+    useCase? : string,
+) {
+    const items = modalities.filter((m) => assessable?.[m.id] === false).map((m) => {
+        const reason = useCase ? INDEX_GAP_REASONS[`${useCase.toUpperCase()}:${m.id}`] : undefined;
+
+        return reason ? `${m.label} (${reason})` : m.label;
+    });
+
+    return items.length ? `Ohne Vergleichsgrundlage beim Indexpatienten: ${items.join(', ')}` : '';
+}

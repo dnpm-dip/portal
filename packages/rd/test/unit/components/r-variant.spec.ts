@@ -62,8 +62,8 @@ describe('RVariant', () => {
             significance: { code: 'primary', display: 'Primary' },
         }));
 
-        expect(text).toContain('ACMG-Klasse Pathogenic');
-        expect(text).toContain('Zygotie Homozygous');
+        expect(text).toContain('ACMG-Klasse pathogen');
+        expect(text).toContain('Zygotie homozygot');
         expect(text).toContain('Segregationsanalyse De novo');
         expect(text).toContain('Vererbungsmodus Autosomal dominant');
         expect(text).toContain('Signifikanz Primary');
@@ -106,7 +106,7 @@ describe('RVariant', () => {
     it('should omit every optional section that is not given', () => {
         const { text } = mountVariant(createVariant());
 
-        expect(text).toContain('Gene BRCA1');
+        expect(text).toContain('Gen BRCA1');
         expect(text).not.toContain('ACMG-Klasse');
         expect(text).not.toContain('Zygotie');
         expect(text).not.toContain('Publikationen');
@@ -124,6 +124,38 @@ describe('RVariant', () => {
 
         await wrapper.setProps({ entity: createVariant({ genes: [{ code: 'TP53', display: 'TP53' }] }) });
 
-        expect(wrapper.text().replace(/\s+/g, ' ')).toContain('Gene TP53');
+        expect(wrapper.text().replace(/\s+/g, ' ')).toContain('Gen TP53');
+    });
+
+    it('should hide labels without a value and accept plain-string HGVS changes', () => {
+        const { text } = mountVariant(createVariant({
+            cDNAChange: 'c.1A>G' as never,
+            gDNAChange: { code: '', display: '' } as never,
+            zygosity: { code: '', display: '' } as never,
+            acmgCriteria: [],
+            publications: [],
+        }));
+
+        expect(text).toContain('kodierende DNA-Änderung c.1A>G');
+        expect(text).not.toContain('genomische DNA-Änderung');
+        expect(text).not.toContain('Zygotie');
+        expect(text).not.toContain('ACMG-Kriterium');
+        expect(text).not.toContain('Publikationen');
+    });
+
+    it('should translate common English displays and show PubMed ids as visible links', () => {
+        const { text, wrapper } = mountVariant(createVariant({
+            acmgClass: { code: '4', display: 'Likely pathogenic' },
+            zygosity: { code: 'het', display: 'Heterozygous' },
+            significance: { code: 'x', display: 'Uncertain significance' },
+            publications: [{ extId: { value: '10756346', system: 'https://pubmed.ncbi.nlm.nih.gov/' } }] as never,
+        }));
+        const link = wrapper.get('a[href="https://pubmed.ncbi.nlm.nih.gov/10756346/"]');
+
+        expect(text).toContain('ACMG-Klasse wahrscheinlich pathogen');
+        expect(text).toContain('Zygotie heterozygot');
+        expect(text).toContain('Signifikanz unklare Signifikanz');
+        expect(link.text()).toBe('PMID 10756346');
+        expect(link.classes()).toContain('underline');
     });
 });

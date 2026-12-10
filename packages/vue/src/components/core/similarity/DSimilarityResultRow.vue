@@ -29,6 +29,8 @@ const props = withDefaults(defineProps<{
 }>(), { headingLevel: 3 });
 const emit = defineEmits<{ compare : [row : CompactRow] }>();
 const id = useId();
+// Matches beyond this many per criterion stay readable for screen readers and in the comparison dialog.
+const MAX_VISIBLE_MATCHES = 3;
 const reasonOpen = ref(false);
 const code = computed(() => shortId(props.row.patientId));
 const label = computed(() => props.descriptor.labels.find((l) => l.id === props.row.label));
@@ -75,6 +77,10 @@ function valueText(modality : Modality) {
 
     return modality.weighted ? value : `${value}, nicht gewichtet`;
 }
+function hiddenMatches(modality : Modality) {
+    return modality.items.matches.slice(MAX_VISIBLE_MATCHES)
+        .map((m) => `${marker(m.tone)}${m.display ?? '–'}${m.relation ? ` · ${m.relation}` : ''}`).join('; ');
+}
 function hasItems(modality : Modality) {
     return modality.items.matches.length + modality.items.facts.length + modality.items.notes.length > 0;
 }
@@ -93,7 +99,7 @@ function barTitle(modality : Modality) {
             <component
                 :is="`h${headingLevel}`"
                 :id="`${id}-heading`"
-                class="m-0 flex shrink-0 items-center gap-x-3 text-sm font-normal"
+                class="m-0 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-normal"
             >
                 <span class="w-5 shrink-0 text-right text-xs tabular-nums text-fg-muted"><span class="sr-only">Rang </span>{{ row.rank }}</span>
                 <span
@@ -174,6 +180,7 @@ function barTitle(modality : Modality) {
                     :href="patientHref(useCase, row.patientId)"
                     target="_blank"
                     rel="noopener"
+                    title="Patient öffnen (neuer Tab)"
                     :theme-class="{ root: extend(similarityFocus) }"
                     color="neutral"
                     variant="ghost"
@@ -182,19 +189,20 @@ function barTitle(modality : Modality) {
                     <VCIcon
                         name="fa6-solid:arrow-up-right-from-square"
                         aria-hidden="true"
-                    /><span class="max-sm:sr-only"> Patient öffnen</span><span class="sr-only"> {{ code }} (neuer Tab)</span>
+                    /><span class="max-2xl:sr-only"> Patient öffnen</span><span class="sr-only"> {{ code }} (neuer Tab)</span>
                 </VCButton>
                 <VCButton
                     :theme-class="{ root: extend(similarityFocus) }"
                     color="neutral"
                     variant="outline"
                     size="xs"
+                    :aria-label="`Vergleichen: ${code}`"
                     @click="emit('compare', row)"
                 >
                     <VCIcon
                         name="fa6-solid:code-compare"
                         aria-hidden="true"
-                    /><span class="max-sm:sr-only"> Vergleichen</span><span class="sr-only">: {{ code }}</span>
+                    /><span class="max-sm:sr-only"> Vergleichen</span>
                 </VCButton>
             </span>
         </div>
@@ -225,7 +233,7 @@ function barTitle(modality : Modality) {
                         :class="{ 'font-semibold': modality.weighted }"
                     >{{ modality.label }}</span>
                 </dt>
-                <dd class="min-w-0 flex-1 sm:truncate">
+                <dd class="min-w-0 flex-1 sm:line-clamp-2">
                     <slot
                         name="summary"
                         :row="row"
@@ -239,13 +247,19 @@ function barTitle(modality : Modality) {
                     >
                         <span class="sr-only">; </span><span
                             class="ms-1 rounded-full px-1"
-                            :class="toneClass(match.tone)"
+                            :class="[toneClass(match.tone), { 'sr-only': index >= MAX_VISIBLE_MATCHES }]"
                         ><template v-if="glyph(match.tone)"><span aria-hidden="true">{{ marker(match.tone) }}</span><span
                             class="sr-only"
                         >{{ markerSpeech(match.tone) }}</span></template><template
                             v-else
                         >{{ marker(match.tone) }}</template>{{ match.display ?? '–' }}{{ match.relation ? ` · ${match.relation}` : '' }}</span>
                     </template>
+                    <span
+                        v-if="modality.items.matches.length > MAX_VISIBLE_MATCHES"
+                        class="ms-1 whitespace-nowrap text-fg-muted"
+                        aria-hidden="true"
+                        :title="`${hiddenMatches(modality)} – vollständig unter „Vergleichen“`"
+                    >+{{ modality.items.matches.length - MAX_VISIBLE_MATCHES }} weitere</span>
                     <template
                         v-for="(fact, index) in modality.items.facts"
                         :key="`f${index}`"

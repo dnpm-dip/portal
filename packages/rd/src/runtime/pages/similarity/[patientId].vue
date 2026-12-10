@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { computed, resolveComponent } from 'vue';
+import { computed, ref, resolveComponent } from 'vue';
 import { shortId } from '@dnpm-dip/kit';
 import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
-import { DSimilarityWorkspace, PageMetaKey, getPatientDirectoryFrom } from '@dnpm-dip/vue';
+import {
+    DPatientCodeResolver,
+    DSimilarityWorkspace,
+    PageMetaKey,
+    getPatientDirectoryFrom,
+} from '@dnpm-dip/vue';
 import { definePageMeta, navigateTo, useRoute } from '#imports';
 import { injectHTTPClient } from '../../core/http-client';
 import { PermissionName } from '../../domains';
@@ -41,7 +46,23 @@ const backLink = computed(() => {
 
     return '/rd';
 });
-const indexCode = computed(() => shortId(String(route.params.patientId)));
+const patientId = computed(() => String(route.params.patientId));
+// While a short code in the address is unresolved it is shown as typed, never hashed into another code.
+const codeState = ref('pass');
+const indexCode = computed(() => (codeState.value === 'pass' ? shortId(patientId.value) : patientId.value.trim().toUpperCase()));
+function similarityPath(pseudonym : string) {
+    const query = new URLSearchParams();
+
+    for (const [key, value] of Object.entries(route.query ?? {})) {
+        if (typeof value === 'string') {
+            query.set(key, value);
+        }
+    }
+
+    const search = query.toString();
+
+    return `/rd/similarity/${encodeURIComponent(pseudonym)}${search ? `?${search}` : ''}`;
+}
 const preset = computed(() => (typeof route.query?.profil === 'string' ? route.query.profil : undefined));
 function updatePreset(id : string) {
     void navigateTo({ query: { ...route.query, profil: id.toLowerCase() } }, { replace: true });
@@ -82,7 +103,7 @@ const backLabel = computed(() => {
                 </h1>
                 <p
                     class="mb-0 text-sm break-words text-fg-muted"
-                    :title="`Pseudonym ${String(route.params.patientId)}`"
+                    :title="codeState === 'pass' ? `Pseudonym ${patientId}` : undefined"
                 >
                     Indexpatient <span class="font-mono font-bold text-fg">{{ indexCode }}</span><span
                         class="max-sm:hidden"
@@ -120,35 +141,42 @@ const backLabel = computed(() => {
                 />
             </VCButton>
         </header>
-        <DSimilarityWorkspace
-            :api="api"
-            use-case="RD"
-            :patient-id="String(route.params.patientId)"
-            :preset="preset"
-            @update:preset="updatePreset"
+        <DPatientCodeResolver
+            use-case="rd"
+            :patient-id="patientId"
+            :to="similarityPath"
+            @state="codeState = $event"
         >
-            <template #summary="{ summary, variant, modality, matched }">
-                <RSimilarityPatientSummary
-                    :summary="summary"
-                    :variant="variant"
-                    :modality="modality"
-                    :matched="matched"
-                />
-            </template>
-            <template #comparison="{ summary, candidate }">
-                <RSimilarityPatientSummary
-                    :summary="summary"
-                    :candidate="candidate"
-                    variant="compare"
-                />
-            </template>
-            <template #overview="{ overview, variant, hitLabel }">
-                <RSimilarityOverview
-                    :overview="overview"
-                    :hit-label="hitLabel"
-                    :variant="variant"
-                />
-            </template>
-        </DSimilarityWorkspace>
+            <DSimilarityWorkspace
+                :api="api"
+                use-case="RD"
+                :patient-id="patientId"
+                :preset="preset"
+                @update:preset="updatePreset"
+            >
+                <template #summary="{ summary, variant, modality, matched }">
+                    <RSimilarityPatientSummary
+                        :summary="summary"
+                        :variant="variant"
+                        :modality="modality"
+                        :matched="matched"
+                    />
+                </template>
+                <template #comparison="{ summary, candidate }">
+                    <RSimilarityPatientSummary
+                        :summary="summary"
+                        :candidate="candidate"
+                        variant="compare"
+                    />
+                </template>
+                <template #overview="{ overview, variant, hitLabel }">
+                    <RSimilarityOverview
+                        :overview="overview"
+                        :hit-label="hitLabel"
+                        :variant="variant"
+                    />
+                </template>
+            </DSimilarityWorkspace>
+        </DPatientCodeResolver>
     </main>
 </template>

@@ -28,11 +28,13 @@ import {
 } from '#app';
 import { injectHTTPClient } from '../../../../core';
 import type { PatientRecord, QuerySession } from '../../../../domains';
+import RPatientRecordSummary from '../../../../components/core/RPatientRecordSummary.vue';
 
 export default defineComponent({
     components: {
         DPseudonymDisclosure,
         DSimilarityEntryButton,
+        RPatientRecordSummary,
         VCButton, 
         VCIcon, 
         VCNavItems, 
@@ -141,6 +143,7 @@ export default defineComponent({
                         :title="`Pseudonym ${record.patient.id}`"
                     >{{ shortId(record.patient.id) }}</span>
                 </h1>
+                <RPatientRecordSummary :record="record" />
                 <DPseudonymDisclosure :pseudonym="record.patient.id" />
             </div>
             <div class="flex basis-full flex-wrap items-center gap-2 sm:basis-auto sm:ms-auto">

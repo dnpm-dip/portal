@@ -5,6 +5,7 @@ import type { Explanation } from '@dnpm-dip/http-kit';
 import { computed, ref, watch } from 'vue';
 import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
+import { formatDate } from '../../../utils';
 
 const props = defineProps<{ explanation : Explanation }>();
 const sides = ['query', 'candidate'] as const;
@@ -18,10 +19,11 @@ watch(() => props.explanation, () => {
 }, { immediate: true });
 
 function parts(value : string) {
-    return value.split(/(\(?\d{4}-\d{2}(?:-\d{2})?\)?)/g).map((text) => ({
-        text,
-        date: /^\(?\d{4}-\d{2}(?:-\d{2})?\)?$/.test(text),
-    }));
+    return value.split(/(\(?\d{4}-\d{2}(?:-\d{2})?\)?)/g).map((text) => {
+        const date = /^\(?\d{4}-\d{2}(?:-\d{2})?\)?$/.test(text);
+
+        return { text: date ? text.replace(/\d{4}-\d{2}(?:-\d{2})?/, (iso) => formatDate(iso)) : text, date };
+    });
 }
 function feature(value : Explanation['matches'][number]['query']) {
     return value ? `${value.display}${value.code !== null && value.code !== value.display ? ` (${value.code})` : ''}` : '–';
@@ -54,15 +56,8 @@ function feature(value : Explanation['matches'][number]['query']) {
             >
                 <span
                     role="cell"
-                    class="col-span-2 text-xs font-normal sm:col-span-1"
-                >
-                    <template v-if="match.relation?.tone === 'CONFLICT'"><VCIcon
-                        name="fa6-solid:triangle-exclamation"
-                        aria-hidden="true"
-                    /> Widerspruch:</template>
-                    <template v-else-if="match.relation?.tone === 'EXACT'">=</template>
-                    <template v-else-if="match.relation?.tone === 'PARTIAL'">≈</template>
-                </span>
+                    class="hidden sm:block"
+                />
                 <span
                     v-for="side in sides"
                     :key="side"
@@ -84,7 +79,14 @@ function feature(value : Explanation['matches'][number]['query']) {
                 <span
                     role="cell"
                     class="col-span-2 text-xs font-normal text-fg-muted sm:col-span-1"
-                >{{ match.relation?.text }}</span>
+                >
+                    <template v-if="match.relation?.tone === 'CONFLICT'"><VCIcon
+                        name="fa6-solid:triangle-exclamation"
+                        aria-hidden="true"
+                    /> Widerspruch: </template>
+                    <template v-else-if="match.relation?.tone === 'EXACT'"><span aria-hidden="true">= </span></template>
+                    <template v-else-if="match.relation?.tone === 'PARTIAL'"><span aria-hidden="true">≈ </span></template>{{ match.relation?.text }}
+                </span>
             </div>
         </template>
         <template

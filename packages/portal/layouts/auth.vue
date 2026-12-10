@@ -56,7 +56,10 @@ export default defineNuxtComponent({
             </section>
 
             <PageFooter />
-            <VCToaster position="top-center" />
+            <VCToaster
+                position="top-center"
+                label="Benachrichtigungen ({hotkey})"
+            />
         </div>
     </VCToastProvider>
 </template>

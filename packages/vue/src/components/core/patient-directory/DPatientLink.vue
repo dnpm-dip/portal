@@ -13,19 +13,19 @@ import {
 import { RouterLink, useRouter } from 'vue-router';
 import { usePatientDirectoryStore, useQuerySessionStore } from '../../../stores';
 import DPatientDirectoryDenied from './DPatientDirectoryDenied.vue';
+import { isPatientShortCode } from './from';
 
 const props = defineProps<{
     useCase: string,
     patientId: string,
     hasPermission: boolean
 }>();
+const emit = defineEmits<{ state: [state: 'loading' | 'miss' | 'error' | 'denied' | 'choice'] }>();
 const store = usePatientDirectoryStore();
 const tracker = useQuerySessionStore();
 const router = useRouter();
 const state = ref<'loading' | 'miss' | 'error' | 'denied' | 'choice'>('loading');
 const candidates = ref<PatientDirectoryEntry[]>([]);
-// A six-character short code (Crockford base32; O, I and L are read as 0, 1, 1).
-const SHORT_CODE = /^[0-9A-HJKMNP-TV-Z]{6}$/i;
 
 function recordPath(id: string) {
     const queryId = store.sessions[props.useCase]?.queryId;
@@ -71,7 +71,7 @@ async function resolve() {
         }
 
         // Secondary form of the link: /{uc}/patients/<short code>. A full pseudonym always wins.
-        if (queryId && SHORT_CODE.test(value)) {
+        if (queryId && isPatientShortCode(value)) {
             const byCode = (await store.lookupPatient(props.useCase, value)).entries;
 
             if (version !== generation) {
@@ -104,6 +104,7 @@ onMounted(() => {
     mounted = true;
     void resolve();
 });
+watch(state, (value) => emit('state', value), { immediate: true });
 watch(() => [props.patientId, props.useCase, props.hasPermission], () => {
     if (mounted) {
         void resolve();

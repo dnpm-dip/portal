@@ -106,7 +106,7 @@ function sectionText(section : ModalityScore) {
     }
 
     if (!section.assessable) {
-        return 'nicht vergleichbar: Angaben fehlen bei einem der beiden Patienten';
+        return 'nicht vergleichbar: fehlende Angaben bei einem der beiden Patienten oder Kriterium nicht anwendbar';
     }
 
     return section.contribution === null ? '' : `Beitrag zur Reihenfolge ${numberText(section.contribution)}`;

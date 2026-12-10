@@ -35,14 +35,14 @@ describe('RSmallVariant', () => {
     it('should render the inherited variant fields', () => {
         const { wrapper, labels } = mountSmallVariant();
 
-        expect(labels[0]).toBe('Gene');
+        expect(labels[0]).toBe('Gen');
         expect(wrapper.text()).toContain('BRCA1');
     });
 
     it('should label every small variant specific section', () => {
         const { labels } = mountSmallVariant();
 
-        expect(labels).toEqual(['Gene', 'Chromosom', 'Position', 'Ref', 'Alt']);
+        expect(labels).toEqual(['Gen', 'Chromosom', 'Position', 'Ref', 'Alt']);
     });
 
     it('should prefer the chromosome display over its code', () => {

@@ -84,7 +84,7 @@ describe('DSimilarityComparisonItems', () => {
         const pair = rows.find((row) => row.text().includes('Indexbefund'))!;
         const values = pair.findAll('[role=cell]');
 
-        expect(values.map((cell) => cell.text().replace(/\s+/g, ' '))).toEqual(['=', 'Indexbefund Indexdetail', 'Vergleichsbefund Vergleichsdetail', 'Gleicher Befund']);
+        expect(values.map((cell) => cell.text().replace(/\s+/g, ' '))).toEqual(['', 'Indexbefund Indexdetail', 'Vergleichsbefund Vergleichsdetail', '= Gleicher Befund']);
         expect(rows.find((row) => row.text().includes('Alter'))!.findAll('[role=cell]').map((cell) => cell.text().replace(/\s+/g, ' '))).toEqual(['20 (nicht gewertet)', '40 (nicht gewertet)']);
         expect(rows.find((row) => row.text().includes('Ein Hinweis'))!.findAll('[role=cell]')).toHaveLength(1);
 

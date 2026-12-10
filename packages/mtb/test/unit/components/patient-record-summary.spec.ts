@@ -6,6 +6,14 @@ import { mountModuleComponent } from '../../utils';
 
 const reference = { id: 'p-1' };
 
+function visible(element: Element) {
+    const clone = element.cloneNode(true) as Element;
+
+    clone.querySelectorAll('.sr-only').forEach((hidden) => hidden.remove());
+
+    return (clone.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
 function createRecord(extra: Partial<PatientRecord> = {}): PatientRecord {
     return {
         patient: {
@@ -89,6 +97,7 @@ describe('patient record summary', () => {
         expect(summarizePatientRecord(createRecord())).toEqual({
             diagnosis: 'C34.9 Bronchus oder Lunge, nicht näher bezeichnet',
             findings: ['EML4::ALK', 'KRAS p.G12C', 'MET Amplifikation'],
+            supportingFindings: 0,
             moreFindings: 0,
             tmb: 'TMB 2,1 Mut/Mb (niedrig)',
             lastBoardDecision: '2026-02-15',
@@ -112,7 +121,10 @@ describe('patient record summary', () => {
     it('renders the summary line with German dates', () => {
         const { wrapper } = mountModuleComponent(MPatientRecordSummary, { record: createRecord() });
 
-        expect(wrapper.text().replace(/\s+/g, ' ')).toBe('C34.9 Bronchus oder Lunge, nicht näher bezeichnet · EML4::ALK, KRAS p.G12C, MET Amplifikation · TMB 2,1 Mut/Mb (niedrig) · letzter Beschluss 15.02.2026');
+        expect(visible(wrapper.element)).toBe('C34.9 Bronchus oder Lunge, nicht näher bezeichnet · EML4::ALK, KRAS p.G12C, MET Amplifikation · TMB 2,1 Mut/Mb (niedrig) · letzter Beschluss 15.02.2026');
+        // Screen readers get a pause between the parts; the middle dots are hidden from them.
+        expect(wrapper.text().replace(/\s+/g, ' ')).toBe('C34.9 Bronchus oder Lunge, nicht näher bezeichnet · ; EML4::ALK, KRAS p.G12C, MET Amplifikation · ; TMB 2,1 Mut/Mb (niedrig) · ; letzter Beschluss 15.02.2026');
+        expect(wrapper.findAll('[aria-hidden=true]').every((node) => node.text().trim() === '·')).toBe(true);
     });
 
     it('tells a report without alterations apart from a missing report', () => {
@@ -125,7 +137,73 @@ describe('patient record summary', () => {
             rnaFusions: [], 
             rnaSeqs: [], 
         };
-        expect(mountModuleComponent(MPatientRecordSummary, { record: empty }).wrapper.text()).toContain('keine Alterationen berichtet · kein Beschluss');
+        expect(visible(mountModuleComponent(MPatientRecordSummary, { record: empty }).wrapper.element)).toContain('keine Alterationen berichtet · kein Beschluss');
         expect(mountModuleComponent(MPatientRecordSummary, { record: createRecord({ ngsReports: [] }) }).wrapper.text()).toContain('kein NGS-Bericht');
+    });
+
+    it('puts the alterations the latest recommendations rest on first, by recommendation priority', () => {
+        const record = createRecord();
+
+        record.carePlans = [
+            {
+                id: 'cp-old',
+                patient: reference,
+                issuedOn: '2025-01-01',
+                medicationRecommendations: [{
+                    id: 'm-old', 
+                    patient: reference, 
+                    priority: { code: '1' }, 
+                    issuedOn: '2025-01-01', 
+                    medication: [], 
+                    supportingVariants: [{ variant: { id: 'f-1' } }],
+                }],
+            },
+            {
+                id: 'cp-new',
+                patient: reference,
+                issuedOn: '2026-02-15',
+                medicationRecommendations: [
+                    {
+                        id: 'm-2', 
+                        patient: reference, 
+                        priority: { code: '2' }, 
+                        issuedOn: '2026-02-15', 
+                        medication: [], 
+                        supportingVariants: [{ variant: { id: 's-1' } }],
+                    },
+                    {
+                        id: 'm-1', 
+                        patient: reference, 
+                        priority: { code: '1' }, 
+                        issuedOn: '2026-02-15', 
+                        medication: [], 
+                        supportingVariants: [{ variant: { id: 'c-1' } }],
+                    },
+                ],
+            },
+        ] as unknown as PatientRecord['carePlans'];
+
+        expect(summarizePatientRecord(record)).toMatchObject({
+            findings: ['MET Amplifikation', 'KRAS p.G12C', 'EML4::ALK'],
+            supportingFindings: 2,
+        });
+        expect(summarizePatientRecord(record, 1)).toMatchObject({
+            findings: ['MET Amplifikation'], 
+            supportingFindings: 1, 
+            moreFindings: 2, 
+        });
+
+        const { wrapper } = mountModuleComponent(MPatientRecordSummary, { record });
+        const strong = wrapper.get('[title="Stützt die Empfehlungen des letzten Beschlusses"]');
+
+        expect(visible(strong.element)).toBe('MET Amplifikation, KRAS p.G12C');
+        expect(visible(wrapper.element)).toContain('MET Amplifikation, KRAS p.G12C, EML4::ALK · TMB');
+    });
+
+    it('shows the TMB unit in German', () => {
+        const record = createRecord();
+
+        record.ngsReports![0]!.results.tmb = { value: { value: 2.9, unit: 'Mutations per megabase' } } as never;
+        expect(summarizePatientRecord(record).tmb).toBe('TMB 2,9 Mut/Mb');
     });
 });

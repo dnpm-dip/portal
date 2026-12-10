@@ -1,4 +1,5 @@
 import type { Coding } from '@dnpm-dip/http-kit';
+import { germanDisplay } from '@dnpm-dip/vue';
 import type {
     NGSReportCNV,
     NGSReportSNV,
@@ -53,9 +54,11 @@ function sortedReports(record: PatientRecord): SomaticNGSReport[] {
     return [...(record.ngsReports ?? [])].sort((a, b) => (b.issuedOn ?? '').localeCompare(a.issuedOn ?? ''));
 }
 
-/** Reported alterations of all NGS reports, newest report first: fusions, then SNVs, then CNVs. */
-export function collectFindings(record: PatientRecord): string[] {
-    const output: string[] = [];
+type Finding = { id: string, text: string };
+
+/** Reported alterations of all NGS reports with their ids, newest report first: fusions, then SNVs, then CNVs. */
+function findingItems(record: PatientRecord): Finding[] {
+    const output: Finding[] = [];
 
     for (const report of sortedReports(record)) {
         const { results } = report;
@@ -65,14 +68,74 @@ export function collectFindings(record: PatientRecord): string[] {
         }
 
         output.push(
-            ...(results.dnaFusions ?? []).map(fusionText),
-            ...(results.rnaFusions ?? []).map(fusionText),
-            ...(results.simpleVariants ?? []).map(snvText),
-            ...(results.copyNumberVariants ?? []).flatMap(cnvTexts),
+            ...(results.dnaFusions ?? []).map((item) => ({ id: item.id, text: fusionText(item) })),
+            ...(results.rnaFusions ?? []).map((item) => ({ id: item.id, text: fusionText(item) })),
+            ...(results.simpleVariants ?? []).map((item) => ({ id: item.id, text: snvText(item) })),
+            ...(results.copyNumberVariants ?? []).flatMap((item) => cnvTexts(item).map((text) => ({ id: item.id, text }))),
         );
     }
 
-    return [...new Set(output.filter(Boolean))];
+    return output.filter((item) => !!item.text);
+}
+
+function priorityRank(value?: Coding): number {
+    const rank = Number.parseInt(value?.code ?? '', 10);
+
+    return Number.isNaN(rank) ? Number.MAX_SAFE_INTEGER : rank;
+}
+
+/**
+ * Variant ids the latest care plan's recommendations rest on ("Stützende molekulare Alterationen"),
+ * highest recommendation priority first.
+ */
+export function supportingVariantIds(record: PatientRecord): string[] {
+    const latest = [...(record.carePlans ?? [])].sort((a, b) => (b.issuedOn ?? '').localeCompare(a.issuedOn ?? ''))
+        .find((plan) => plan.medicationRecommendations?.length ||
+            plan.studyEnrollmentRecommendations?.length ||
+            plan.procedureRecommendations?.length);
+
+    if (!latest) {
+        return [];
+    }
+
+    const recommendations = [
+        ...(latest.medicationRecommendations ?? []),
+        ...(latest.studyEnrollmentRecommendations ?? []),
+        ...(latest.procedureRecommendations ?? []),
+    ].map((item, index) => ({ item, index }))
+        .sort((a, b) => priorityRank(a.item.priority) - priorityRank(b.item.priority) || a.index - b.index);
+
+    const ids = recommendations.flatMap(({ item }) => (item.supportingVariants ?? []).map((variant) => variant.variant?.id))
+        .filter((id): id is string => !!id);
+
+    return [...new Set(ids)];
+}
+
+/**
+ * Reported alterations of all NGS reports, most relevant first: the variants the latest
+ * recommendations rest on (in recommendation priority), then the rest in report order
+ * (newest report first; fusions, SNVs, CNVs).
+ */
+export function collectFindings(record: PatientRecord): string[] {
+    const items = findingItems(record);
+    const supporting = supportingVariantIds(record);
+    const rank = (item: Finding) => {
+        const index = supporting.indexOf(item.id);
+
+        return index === -1 ? supporting.length : index;
+    };
+    const ordered = items.map((item, index) => ({ item, index }))
+        .sort((a, b) => rank(a.item) - rank(b.item) || a.index - b.index)
+        .map(({ item }) => item.text);
+
+    return [...new Set(ordered)];
+}
+
+/** Number of leading findings in `collectFindings` that the latest recommendations rest on. */
+export function countSupportingFindings(record: PatientRecord): number {
+    const supporting = new Set(supportingVariantIds(record));
+
+    return new Set(findingItems(record).filter((item) => supporting.has(item.id)).map((item) => item.text)).size;
 }
 
 export function tmbText(record: PatientRecord): string | undefined {
@@ -83,7 +146,7 @@ export function tmbText(record: PatientRecord): string | undefined {
     }
 
     const value = tmb.value.value.toLocaleString('de-DE', { maximumFractionDigits: 1 });
-    const unit = tmb.value.unit ? ` ${tmb.value.unit}` : '';
+    const unit = tmb.value.unit ? ` ${germanDisplay(tmb.value.unit)}` : '';
     const interpretation = tmb.interpretation ? ` (${codingText(tmb.interpretation)})` : '';
 
     return `TMB ${value}${unit}${interpretation}`;
@@ -100,6 +163,8 @@ export function lastBoardDecision(record: PatientRecord): string | undefined {
 type PatientRecordSummary = {
     diagnosis?: string,
     findings: string[],
+    /** How many of `findings` (from the start) the latest recommendations rest on. */
+    supportingFindings: number,
     moreFindings: number,
     tmb?: string,
     lastBoardDecision?: string
@@ -112,6 +177,7 @@ export function summarizePatientRecord(record: PatientRecord, maxFindings = 4): 
     return {
         diagnosis: diagnosis ? [diagnosis.code.code, diagnosis.code.display].filter(Boolean).join(' ') : undefined,
         findings: findings.slice(0, maxFindings),
+        supportingFindings: Math.min(countSupportingFindings(record), maxFindings),
         moreFindings: Math.max(0, findings.length - maxFindings),
         tmb: tmbText(record),
         lastBoardDecision: lastBoardDecision(record),

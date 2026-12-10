@@ -1,5 +1,11 @@
 <script lang="ts">
-import { DCommaList, DExpandableContent, formatDate } from '@dnpm-dip/vue';
+import {
+    DCommaList,
+    DExpandableContent,
+    codingDisplay,
+    formatDate,
+    germanDisplay,
+} from '@dnpm-dip/vue';
 import { VCEmptyState } from '@vuecs/elements';
 import { VCIcon } from '@vuecs/icon';
 import type { PropType } from 'vue';
@@ -33,7 +39,12 @@ export default defineNuxtComponent({
         },
     },
     setup() {
-        return { formatDate, ngsCounts };
+        return {
+            codingDisplay,
+            formatDate,
+            germanDisplay,
+            ngsCounts,
+        };
     },
 });
 </script>
@@ -294,7 +305,7 @@ export default defineNuxtComponent({
                                 </div>
                                 <div>
                                     <strong><VCIcon name="fa6-solid:dna" /> Art</strong>
-                                    {{ item.type.display || item.type.code }}
+                                    {{ codingDisplay(item.type) }}
                                 </div>
                                 <div v-if="item.specimen">
                                     <strong><VCIcon name="fa6-solid:vial" /> Probe</strong>
@@ -312,7 +323,7 @@ export default defineNuxtComponent({
                             <template v-if="item.results.tmb">
                                 <div>
                                     <strong>Mutationslast (TMB)</strong>
-                                    {{ item.results.tmb.value.value.toLocaleString('de-DE') }} {{ item.results.tmb.value.unit }}
+                                    {{ item.results.tmb.value.value.toLocaleString('de-DE') }} {{ germanDisplay(item.results.tmb.value.unit) }}
                                 </div>
                             </template>
                             <template v-if="item.results.hrdScore">

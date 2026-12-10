@@ -83,6 +83,6 @@ describe('MQueryPatientPage', () => {
         expect(toggle.attributes('aria-expanded')).toBe('true');
         expect((region.element as HTMLElement).style.display).toBe('');
         expect(region.get('code').text()).toBe('MTB-Q1');
-        expect(main.text()).toContain('kein NGS-Bericht · kein Beschluss');
+        expect(main.text()).toContain('kein NGS-Bericht · ; kein Beschluss');
     });
 });

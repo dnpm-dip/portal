@@ -57,3 +57,50 @@ export function formatAge(age?: { value: number, unit?: string } | null): string
 
     return `${value} ${age.value === 1 ? unit[0] : unit[1]}`;
 }
+
+/** German display for common English code displays that backends send (ACMG class, zygosity, sequencing, units). */
+const GERMAN_DISPLAYS: Record<string, string> = {
+    heterozygous: 'heterozygot',
+    homozygous: 'homozygot',
+    hemizygous: 'hemizygot',
+    'compound heterozygous': 'compound-heterozygot',
+    pathogenic: 'pathogen',
+    'likely pathogenic': 'wahrscheinlich pathogen',
+    'uncertain significance': 'unklare Signifikanz',
+    'variant of uncertain significance': 'unklare Signifikanz',
+    'likely benign': 'wahrscheinlich benigne',
+    benign: 'benigne',
+    exome: 'Exom',
+    genome: 'Genom',
+    panel: 'Panel',
+    other: 'Sonstige',
+    unknown: 'unbekannt',
+    'mutations per megabase': 'Mut/Mb',
+    'mutations/mb': 'Mut/Mb',
+    'mut/mb': 'Mut/Mb',
+};
+
+/**
+ * German text for a backend display value (`Heterozygous` → `heterozygot`, `Likely pathogenic` →
+ * `wahrscheinlich pathogen`). Values without a known translation are returned unchanged.
+ */
+export function germanDisplay(value?: string | null): string {
+    if (!value) {
+        return '';
+    }
+
+    return GERMAN_DISPLAYS[value.trim().toLowerCase()] ?? value;
+}
+
+/** Display of a coding (or a plain string the backend sent instead), translated where known. */
+export function codingDisplay(value?: { code?: string, display?: string } | string | null): string {
+    if (!value) {
+        return '';
+    }
+
+    if (typeof value === 'string') {
+        return germanDisplay(value);
+    }
+
+    return germanDisplay(value.display || value.code);
+}

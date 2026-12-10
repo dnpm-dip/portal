@@ -1282,7 +1282,7 @@ describe('DSimilarityWorkspace', () => {
 
         await flushPromises();
 
-        const hint = `Keine vergleichbaren Angaben beim Indexpatienten: ${descriptor.modalities.map((modality) => modality.label).join(', ')}`;
+        const hint = `Ohne Vergleichsgrundlage beim Indexpatienten: ${descriptor.modalities.map((modality) => modality.label).join(', ')}`;
 
         expect(wrapper.text()).toContain(hint);
 
