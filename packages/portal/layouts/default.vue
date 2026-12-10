@@ -19,7 +19,7 @@ export default defineNuxtComponent({
 </script>
 
 <template>
-    <VCToastProvider>
+    <VCToastProvider label="Benachrichtigung">
         <div id="app">
             <PageHeader />
             <div class="page-wrapper">

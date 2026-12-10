@@ -63,7 +63,7 @@ describe('RVariant', () => {
         }));
 
         expect(text).toContain('ACMG-Klasse Pathogenic');
-        expect(text).toContain('Zygosity Homozygous');
+        expect(text).toContain('Zygotie Homozygous');
         expect(text).toContain('Segregationsanalyse De novo');
         expect(text).toContain('Vererbungsmodus Autosomal dominant');
         expect(text).toContain('Signifikanz Primary');
@@ -86,15 +86,21 @@ describe('RVariant', () => {
         expect(text).toContain('ClinVar Zugangsnummer VCV000017661, VCV000017662');
     });
 
-    it('should prefer the external id of a publication over its type', () => {
-        const { text } = mountVariant(createVariant({
+    it('should render PubMed publications as linked PMIDs, from the external or the plain id', () => {
+        const { wrapper, text } = mountVariant(createVariant({
             publications: [
                 { id: 'pub-1', extId: { value: '12345678', system: 'https://pubmed.ncbi.nlm.nih.gov/' } },
-                { id: 'pub-2', type: 'Publication' },
+                { id: '10756346', type: 'Publication' },
+                { id: 'doc-7', type: 'Publication' },
             ],
         }));
 
-        expect(text).toContain('Publikationen 12345678, Publication');
+        expect(text).toContain('Publikationen PMID 12345678, PMID 10756346, doc-7');
+        expect(text).not.toContain('Publication');
+        expect(wrapper.findAll('a').map((link) => link.attributes('href'))).toEqual([
+            'https://pubmed.ncbi.nlm.nih.gov/12345678/',
+            'https://pubmed.ncbi.nlm.nih.gov/10756346/',
+        ]);
     });
 
     it('should omit every optional section that is not given', () => {
@@ -102,7 +108,7 @@ describe('RVariant', () => {
 
         expect(text).toContain('Gene BRCA1');
         expect(text).not.toContain('ACMG-Klasse');
-        expect(text).not.toContain('Zygosity');
+        expect(text).not.toContain('Zygotie');
         expect(text).not.toContain('Publikationen');
         expect(text).not.toContain('ClinVar');
     });

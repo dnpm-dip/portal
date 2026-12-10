@@ -20,10 +20,10 @@ export default defineComponent({
                 style="flex: 1 1 0;"
             >
                 <div>
-                    <strong>Chromosome</strong> <small>{{ entity.chromosome.display }}</small>
+                    <strong>Chromosom</strong> <small>{{ entity.chromosome.display }}</small>
                 </div>
                 <div>
-                    <strong>Type</strong> <small>{{ entity.type.display || entity.type.code }}</small>
+                    <strong>Art</strong> <small>{{ entity.type.display || entity.type.code }}</small>
                 </div>
                 <div v-if="entity.reportedAffectedGenes">
                     <strong>Betroffene Gene</strong>

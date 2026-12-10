@@ -1,5 +1,5 @@
 <script lang="ts">
-import { DCommaList, DExpandableContent } from '@dnpm-dip/vue';
+import { DCommaList, DExpandableContent, formatDate } from '@dnpm-dip/vue';
 import { VCEmptyState } from '@vuecs/elements';
 import { VCIcon } from '@vuecs/icon';
 import type { PropType } from 'vue';
@@ -9,6 +9,7 @@ import MngsReportDnaFusion from '../../../../../components/core/MNGSReportDNAFus
 import MNGSReportRNAFusion from '../../../../../components/core/MNGSReportRNAFusion.vue';
 import MNgsReportSNV from '../../../../../components/core/MNGSReportSNV.vue';
 import type { PatientRecord, QuerySession } from '../../../../../domains';
+import { ngsCounts } from '../../../../../components/core/patient-record-summary';
 
 export default defineNuxtComponent({
     components: {
@@ -31,13 +32,16 @@ export default defineNuxtComponent({
             required: true,
         },
     },
+    setup() {
+        return { formatDate, ngsCounts };
+    },
 });
 </script>
 <template>
     <template v-if="record.specimens">
-        <h5 class="section-label mb-2">
+        <h2 class="section-label mb-2">
             Tumorproben
-        </h5>
+        </h2>
         <div class="entity-card-group mb-3">
             <template
                 v-for="item in record.specimens"
@@ -53,7 +57,7 @@ export default defineNuxtComponent({
                             <template v-if="item.collection">
                                 <div>
                                     <strong><VCIcon name="fa6-solid:clock" /> Entnahmedatum</strong>
-                                    {{ item.collection.date }}
+                                    {{ formatDate(item.collection.date) }}
                                 </div>
                                 <div>
                                     <strong><VCIcon name="fa6-solid:flask" /> Entnahmemethode</strong>
@@ -74,9 +78,9 @@ export default defineNuxtComponent({
     </template>
 
     <template v-if="record.histologyReports">
-        <h5 class="section-label mb-2">
-            Histologie Berichte
-        </h5>
+        <h2 class="section-label mb-2">
+            Histologieberichte
+        </h2>
         <div class="entity-card-group mb-3">
             <template
                 v-for="(item) in record.histologyReports"
@@ -87,7 +91,7 @@ export default defineNuxtComponent({
                 >
                     <div class="mb-3">
                         <div>
-                            <div><strong><VCIcon name="fa6-solid:clock" /> Datum</strong> {{ item.issuedOn }}</div>
+                            <div><strong><VCIcon name="fa6-solid:clock" /> Datum</strong> {{ formatDate(item.issuedOn) }}</div>
                         </div>
                         <div class="flex flex-wrap -mx-2 mt-2">
                             <div class="flex-1 basis-0 px-2">
@@ -126,22 +130,24 @@ export default defineNuxtComponent({
 
     <template v-if="record.ihcReports">
         <div class="mb-3">
-            <h5 class="section-label mb-2">
-                IHC Berichte
-            </h5>
+            <h2 class="section-label mb-2">
+                IHC-Berichte
+            </h2>
             <template
                 v-for="(item) in record.ihcReports"
                 :key="item.id"
             >
                 <div class="entity-card">
                     <div class="mb-3">
-                        <div><strong><VCIcon name="fa6-solid:clock" /> Datum</strong> {{ item.issuedOn }}</div>
+                        <div><strong><VCIcon name="fa6-solid:clock" /> Datum</strong> {{ formatDate(item.issuedOn) }}</div>
                     </div>
-                    <DExpandableContent>
+                    <DExpandableContent
+                        label="Ergebnisse der Proteinexpression"
+                    >
                         <template #header>
-                            <h6 class="section-label mb-2">
+                            <h3 class="section-label mb-2">
                                 Ergebnisse der Proteinexpression
-                            </h6>
+                            </h3>
                         </template>
                         <template #default>
                             <div class="entity-card-group">
@@ -171,11 +177,13 @@ export default defineNuxtComponent({
                             </div>
                         </template>
                     </DExpandableContent>
-                    <DExpandableContent>
+                    <DExpandableContent
+                        label="Ergebnisse der MSI-MMR"
+                    >
                         <template #header>
-                            <h6 class="section-label mb-2">
+                            <h3 class="section-label mb-2">
                                 Ergebnisse der MSI-MMR
-                            </h6>
+                            </h3>
                         </template>
                         <template #default>
                             <div class="entity-card-group">
@@ -213,9 +221,9 @@ export default defineNuxtComponent({
     </template>
 
     <template v-if="record.msiFindings && record.msiFindings.length > 0">
-        <h5 class="section-label mb-2">
+        <h2 class="section-label mb-2">
             MSI-Befunde
-        </h5>
+        </h2>
         <div class="entity-card-group mb-3">
             <template
                 v-for="item in record.msiFindings"
@@ -239,9 +247,9 @@ export default defineNuxtComponent({
     </template>
 
     <template v-if="record.priorDiagnosticReports && record.priorDiagnosticReports.length > 0">
-        <h5 class="section-label mb-2">
+        <h2 class="section-label mb-2">
             Molekulare Vorbefunde
-        </h5>
+        </h2>
         <div class="entity-card-group mb-3">
             <template
                 v-for="item in record.priorDiagnosticReports"
@@ -252,7 +260,7 @@ export default defineNuxtComponent({
                         <strong><VCIcon name="fa6-solid:dna" /> Typ</strong>
                         {{ item.type.display || item.type.code }}
                     </div>
-                    <div><strong><VCIcon name="fa6-solid:clock" /> Datum</strong> {{ item.issuedOn }}</div>
+                    <div><strong><VCIcon name="fa6-solid:clock" /> Datum</strong> {{ formatDate(item.issuedOn) }}</div>
                     <div v-if="item.performer">
                         <strong><VCIcon name="fa6-solid:user-doctor" /> Durchführender</strong>
                         {{ item.performer.display || item.performer.id }}
@@ -269,9 +277,9 @@ export default defineNuxtComponent({
     </template>
 
     <template v-if="record.ngsReports">
-        <h5 class="section-label mb-2">
-            NGS Berichte
-        </h5>
+        <h2 class="section-label mb-2">
+            NGS-Berichte
+        </h2>
         <template
             v-for="(item) in record.ngsReports"
             :key="item.id"
@@ -282,11 +290,10 @@ export default defineNuxtComponent({
                         <div class="flex-1 basis-0 px-2">
                             <div>
                                 <div>
-                                    <strong><VCIcon name="fa6-solid:clock" /> Datum</strong> {{ item.issuedOn }}
+                                    <strong><VCIcon name="fa6-solid:clock" /> Datum</strong> {{ formatDate(item.issuedOn) }}
                                 </div>
                                 <div>
-                                    <strong>
-                                        <VCIcon name="fa6-solid:dna" /> Typ</strong>
+                                    <strong><VCIcon name="fa6-solid:dna" /> Art</strong>
                                     {{ item.type.display || item.type.code }}
                                 </div>
                                 <div v-if="item.specimen">
@@ -300,10 +307,13 @@ export default defineNuxtComponent({
                                 <div><strong>Tumorzellgehalt</strong> {{ (item.results.tumorCellContent.value * 100).toFixed(2) }}%</div>
                             </template>
                             <template v-if="item.results.brcaness">
-                                <div><strong>Brcaness</strong> {{ (item.results.brcaness.value * 100).toFixed(2) }}%</div>
+                                <div><strong>BRCAness</strong> {{ (item.results.brcaness.value * 100).toFixed(2) }}%</div>
                             </template>
                             <template v-if="item.results.tmb">
-                                <div><strong>Mutationslast</strong> {{ item.results.tmb.value.value }} ({{ item.results.tmb.value.unit }})</div>
+                                <div>
+                                    <strong>Mutationslast (TMB)</strong>
+                                    {{ item.results.tmb.value.value.toLocaleString('de-DE') }} {{ item.results.tmb.value.unit }}
+                                </div>
                             </template>
                             <template v-if="item.results.hrdScore">
                                 <div><strong>HRD</strong> {{ item.results.hrdScore.value.toFixed(2) }}</div>
@@ -312,11 +322,14 @@ export default defineNuxtComponent({
                     </div>
                 </div>
 
-                <DExpandableContent v-if="item.metadata && item.metadata.length > 0">
+                <DExpandableContent
+                    v-if="item.metadata && item.metadata.length > 0"
+                    label="Metadaten"
+                >
                     <template #header>
-                        <h6 class="section-label mb-2">
+                        <h3 class="section-label mb-2">
                             Metadaten
-                        </h6>
+                        </h3>
                     </template>
                     <template #default>
                         <template
@@ -334,92 +347,147 @@ export default defineNuxtComponent({
                     </template>
                 </DExpandableContent>
 
-                <DExpandableContent>
-                    <template #header>
-                        <h6 class="section-label mb-2">
-                            SNV
-                        </h6>
-                    </template>
-                    <template #default>
-                        <template
-                            v-for="snv in item.results.simpleVariants"
-                            :key="snv.id"
-                        >
-                            <MNgsReportSNV
-                                :entity="snv"
-                                class="mb-1"
-                            />
+                <template v-if="ngsCounts(item).snv > 0">
+                    <DExpandableContent
+                        :model-value="true"
+                        :label="`SNV (${ngsCounts(item).snv})`"
+                    >
+                        <template #header>
+                            <h3 class="section-label mb-2">
+                                SNV ({{ ngsCounts(item).snv }})
+                            </h3>
                         </template>
-                    </template>
-                </DExpandableContent>
+                        <template #default>
+                            <template
+                                v-for="snv in item.results.simpleVariants"
+                                :key="snv.id"
+                            >
+                                <MNgsReportSNV
+                                    :entity="snv"
+                                    class="mb-1"
+                                />
+                            </template>
+                        </template>
+                    </DExpandableContent>
+                </template>
+                <div v-else>
+                    <h3 class="section-label mb-0">
+                        SNV (0)
+                    </h3>
+                    <p class="mb-2 text-sm text-fg-muted">
+                        Keine SNV berichtet.
+                    </p>
+                </div>
 
-                <DExpandableContent>
-                    <template #header>
-                        <h6 class="section-label mb-2">
-                            CNV
-                        </h6>
-                    </template>
-                    <template #default>
-                        <template
-                            v-for="cnv in item.results.copyNumberVariants"
-                            :key="cnv.id"
-                        >
-                            <MNGSReportCNV
-                                :entity="cnv"
-                                class="mb-1"
-                            />
+                <template v-if="ngsCounts(item).cnv > 0">
+                    <DExpandableContent
+                        :model-value="true"
+                        :label="`CNV (${ngsCounts(item).cnv})`"
+                    >
+                        <template #header>
+                            <h3 class="section-label mb-2">
+                                CNV ({{ ngsCounts(item).cnv }})
+                            </h3>
                         </template>
-                    </template>
-                </DExpandableContent>
+                        <template #default>
+                            <template
+                                v-for="cnv in item.results.copyNumberVariants"
+                                :key="cnv.id"
+                            >
+                                <MNGSReportCNV
+                                    :entity="cnv"
+                                    class="mb-1"
+                                />
+                            </template>
+                        </template>
+                    </DExpandableContent>
+                </template>
+                <div v-else>
+                    <h3 class="section-label mb-0">
+                        CNV (0)
+                    </h3>
+                    <p class="mb-2 text-sm text-fg-muted">
+                        Keine CNV berichtet.
+                    </p>
+                </div>
 
                 <div class="flex flex-wrap -mx-2">
-                    <div class="w-6/12 px-2">
-                        <DExpandableContent>
-                            <template #header>
-                                <h6 class="section-label mb-2">
-                                    DNA Fusions
-                                </h6>
-                            </template>
-                            <template #default>
-                                <template
-                                    v-for="el in item.results.dnaFusions"
-                                    :key="el.id"
-                                >
-                                    <MngsReportDnaFusion
-                                        :entity="el"
-                                        class="mb-1"
-                                    />
+                    <div class="w-full px-2 md:w-6/12">
+                        <template v-if="ngsCounts(item).dnaFusions > 0">
+                            <DExpandableContent
+                                :model-value="true"
+                                :label="`DNA-Fusionen (${ngsCounts(item).dnaFusions})`"
+                            >
+                                <template #header>
+                                    <h3 class="section-label mb-2">
+                                        DNA-Fusionen ({{ ngsCounts(item).dnaFusions }})
+                                    </h3>
                                 </template>
-                            </template>
-                        </DExpandableContent>
+                                <template #default>
+                                    <template
+                                        v-for="el in item.results.dnaFusions"
+                                        :key="el.id"
+                                    >
+                                        <MngsReportDnaFusion
+                                            :entity="el"
+                                            class="mb-1"
+                                        />
+                                    </template>
+                                </template>
+                            </DExpandableContent>
+                        </template>
+                        <div v-else>
+                            <h3 class="section-label mb-0">
+                                DNA-Fusionen (0)
+                            </h3>
+                            <p class="mb-2 text-sm text-fg-muted">
+                                Keine DNA-Fusionen berichtet.
+                            </p>
+                        </div>
                     </div>
-                    <div class="w-6/12 px-2">
-                        <DExpandableContent>
-                            <template #header>
-                                <h6 class="section-label mb-2">
-                                    RNA Fusions
-                                </h6>
-                            </template>
-                            <template #default>
-                                <template
-                                    v-for="el in item.results.rnaFusions"
-                                    :key="el.id"
-                                >
-                                    <MNGSReportRNAFusion
-                                        :entity="el"
-                                        class="mb-1"
-                                    />
+                    <div class="w-full px-2 md:w-6/12">
+                        <template v-if="ngsCounts(item).rnaFusions > 0">
+                            <DExpandableContent
+                                :model-value="true"
+                                :label="`RNA-Fusionen (${ngsCounts(item).rnaFusions})`"
+                            >
+                                <template #header>
+                                    <h3 class="section-label mb-2">
+                                        RNA-Fusionen ({{ ngsCounts(item).rnaFusions }})
+                                    </h3>
                                 </template>
-                            </template>
-                        </DExpandableContent>
+                                <template #default>
+                                    <template
+                                        v-for="el in item.results.rnaFusions"
+                                        :key="el.id"
+                                    >
+                                        <MNGSReportRNAFusion
+                                            :entity="el"
+                                            class="mb-1"
+                                        />
+                                    </template>
+                                </template>
+                            </DExpandableContent>
+                        </template>
+                        <div v-else>
+                            <h3 class="section-label mb-0">
+                                RNA-Fusionen (0)
+                            </h3>
+                            <p class="mb-2 text-sm text-fg-muted">
+                                Keine RNA-Fusionen berichtet.
+                            </p>
+                        </div>
                     </div>
                 </div>
 
-                <DExpandableContent v-if="item.results.rnaSeqs && item.results.rnaSeqs.length > 0">
+                <DExpandableContent
+                    v-if="item.results.rnaSeqs && item.results.rnaSeqs.length > 0"
+                    label="RNA-Seq"
+                >
                     <template #header>
-                        <h6 class="section-label mb-2">
+                        <h3 class="section-label mb-2">
                             RNA-Seq
-                        </h6>
+                        </h3>
                     </template>
                     <template #default>
                         <div class="entity-card-group">
@@ -433,7 +501,7 @@ export default defineNuxtComponent({
                                         {{ seq.gene.display || seq.gene.code }}
                                     </div>
                                     <div><strong><VCIcon name="fa6-solid:chart-simple" /> TPM</strong> {{ seq.transcriptsPerMillion }}</div>
-                                    <div><strong><VCIcon name="fa6-solid:hashtag" /> Raw Counts</strong> {{ seq.rawCounts }}</div>
+                                    <div><strong><VCIcon name="fa6-solid:hashtag" /> Rohzählung</strong> {{ seq.rawCounts }}</div>
                                     <div v-if="typeof seq.cohortRanking === 'number'">
                                         <strong><VCIcon name="fa6-solid:ranking-star" /> Kohorten-Rang</strong>
                                         {{ seq.cohortRanking }}
@@ -449,8 +517,8 @@ export default defineNuxtComponent({
     <template v-else>
         <VCEmptyState
             icon="fa6-solid:dna"
-            title="Keine NGS-Reports"
-            description="Es sind keine NGS-Reports vorhanden."
+            title="Keine NGS-Berichte"
+            description="Für diesen Patienten wurden keine NGS-Berichte übermittelt."
         />
     </template>
 </template>

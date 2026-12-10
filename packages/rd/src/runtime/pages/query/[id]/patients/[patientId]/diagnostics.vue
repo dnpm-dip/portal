@@ -1,4 +1,5 @@
 <script lang="ts">
+import { formatDate } from '@dnpm-dip/vue';
 import type { PropType } from 'vue';
 import { defineNuxtComponent } from '#app';
 import { VCIcon } from '@vuecs/icon';
@@ -24,12 +25,15 @@ export default defineNuxtComponent({
             required: true,
         },
     },
+    setup() {
+        return { formatDate };
+    },
 });
 </script>
 <template>
-    <h5 class="section-label mb-2">
+    <h2 class="section-label mb-2">
         NGS Berichte
-    </h5>
+    </h2>
     <div class="entity-card-group flex-col">
         <template
             v-for="(item, key) in record.ngsReports"
@@ -40,10 +44,10 @@ export default defineNuxtComponent({
                     <div class="flex flex-wrap -mx-2">
                         <div class="flex-1 basis-0 px-2">
                             <div>
-                                <div><strong><VCIcon name="fa6-solid:clock" /> Datum</strong> {{ item.issuedOn }}</div>
+                                <div><strong><VCIcon name="fa6-solid:clock" /> Datum</strong> {{ formatDate(item.issuedOn) }}</div>
                                 <div>
-                                    <strong><VCIcon name="fa6-solid:keyboard" /> Type</strong>
-                                    {{ item.type.display || item.type.display }}
+                                    <strong><VCIcon name="fa6-solid:keyboard" /> Art</strong>
+                                    {{ item.type.display || item.type.code }}
                                 </div>
                                 <!--
                                 <div><strong><VCIcon name="fa6-solid:microscope" /> Labor</strong> {{ item.performingLab.display }}</div>
@@ -64,7 +68,7 @@ export default defineNuxtComponent({
                             <div><strong><VCIcon name="fa6-solid:toolbox" /> Kit</strong> {{ item.sequencingInfo.kit }}</div>
                             <template v-if="item.results && item.results.autozygosity">
                                 <div>
-                                    <strong><VCIcon name="fa6-solid:retweet" /> Autozygosity</strong>
+                                    <strong><VCIcon name="fa6-solid:retweet" /> Autozygotie</strong>
                                     {{ item.results.autozygosity.value }}
                                 </div>
                             </template>
@@ -77,9 +81,9 @@ export default defineNuxtComponent({
                         v-if="item.results && item.results.smallVariants"
                         class="flex-1 basis-0 px-2"
                     >
-                        <h6 class="section-label mb-2">
-                            Small Variants
-                        </h6>
+                        <h3 class="section-label mb-2">
+                            Kleine Varianten (SNV/Indel)
+                        </h3>
                         <div class="flex flex-col gap-2">
                             <template
                                 v-for="variant in item.results.smallVariants"
@@ -96,9 +100,9 @@ export default defineNuxtComponent({
                         v-if="item.results && item.results.copyNumberVariants"
                         class="flex-1 basis-0 px-2"
                     >
-                        <h6 class="section-label mb-2">
-                            Copy Number Variants
-                        </h6>
+                        <h3 class="section-label mb-2">
+                            Kopienzahlvarianten (CNV)
+                        </h3>
                         <div class="flex flex-col gap-2">
                             <template
                                 v-for="variant in item.results.copyNumberVariants"
@@ -115,9 +119,9 @@ export default defineNuxtComponent({
                         v-if="item.results && item.results.structuralVariants"
                         class="flex-1 basis-0 px-2"
                     >
-                        <h6 class="section-label mb-2">
-                            Structural Variants
-                        </h6>
+                        <h3 class="section-label mb-2">
+                            Strukturvarianten
+                        </h3>
                         <div class="flex flex-col gap-2">
                             <template
                                 v-for="variant in item.results.structuralVariants"

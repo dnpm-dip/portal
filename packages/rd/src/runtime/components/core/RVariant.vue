@@ -3,12 +3,27 @@ import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
 import type { Variant } from '../../domains';
 
+type Publication = NonNullable<Variant['publications']>[number];
+
+function publicationOf(item: Publication) {
+    const id = String(item.extId?.value ?? item.id ?? '');
+    const pubmed = /^\d+$/.test(id) && (!item.extId?.system || item.extId.system.includes('pubmed'));
+
+    return {
+        text: pubmed ? `PMID ${id}` : id || item.type || '',
+        url: pubmed ? `https://pubmed.ncbi.nlm.nih.gov/${id}/` : undefined,
+    };
+}
+
 export default defineComponent({
     props: {
         entity: {
             type: Object as PropType<Variant>,
             required: true,
         },
+    },
+    setup() {
+        return { publicationOf };
     },
 });
 </script>
@@ -74,7 +89,7 @@ export default defineComponent({
                     </template>
                 </div>
                 <div v-if="entity.zygosity">
-                    <strong>Zygosity</strong> {{ entity.zygosity.display }}
+                    <strong>Zygotie</strong> {{ entity.zygosity.display }}
                 </div>
                 <div v-if="entity.segregationAnalysis">
                     <strong>Segregationsanalyse</strong> {{ entity.segregationAnalysis.display }}
@@ -102,7 +117,14 @@ export default defineComponent({
                         v-for="(item, idx) in entity.publications"
                         :key="idx"
                     >
-                        {{ idx > 0 ? ', ' : '' }} {{ item.extId ? item.extId.value : item.type }}
+                        {{ idx > 0 ? ', ' : ' ' }}<a
+                            v-if="publicationOf(item).url"
+                            :href="publicationOf(item).url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >{{ publicationOf(item).text }}</a><template v-else>
+                            {{ publicationOf(item).text }}
+                        </template>
                     </template>
                 </div>
 
