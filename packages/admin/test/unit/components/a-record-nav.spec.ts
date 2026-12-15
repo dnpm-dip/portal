@@ -14,7 +14,7 @@ const views = [
     {
         name: 'Rollen', 
         path: 'access/roles', 
-        permissions: ['role'], 
+        permissions: ['role', 'role_delete'], 
     },
     {
         name: 'Berechtigungen', 
