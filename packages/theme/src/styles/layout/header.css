@@ -58,6 +58,7 @@
 }
 
 .page-header .navigation-trigger:hover {
+    color: #fff;
     background-color: var(--dnpm-chrome-bg-elevated);
 }
 

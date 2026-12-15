@@ -122,9 +122,16 @@
     color: var(--dnpm-chrome-fg-muted);
 }
 
+/* The elevated band is dark in both modes, so its text is pinned light. */
 .sidebar-session .sidebar-session-account:hover,
 .sidebar-session .sidebar-session-logout:hover {
+    color: #fff;
     background-color: var(--dnpm-chrome-bg-elevated);
+}
+
+.sidebar-session .sidebar-session-account:hover .sidebar-session-hint,
+.sidebar-session .sidebar-session-account:hover .user-glyph {
+    color: inherit;
 }
 
 .sidebar-session .sidebar-session-logout svg.iconify {
@@ -283,6 +290,7 @@
 }
 
 .page-navigation-drawer .navigation-drawer-gadget:hover {
+    color: #fff;
     background-color: var(--dnpm-chrome-bg-elevated);
 }
 
