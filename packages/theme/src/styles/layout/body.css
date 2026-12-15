@@ -111,6 +111,12 @@ h5.title:before {
     overflow-x: auto;
 }
 
+/* German option labels can be wider than the filter panel. */
+.vc-filter-panel [data-segmented] {
+    flex-wrap: wrap;
+    max-width: 100%;
+}
+
 @media (max-width: 767.98px) {
     .page-content :has(> .vc-table) {
         overflow-x: auto;

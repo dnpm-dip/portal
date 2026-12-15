@@ -102,8 +102,10 @@ Provides helper functions and types for feature modules to register themselves i
 - `ASectionHeader` (admin) carries the title and Authup's `AContentAction`: "add" on
   the list, "back" on the form. There is no sidebar inside the content area.
 - Record pages (`*/[id]/index.vue`) mirror Authup's console: `ARecordSummary` cards on
-  top (Authup exports the loaders, not the card), then the form at full width. A card
-  links only where the portal has the matching tab. The password has its own section
+  top (Authup exports the loaders, not the card), then the form at full width. Tabs
+  are grouped like there (overview, access, security, activity) by `ARecordNav`; a page
+  lists its `RecordView`s with their permissions, and the path prefix (`access/roles`)
+  picks the group. The password has its own section
   and dialog below the user form, because "Aktualisieren" never saves it.
 - **The managed realm** (`store.realmManagement`) is what the admin lists and the
   create forms use. It is switched in `components/realm-switcher.vue` at the foot of
