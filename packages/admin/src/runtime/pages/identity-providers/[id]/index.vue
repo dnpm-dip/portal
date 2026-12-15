@@ -74,13 +74,14 @@ export default defineNuxtComponent({
                     PermissionName.IDENTITY_PROVIDER_UPDATE,
                     PermissionName.IDENTITY_PROVIDER_DELETE,
                 ]"
-                :to="`/admin/identity-providers/${entity.id}/roles`"
+                :to="`/admin/identity-providers/${entity.id}/access/roles`"
             />
             <ARecordSummary
                 label="Letzte Aktivität"
                 :entity-id="entity.id"
                 :load="summaries.activity"
                 :permissions="[PermissionName.EVENT_READ]"
+                :to="`/admin/identity-providers/${entity.id}/activity`"
             />
         </div>
 

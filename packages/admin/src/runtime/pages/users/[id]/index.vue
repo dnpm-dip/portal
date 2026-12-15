@@ -107,7 +107,7 @@ export default defineNuxtComponent({
                     PermissionName.USER_ROLE_CREATE,
                     PermissionName.USER_ROLE_UPDATE,
                 ]"
-                :to="`/admin/users/${entity.id}/roles`"
+                :to="`/admin/users/${entity.id}/access/roles`"
             />
             <ARecordSummary
                 label="Berechtigungen"
@@ -118,7 +118,7 @@ export default defineNuxtComponent({
                     PermissionName.USER_PERMISSION_DELETE,
                     PermissionName.USER_PERMISSION_READ,
                 ]"
-                :to="`/admin/users/${entity.id}/permissions`"
+                :to="`/admin/users/${entity.id}/access/permissions`"
             />
             <ARecordSummary
                 :key="`sessions-${sessionsRevision}`"
@@ -126,24 +126,28 @@ export default defineNuxtComponent({
                 :entity-id="entity.id"
                 :load="summaries.sessions"
                 :permissions="[PermissionName.SESSION_READ]"
+                :to="`/admin/users/${entity.id}/security/sessions`"
             />
             <ARecordSummary
                 label="Authentifikatoren"
                 :entity-id="entity.id"
                 :load="summaries.authenticators"
                 :permissions="[PermissionName.USER_AUTHENTICATOR_READ]"
+                :to="`/admin/users/${entity.id}/security/authenticators`"
             />
             <ARecordSummary
                 label="Verknüpfte Konten"
                 :entity-id="entity.id"
                 :load="summaries.accounts"
                 :permissions="[PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ]"
+                :to="`/admin/users/${entity.id}/security/accounts`"
             />
             <ARecordSummary
                 label="Letzte Aktivität"
                 :entity-id="entity.id"
                 :load="summaries.activity"
                 :permissions="[PermissionName.EVENT_READ]"
+                :to="`/admin/users/${entity.id}/activity`"
             />
         </div>
 

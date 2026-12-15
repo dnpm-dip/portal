@@ -62,7 +62,7 @@ export default defineNuxtComponent({
                     PermissionName.ROLE_PERMISSION_DELETE,
                     PermissionName.ROLE_PERMISSION_READ,
                 ]"
-                :to="`/admin/roles/${entity.id}/permissions`"
+                :to="`/admin/roles/${entity.id}/access/permissions`"
             />
             <ARecordSummary
                 label="Benutzer"
@@ -73,7 +73,7 @@ export default defineNuxtComponent({
                     PermissionName.USER_ROLE_CREATE,
                     PermissionName.USER_ROLE_UPDATE,
                 ]"
-                :to="`/admin/roles/${entity.id}/users`"
+                :to="`/admin/roles/${entity.id}/access/users`"
             />
             <ARecordSummary
                 label="Clients"
@@ -84,12 +84,14 @@ export default defineNuxtComponent({
                     PermissionName.CLIENT_ROLE_UPDATE,
                     PermissionName.CLIENT_ROLE_DELETE,
                 ]"
+                :to="`/admin/roles/${entity.id}/access/clients`"
             />
             <ARecordSummary
                 label="Letzte Aktivität"
                 :entity-id="entity.id"
                 :load="summaries.activity"
                 :permissions="[PermissionName.EVENT_READ]"
+                :to="`/admin/roles/${entity.id}/activity`"
             />
         </div>
 

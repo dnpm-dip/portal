@@ -53,10 +53,10 @@ a plugin that provides the API client, and a plugin that registers the menu unde
 | Route | Page |
 |---|---|
 | `/admin` | Overview and connection report |
-| `/admin/users`, `/admin/users/add`, `/admin/users/:id()` | Users; a user's `permissions` and `roles` |
-| `/admin/roles`, `/admin/roles/add`, `/admin/roles/:id()` | Roles; a role's `permissions` and `users` |
-| `/admin/clients`, `/admin/clients/add`, `/admin/clients/:id()` | Clients; a client's `permissions`, `roles`, `scopes` and `url` |
-| `/admin/identity-providers`, `…/add`, `…/:id()` | Identity providers; an identity provider's `roles` |
+| `/admin/users`, `/admin/users/add`, `/admin/users/:id()` | Users; a user's `access/{roles,permissions}`, `security/{sessions,authenticators,accounts}` and `activity` |
+| `/admin/roles`, `/admin/roles/add`, `/admin/roles/:id()` | Roles; a role's `access/{permissions,users,clients}` and `activity` |
+| `/admin/clients`, `/admin/clients/add`, `/admin/clients/:id()` | Clients; a client's `access/{roles,permissions,scopes}`, `security/{sessions,url}` and `activity` |
+| `/admin/identity-providers`, `…/add`, `…/:id()` | Identity providers; an identity provider's `access/roles` and `activity` |
 
 ## Permissions
 
