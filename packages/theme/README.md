@@ -31,7 +31,7 @@
 
 ## Why @dnpm-dip/theme?
 
-The portal's components come from vuecs and `@authup/client-web-kit`, which ship a neutral, blue-primary look.
+The portal's components come from vuecs and `@authup/client-web-components`, which ship a neutral, blue-primary look.
 DNPM:DIP needs its own: a graphite primary, coral as the single accent, its header, sidebar and footer chrome,
 and a dark mode where all of it still reads.
 

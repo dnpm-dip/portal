@@ -14,6 +14,7 @@ import installPagination from '@vuecs/pagination';
 import installPlaceholder from '@vuecs/placeholder';
 import installTable from '@vuecs/table';
 import installTimeago from '@vuecs/timeago';
+import installTree from '@vuecs/tree';
 
 import { defineNuxtPlugin } from '#app';
 
@@ -50,6 +51,8 @@ export default defineNuxtPlugin({
                     ...base.defaults,
                     ...buildAssignmentDefaults(),
                     ...buildFilterDefaults(),
+                    // Not covered by the Authup builders: search of the assignment lists.
+                    tableCard: { searchPlaceholder: 'Suchen' },
                 },
             };
         });
@@ -64,6 +67,8 @@ export default defineNuxtPlugin({
         app.use(installPagination);
         app.use(installPlaceholder);
         app.use(installTable);
+        // The path filter of Authup's data views resolves <VCTree> globally.
+        app.use(installTree);
         // Register the date-fns German locale so timeago can format relative
         // times in German when the active locale (driven by `config.locale`
         // above) is `de`.
