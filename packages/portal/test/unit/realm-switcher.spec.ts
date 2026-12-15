@@ -15,12 +15,22 @@ import {
 import RealmSwitcher from '../../components/realm-switcher.vue';
 import { readRecentRealms } from '../../core/recent-realms';
 
+const { navigateTo, route } = vi.hoisted(() => ({ navigateTo: vi.fn(), route: { path: '/admin/users' } }));
+
 vi.mock('nuxt/app', async () => {
     const vue = await import('vue');
 
-    return { ...vue, defineNuxtComponent: vue.defineComponent };
+    return {
+        ...vue,
+        defineNuxtComponent: vue.defineComponent,
+        navigateTo,
+        useRoute: () => route,
+    };
 });
-vi.mock('../../core', () => import('../../core/recent-realms'));
+vi.mock('../../core', async () => ({
+    ...await import('../../core/recent-realms'),
+    ...await import('../../core/managed-realm'),
+}));
 
 const own = { id: 'own', name: 'own' } as Realm;
 const site = {
@@ -62,7 +72,11 @@ async function mountSwitcher(readable = [own, site]) {
 }
 
 describe('realm switcher', () => {
-    beforeEach(() => localStorage.clear());
+    beforeEach(() => {
+        localStorage.clear();
+        navigateTo.mockClear();
+        route.path = '/admin/users';
+    });
 
     it('is a plain label when a single realm is readable', async () => {
         const { wrapper } = await mountSwitcher([own]);
@@ -82,5 +96,28 @@ describe('realm switcher', () => {
         expect(store.realmManagementId).toBe('site');
         expect(wrapper.text()).toContain('Standort');
         expect(readRecentRealms('user')).toEqual(['site', 'own']);
+    });
+
+    it.each([
+        ['/admin/users/id', '/admin/users'],
+        ['/admin/identity-providers/id/roles', '/admin/identity-providers'],
+    ])('leaves the record page %s, which shows the previous realm', async (path, list) => {
+        route.path = path;
+
+        const { wrapper } = await mountSwitcher();
+
+        wrapper.vm.select(site);
+
+        expect(navigateTo).toHaveBeenCalledExactlyOnceWith(list);
+    });
+
+    it.each(['/admin', '/admin/users', '/admin/users/add'])('stays on %s', async (path) => {
+        route.path = path;
+
+        const { wrapper } = await mountSwitcher();
+
+        wrapper.vm.select(site);
+
+        expect(navigateTo).not.toHaveBeenCalled();
     });
 });

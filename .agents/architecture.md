@@ -103,7 +103,9 @@ Provides helper functions and types for feature modules to register themselves i
   the list, "back" on the form. There is no sidebar inside the content area.
 - **The managed realm** (`store.realmManagement`) is what the admin lists and the
   create forms use. It is switched in `components/realm-switcher.vue` at the foot of
-  the sidebar, shown below `/admin` only. `components/realm-notice.vue` says when it
+  the sidebar, shown below `/admin` only. Switch through `useManagedRealmSwitch` (it
+  leaves a record page, whose record belongs to the previous realm), not through the
+  store directly. `components/realm-notice.vue` says when it
   is not the user's own.
 - Below 768px `components/navigation-drawer.vue` replaces header navigation and
   sidebar. It renders the top navigation under its own registry id

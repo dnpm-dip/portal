@@ -23,7 +23,7 @@ import {
     ref,
     watch,
 } from '#imports';
-import { readRecentRealms, rememberRealms } from '../core';
+import { readRecentRealms, rememberRealms, useManagedRealmSwitch } from '../core';
 
 export default defineNuxtComponent({
     components: {
@@ -38,6 +38,7 @@ export default defineNuxtComponent({
     setup() {
         const client = injectHTTPClient();
         const store = injectStore();
+        const switchRealm = useManagedRealmSwitch();
         const {
             realmId,
             realmManagement,
@@ -105,8 +106,8 @@ export default defineNuxtComponent({
                 rememberRealms(userId.value, ...previous, realm.id);
             }
 
-            store.setRealmManagement(realm);
             open.value = false;
+            void switchRealm(realm);
         };
 
         return {

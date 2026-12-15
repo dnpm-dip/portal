@@ -4,12 +4,13 @@ import { VCButton } from '@vuecs/button';
 import { VCAlert } from '@vuecs/elements';
 import { defineNuxtComponent } from '#app';
 import { computed, useRoute } from '#imports';
-import { isAdminPath } from '../core';
+import { isAdminPath, useManagedRealmSwitch } from '../core';
 
 export default defineNuxtComponent({
     components: { VCAlert, VCButton },
     setup() {
         const store = injectStore();
+        const switchRealm = useManagedRealmSwitch();
         const { realm, realmManagement } = storeToRefs(store);
         const route = useRoute();
 
@@ -22,7 +23,7 @@ export default defineNuxtComponent({
             ownLabel: computed(() => labelOf(realm.value)),
             reset: () => {
                 if (realm.value) {
-                    store.setRealmManagement(realm.value);
+                    void switchRealm(realm.value);
                 }
             },
             visible: computed(() => isAdminPath(route.path) &&
