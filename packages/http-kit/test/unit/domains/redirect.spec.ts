@@ -1,9 +1,8 @@
 import type { ClientError } from 'hapic';
 import { isClientError } from 'hapic';
 import { describe, expect, it } from 'vitest';
-import { extractAPIClientErrorIssues } from '../../../src/client';
-import type { HTTPClient } from '../../../src/client';
-import { PreparedQueryAPI, ValidationAPI } from '../../../src/domains';
+import { PreparedQueryAPI, ValidationAPI, extractAPIClientErrorIssues } from '../../../src';
+import type { HTTPClient } from '../../../src';
 import { createFakeClient, fakeResponse } from '../../../src/testing';
 
 const useCase = 'mtb';

@@ -1,3 +1,4 @@
+import type { FakeHandlerMap } from '@dnpm-dip/http-kit/testing';
 import { flushPromises } from '@vue/test-utils';
 import {
     describe,
@@ -15,12 +16,12 @@ import { createTestRouter, mountModuleComponent } from '../../utils';
 
 const path = '/mtb/query/q-1/summary/table';
 
-async function mountAt(component: Component, query: LocationQueryRaw) {
+async function mountAt(component: Component, query: LocationQueryRaw, handlers: FakeHandlerMap = {}) {
     const router = createTestRouter();
 
     await router.push({ path, query });
 
-    const mounted = mountModuleComponent(component, { queryId: 'q-1' }, {}, router);
+    const mounted = mountModuleComponent(component, { queryId: 'q-1' }, handlers, router);
 
     await flushPromises();
 
@@ -131,6 +132,33 @@ describe.each([
         await flushPromises();
 
         expect(sortParams()).toEqual(['count', '-count', 'count', '-count']);
+    });
+
+    it('should keep the latest order when an older response arrives last', async () => {
+        const pending = new Map<string | null, (value: unknown) => void>();
+        const { router, wrapper } = await mountAt(component, { [key]: '-count' }, {
+            '*': (request) => {
+                const sort = new URL(request.url ?? '', 'http://core.fake.test').searchParams.get('sort');
+                const { promise, resolve } = Promise.withResolvers<unknown>();
+
+                pending.set(sort, resolve);
+
+                return promise;
+            },
+        });
+
+        await router.push({ path, query: { [key]: 'count' } });
+        await flushPromises();
+
+        pending.get('count')?.({ entries: [], size: 11 });
+        await flushPromises();
+        pending.get('-count')?.({ entries: [], size: 22 });
+        await flushPromises();
+
+        const { vm } = wrapper.findComponent(component) as unknown as { vm: { total: number, busy: boolean } };
+
+        expect(vm.total).toBe(11);
+        expect(vm.busy).toBe(false);
     });
 
     it('should not refetch when an unrelated parameter changes', async () => {
