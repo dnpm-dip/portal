@@ -41,10 +41,10 @@ and a dark mode where all of it still reads.
 | **Dark mode** | A second set of overrides | Tokens flip under `.dark`; components need no change |
 | **Chrome** | Header, navbar, sidebar and footer styles in the app | Shipped as layout styles, driven by `--dnpm-chrome-*` tokens |
 | **Shared patterns** | Ad-hoc card and section styles | `.entity-card`, `.entity-card-group`, `.section-label` |
-| **Authup screens** | Styled separately | Builds on `@authup/client-web-kit-theme`, so Authup's admin components match |
+| **Authup screens** | Styled separately | Builds on `@authup/client-web-components-theme`, so Authup's admin components match |
 
 <p align="center">
-    <img src="./assets/theme-layers.svg" alt="From the bottom: @authup/client-web-kit-theme brings tailwindcss, the @vuecs/design tokens and @vuecs/theme-tailwind. @dnpm-dip/theme adds an @theme block with the Nunito and Asap fonts, an @layer base with the --dnpm-* brand and chrome tokens, a primary scale mixed from the graphite brand colour and the .dark overrides, and the layout and component styles. The portal imports it from assets/css/tailwind.css. Brand tokens: coral #F65552, slate #2B2F36 (#C7CCD4 in dark mode), mauve #C7B1BD, silver #AEB2B5. In JavaScript, register clientWebKitTheme() before dnpmTheme() so the DNPM theme wins." width="100%" />
+    <img src="./assets/theme-layers.svg" alt="From the bottom: @authup/client-web-components-theme brings tailwindcss, the @vuecs/design tokens and @vuecs/theme-tailwind. @dnpm-dip/theme adds an @theme block with the Nunito and Asap fonts, an @layer base with the --dnpm-* brand and chrome tokens, a primary scale mixed from the graphite brand colour and the .dark overrides, and the layout and component styles. The portal imports it from assets/css/tailwind.css. Brand tokens: coral #F65552, slate #2B2F36 (#C7CCD4 in dark mode), mauve #C7B1BD, silver #AEB2B5. In JavaScript, register clientWebComponentsTheme() before dnpmTheme() so the DNPM theme wins." width="100%" />
 </p>
 
 ## Installation
@@ -87,13 +87,13 @@ The theme names **Nunito** (text) and **Asap** (headings) but does not load them
 
 ```typescript
 import vuecs from '@vuecs/core';
-import dnpmTheme, { clientWebKitTheme } from '@dnpm-dip/theme';
+import dnpmTheme, { clientWebComponentsTheme } from '@dnpm-dip/theme';
 import type { App } from 'vue';
 
 declare const app: App;
 
 app.use(vuecs, {
-    themes: [clientWebKitTheme(), dnpmTheme()],
+    themes: [clientWebComponentsTheme(), dnpmTheme()],
 });
 ```
 
@@ -127,8 +127,8 @@ hex values, so the UI works in both modes.
 |---|---|---|
 | `@dnpm-dip/theme` (CSS, via the `style` condition), `@dnpm-dip/theme/index.css` | stylesheet | The full theme (see above) |
 | `default` → `dnpmTheme()` | function | vuecs theme with the DNPM overrides (table head cells today) |
-| `clientWebKitTheme` | function | Re-export of `@authup/client-web-kit-theme`'s default theme |
-| `merge` | function | Re-export of `@authup/client-web-kit-theme`'s theme merge helper |
+| `clientWebComponentsTheme` | function | Re-export of `@authup/client-web-components-theme`'s default theme |
+| `merge` | function | Re-export of `@authup/client-web-components-theme`'s theme merge helper |
 
 **Classes**: `.entity-card`, `.entity-card-group`, `.section-label`, and the layout hooks `.page-content` and
 `.page-sidebar`. The `.nav`/`.nav-pills` tab-pill chrome and a few `.text-left`/`.text-right` helpers remain from

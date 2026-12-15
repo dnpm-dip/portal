@@ -1,6 +1,6 @@
 <script lang="ts">
 
-import { AIdentityProviderLdapForm, AIdentityProviderOAuth2Form } from '@authup/client-web-kit';
+import { AIdentityProviderLdapForm, AIdentityProviderOAuth2Form } from '@authup/client-web-components';
 import type { IdentityProvider } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import { PageMetaKey } from '@dnpm-dip/vue';

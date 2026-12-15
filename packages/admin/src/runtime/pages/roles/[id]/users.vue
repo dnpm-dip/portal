@@ -1,31 +1,26 @@
 <script lang="ts">
 
-import { APagination, ARoleUserAssignments } from '@authup/client-web-kit';
+import { AJunctionAssignments, ROLE_USER_JUNCTION } from '@authup/client-web-components';
 import type { Role } from '@authup/core-kit';
 import type { PropType } from 'vue';
 import { defineNuxtComponent } from '#app';
 
 export default defineNuxtComponent({
-    components: {
-        APagination,
-        ARoleUserAssignments,
-    },
+    components: { AJunctionAssignments },
     props: {
         entity: {
             type: Object as PropType<Role>,
             required: true,
         },
     },
+    setup() {
+        return { definition: ROLE_USER_JUNCTION };
+    },
 });
 </script>
 <template>
-    <ARoleUserAssignments :entity-id="entity.id">
-        <template #footer="props">
-            <APagination
-                :busy="props.busy"
-                :meta="props.meta"
-                :load="props.load"
-            />
-        </template>
-    </ARoleUserAssignments>
+    <AJunctionAssignments
+        :entity="entity"
+        :definition="definition"
+    />
 </template>

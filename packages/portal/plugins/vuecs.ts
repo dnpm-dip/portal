@@ -1,15 +1,9 @@
-import {
-    buildEmptyStateDefaults,
-    buildSubmitButtonDefaults,
-    injectTranslatorLocale,
-    runInAppScope,
-} from '@authup/client-web-kit';
-import { useTranslateSync } from '@ilingo/vue';
+import { buildAssignmentDefaults, buildFilterDefaults, buildVuecsInstallOptions } from '@authup/client-web-components';
+import { injectTranslatorLocale, runInAppScope } from '@authup/client-web-kit';
 import { de } from 'date-fns/locale/de';
 
 import vuecs from '@vuecs/core';
-import dnpmTheme, { clientWebKitTheme } from '@dnpm-dip/theme';
-import fontAwesome from '@vuecs/icons-font-awesome';
+import dnpmTheme, { clientWebComponentsTheme } from '@dnpm-dip/theme';
 import installButton from '@vuecs/button';
 import installElements from '@vuecs/elements';
 import installForms from '@vuecs/forms';
@@ -44,28 +38,23 @@ export default defineNuxtPlugin({
 
         locale.value = 'de';
 
-        const translate = useTranslateSync(app);
+        // Submit buttons, empty states, pagination, sort indicators and the
+        // toast screen-reader labels, translated along the active locale.
+        const options = runInAppScope(app, () => {
+            const base = buildVuecsInstallOptions({ themes: [clientWebComponentsTheme(), dnpmTheme()] });
 
-        app.use(vuecs, {
-            themes: [clientWebKitTheme(), dnpmTheme()],
-            icons: [fontAwesome()],
-            config: { locale },
-            defaults: runInAppScope(app, () => ({
-                submitButton: buildSubmitButtonDefaults(),
-                emptyState: buildEmptyStateDefaults(),
-                pagination: {
-                    firstLabel: 'Erste Seite',
-                    prevLabel: 'Vorherige Seite',
-                    nextLabel: 'Nächste Seite',
-                    lastLabel: 'Letzte Seite',
-                    pageLabel: (page: number) => translate({
-                        namespace: 'default',
-                        key: 'paginationPage',
-                        data: { page },
-                    }),
+            return {
+                ...base,
+                config: { ...base.config, locale },
+                defaults: {
+                    ...base.defaults,
+                    ...buildAssignmentDefaults(),
+                    ...buildFilterDefaults(),
                 },
-            })),
+            };
         });
+
+        app.use(vuecs, options);
 
         app.use(installButton);
         app.use(installElements);

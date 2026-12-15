@@ -12,10 +12,8 @@ import {
     APagination,
     ASearch,
     ATitle,
-    injectStore,
-    storeToRefs,
-    usePermissionCheck,
-} from '@authup/client-web-kit';
+} from '@authup/client-web-components';
+import { injectStore, storeToRefs, usePermissionCheck } from '@authup/client-web-kit';
 import type { EntityListQueryInput } from '@authup/client-web-kit';
 import { resolveComponent } from 'vue';
 import { defineNuxtComponent } from '#app';

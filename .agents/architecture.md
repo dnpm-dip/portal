@@ -114,7 +114,7 @@ Provides helper functions and types for feature modules to register themselves i
 ## UI Framework
 
 - **Tailwind CSS v4** for styling, themed through `@dnpm-dip/theme` (`packages/theme`):
-  composes `@authup/client-web-kit-theme` (tailwindcss + `@vuecs/design` tokens +
+  composes `@authup/client-web-components-theme` (tailwindcss + `@vuecs/design` tokens +
   `@vuecs/theme-tailwind`), DNPM chrome/brand tokens, a Bootstrap-compat
   `@layer components` shim block, and the migrated chrome stylesheets.
   The portal consumes it via `packages/portal/assets/css/tailwind.css`,

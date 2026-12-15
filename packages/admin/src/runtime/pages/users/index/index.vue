@@ -10,10 +10,8 @@ import {
     ASearch,
     ATitle,
     AUsers,
-    injectStore,
-    storeToRefs,
-    usePermissionCheck,
-} from '@authup/client-web-kit';
+} from '@authup/client-web-components';
+import { injectStore, storeToRefs, usePermissionCheck } from '@authup/client-web-kit';
 import type { EntityListQueryInput } from '@authup/client-web-kit';
 import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';

@@ -1,5 +1,6 @@
 <script lang="ts">
-import { AUserForm, injectStore, storeToRefs } from '@authup/client-web-kit';
+import { AUserForm } from '@authup/client-web-components';
+import { injectStore, storeToRefs } from '@authup/client-web-kit';
 import type { User } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import { PageMetaKey, PageNavigationTopID } from '@dnpm-dip/vue';

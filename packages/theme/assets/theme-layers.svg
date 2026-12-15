@@ -1,6 +1,6 @@
 <svg width="960" height="500" viewBox="0 0 960 500" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="tl-title tl-desc" class="tl-root">
 <title id="tl-title">What @import "@dnpm-dip/theme" stacks up</title>
-<desc id="tl-desc">From the bottom: @authup/client-web-kit-theme brings tailwindcss, the @vuecs/design tokens and @vuecs/theme-tailwind. @dnpm-dip/theme adds an @theme block with the Nunito and Asap fonts, an @layer base with the --dnpm-* brand and chrome tokens, a primary scale mixed from the graphite brand colour and the .dark overrides, and the layout and component styles. The portal imports it from assets/css/tailwind.css. Brand tokens: coral #F65552, slate #2B2F36 (#C7CCD4 in dark mode), mauve #C7B1BD, silver #AEB2B5. In JavaScript, register clientWebKitTheme() before dnpmTheme() so the DNPM theme wins.</desc>
+<desc id="tl-desc">From the bottom: @authup/client-web-components-theme brings tailwindcss, the @vuecs/design tokens and @vuecs/theme-tailwind. @dnpm-dip/theme adds an @theme block with the Nunito and Asap fonts, an @layer base with the --dnpm-* brand and chrome tokens, a primary scale mixed from the graphite brand colour and the .dark overrides, and the layout and component styles. The portal imports it from assets/css/tailwind.css. Brand tokens: coral #F65552, slate #2B2F36 (#C7CCD4 in dark mode), mauve #C7B1BD, silver #AEB2B5. In JavaScript, register clientWebComponentsTheme() before dnpmTheme() so the DNPM theme wins.</desc>
 <style>
     .tl-root {
         --panel: #F7F6F7; --card: #FFFFFF; --edge: #DAD4D8; --ink: #2B2F36; --muted: #646973; --line: #8F8A8E;
@@ -61,7 +61,7 @@
 <text x="48" y="366" class="tl-m">--font-sans: Nunito</text>
 <text x="48" y="384" class="tl-t tl-sub">--font-heading: Asap</text>
 <rect x="32" y="404" width="540" height="70" rx="10" class="tl-b-slate" stroke-width="1.2"/>
-<text x="48" y="426" class="tl-eb">@authup/client-web-kit-theme</text>
+<text x="48" y="426" class="tl-eb">@authup/client-web-components-theme</text>
 <text x="48" y="446" class="tl-m">tailwindcss, @vuecs/design tokens</text>
 <text x="48" y="464" class="tl-t tl-sub">@vuecs/theme-tailwind</text>
 <rect x="604" y="84" width="324" height="236" rx="12" class="tl-b-neutral" stroke-width="1.2"/>
@@ -82,6 +82,6 @@
 <rect x="604" y="336" width="324" height="118" rx="10" class="tl-b-coral" stroke-width="1.2"/>
 <text x="620" y="358" class="tl-eb">JavaScript side</text>
 <text x="620" y="378" class="tl-t tl-h2">Theme order matters</text>
-<text x="620" y="398" class="tl-m">themes: [clientWebKitTheme(),</text>
+<text x="620" y="398" class="tl-m">themes: [clientWebComponentsTheme(),</text>
 <text x="686" y="417" class="tl-m">dnpmTheme()]  // wins</text>
 </svg>

@@ -1,6 +1,6 @@
 <script lang="ts">
 
-import { AUserForm, AUserPasswordForm } from '@authup/client-web-kit';
+import { AUserForm, AUserPasswordForm } from '@authup/client-web-components';
 import type { User } from '@authup/core-kit';
 import { PageMetaKey } from '@dnpm-dip/vue';
 import type { PropType } from 'vue';
