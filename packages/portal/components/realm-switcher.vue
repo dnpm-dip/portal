@@ -62,7 +62,8 @@ export default defineNuxtComponent({
 
                 several.value = data.length > 1;
             } catch {
-                // keeps the last verdict
+                // unknown, so the dialog stays reachable: its list reads again
+                several.value = true;
             }
         };
 

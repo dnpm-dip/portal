@@ -6,6 +6,7 @@ import { PermissionName } from '@authup/core-kit';
 import { PageMetaKey, PageNavigationTopID } from '@dnpm-dip/vue';
 import { defineNuxtComponent, navigateTo } from '#app';
 import { definePageMeta } from '#imports';
+import { provideManagedRealmCreate } from '../../../core/managed-realm';
 
 export default defineNuxtComponent({
     components: { AIdentityProviderForm },
@@ -18,6 +19,8 @@ export default defineNuxtComponent({
                 PermissionName.IDENTITY_PROVIDER_CREATE,
             ],
         });
+
+        provideManagedRealmCreate('identityProvider');
 
         const store = injectStore();
         const { realmManagementId } = storeToRefs(store);
@@ -41,6 +44,8 @@ export default defineNuxtComponent({
 <template>
     <div>
         <AIdentityProviderForm
+            :key="realmManagementId"
+            :realm-id="realmManagementId"
             @created="handleCreated"
             @failed="handleFailed"
         />

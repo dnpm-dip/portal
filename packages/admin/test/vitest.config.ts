@@ -11,6 +11,8 @@ export default defineConfig({
     plugins: [vue()],
     resolve: {
         alias: {
+            '#app': 'nuxt/app',
+            '#imports': 'nuxt/app',
             '@dnpm-dip/vue/testing': path.resolve(import.meta.dirname, '../../vue/src/testing'),
             '@dnpm-dip/http-kit/testing': path.resolve(import.meta.dirname, '../../http-kit/src/testing'),
             '@dnpm-dip/vue': path.resolve(import.meta.dirname, '../../vue/src'),

@@ -62,4 +62,21 @@ describe('ARecordSummary', () => {
         expect(spy).not.toHaveBeenCalled();
         expect(wrapper.text()).toBe('');
     });
+
+    it('keeps the newer total when an older read answers last', async () => {
+        const answers: ((total: number) => void)[] = [];
+        const { wrapper } = await mountSummary(() => new Promise((resolve) => {
+            answers.push((total) => resolve({ total, items: [] }));
+        }));
+        const { read } = (wrapper.vm as unknown as { read: () => Promise<void> });
+
+        void read();
+        answers[1]!(3);
+        await flushPromises();
+        answers[0]!(8);
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('3');
+        expect(wrapper.text()).not.toContain('8');
+    });
 });
