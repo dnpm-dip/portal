@@ -115,6 +115,72 @@ describe('HTTPClient', () => {
         expect((error as ClientError).request?.headers).toBeUndefined();
     });
 
+    it('should remove credentials, query string and fragment of the url from a thrown client error', async () => {
+        const client = createFakeClient({
+            baseURL: 'http://benutzer:passwort@fake.test/',
+            handlers: {
+                'GET /mtb/queries/:id/demographics': () => {
+                    const response = fakeResponse(400, { issues: [{ severity: 'error', details: 'Ungültiger Filter' }] });
+
+                    Object.defineProperty(response, 'url', {
+                        value: 'http://benutzer:passwort@fake.test/mtb/queries/q-1/demographics?diagnosis=C25.0#abschnitt',
+                        configurable: true,
+                    });
+
+                    return response;
+                },
+            },
+        });
+
+        let error : unknown;
+
+        try {
+            await client.get('mtb/queries/q-1/demographics?diagnosis=C25.0#abschnitt');
+        } catch (e) {
+            error = e;
+        }
+
+        expect(client.requests[0]?.url).toContain('diagnosis=C25.0');
+
+        const clientError = error as ClientError;
+
+        expect(clientError.status).toBe(400);
+        expect(clientError.request?.url).toBe('http://fake.test/mtb/queries/q-1/demographics');
+        expect(clientError.response?.url).toBe('http://fake.test/mtb/queries/q-1/demographics');
+
+        for (const text of [clientError.message, clientError.stack, JSON.stringify(clientError)]) {
+            expect(text).not.toContain('C25.0');
+            expect(text).not.toContain('abschnitt');
+            expect(text).not.toContain('passwort');
+        }
+
+        expect(extractAPIClientErrorIssues(clientError)[0]?.details).toBe('Ungültiger Filter');
+    });
+
+    it('should remove the query string from a timeout error', async () => {
+        const client = createFakeClient({
+            timeout: 5,
+            handlers: { 'GET /coding/valuesets': () => new Promise(() => {}) },
+        });
+
+        let error : unknown;
+
+        try {
+            await client.valueSet.getOne('urn:vs', undefined, ['C25.0']);
+        } catch (e) {
+            error = e;
+        }
+
+        expect(isClientErrorDueTimeout(error)).toBe(true);
+        expect((error as ClientError).request?.url).toBe('http://fake.test/coding/valuesets');
+        expect((error as ClientError).message).not.toContain('C25.0');
+    });
+
+    it('should ask the transport not to follow redirects', () => {
+        expect(new HTTPClient().defaults.redirect).toBe('manual');
+        expect(new HTTPClient({ redirect: 'follow' }).defaults.redirect).toBe('follow');
+    });
+
     it('should let an explicit error transform override the default', async () => {
         const client = createFakeClient({
             errorTransform: (error) => error,
