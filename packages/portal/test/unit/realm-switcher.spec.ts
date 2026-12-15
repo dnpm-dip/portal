@@ -39,7 +39,7 @@ const site = {
     displayName: 'Standort', 
 } as Realm;
 
-async function mountSwitcher(readable = [own, site]) {
+async function mountSwitcher(readable = [own, site], handler?: () => never) {
     const pinia = createPinia();
     const wrapper = mount(RealmSwitcher, {
         global: {
@@ -49,7 +49,7 @@ async function mountSwitcher(readable = [own, site]) {
                 [vuecs, {}],
                 [{ install: installAuthup }, {
                     baseURL: 'http://authup.fake.test',
-                    httpClient: createFakeClient({ handlers: { 'GET /realms': () => ({ data: readable, meta: { total: readable.length } }) } }),
+                    httpClient: createFakeClient({ handlers: { 'GET /realms': handler ?? (() => ({ data: readable, meta: { total: readable.length } })) } }),
                     pinia,
                     isServer: true,
                     cookieGet: () => undefined,
@@ -83,6 +83,14 @@ describe('realm switcher', () => {
 
         expect(wrapper.text()).toContain('own');
         expect(wrapper.find('button').exists()).toBe(false);
+    });
+
+    it('stays reachable when the realms could not be read', async () => {
+        const { wrapper } = await mountSwitcher([own], () => {
+            throw new Error('offline');
+        });
+
+        expect(wrapper.find('button').text()).toContain('Wechseln');
     });
 
     it('switches the managed realm and remembers both', async () => {
