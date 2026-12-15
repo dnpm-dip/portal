@@ -7,7 +7,7 @@
  *
  *   1. CHROME nav — the header's plain <VCNavItems> and the sidebar's
  *      <VCNavItems variant="pills" orientation="vertical">. Flat rows
- *      on the chrome surfaces; scoped under `.page-sidebar` /
+ *      on the chrome surfaces; scoped under `.page-sidebar(-drawer)` /
  *      `:not(--pills)`.
  *
  *   2. CONTENT entity tabs — <VCNavItems variant="pills"> rendered by
@@ -52,12 +52,12 @@
  * hub chrome look). The structural pills radius/gap is undone here;
  * the segmented-control chrome below never applies (content-scoped).
  */
-.page-sidebar .vc-nav-items--pills {
+:is(.page-sidebar, .page-sidebar-drawer) .vc-nav-items--pills {
     gap: 0;
 }
 
-.page-sidebar .vc-nav-link--pills,
-.page-sidebar .vc-nav-trigger {
+:is(.page-sidebar, .page-sidebar-drawer) .vc-nav-link--pills,
+:is(.page-sidebar, .page-sidebar-drawer) .vc-nav-trigger {
     border-radius: 0;
     padding: 1rem 1.25rem;
 }
@@ -67,14 +67,14 @@
  * pinned light — a flipping token (chrome-fg-muted) reads dark-on-dark
  * in light mode. Outranks the structural currentColor hover tint.
  */
-.page-sidebar .vc-nav-link--pills:hover,
-.page-sidebar .vc-nav-trigger:hover {
+:is(.page-sidebar, .page-sidebar-drawer) .vc-nav-link--pills:hover,
+:is(.page-sidebar, .page-sidebar-drawer) .vc-nav-trigger:hover {
     color: #fff;
     background-color: var(--dnpm-chrome-bg-elevated);
 }
 
-.page-sidebar .vc-nav-link--pills.active,
-.page-sidebar .vc-nav-item-nested.active > .vc-nav-trigger {
+:is(.page-sidebar, .page-sidebar-drawer) .vc-nav-link--pills.active,
+:is(.page-sidebar, .page-sidebar-drawer) .vc-nav-item-nested.active > .vc-nav-trigger {
     color: var(--vc-color-on-primary);
     background-color: var(--vc-color-primary-600);
 }
@@ -84,7 +84,7 @@
  * (fill the expanded body with the elevated chrome surface) and rail
  * the child rows with the brand accent.
  */
-.page-sidebar .vc-nav-item-nested.active > .vc-nav-content {
+:is(.page-sidebar, .page-sidebar-drawer) .vc-nav-item-nested.active > .vc-nav-content {
     background: var(--dnpm-chrome-bg-elevated);
 }
 
@@ -183,20 +183,4 @@
     background-color: var(--vc-color-primary-600);
     border-color: var(--vc-color-primary-600);
     color: var(--vc-color-on-primary);
-}
-
-@media (max-width: 768px) {
-    .page-sidebar .vc-nav-link-text {
-        display: none;
-    }
-
-    .page-sidebar .vc-nav-separator {
-        display: none;
-    }
-
-    .vc-nav-items .vc-nav-link {
-        text-align: center;
-        align-items: center;
-        justify-content: center;
-    }
 }

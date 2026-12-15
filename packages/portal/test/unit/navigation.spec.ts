@@ -7,7 +7,14 @@ import {
     it,
     vi,
 } from 'vitest';
-import { Navigation } from '../../core/navigation/module';
+import { Navigation, isAdminPath } from '../../core/navigation/module';
+
+describe('isAdminPath', () => {
+    it('matches the admin section only', () => {
+        expect(['/admin', '/admin/', '/admin/users'].every(isAdminPath)).toBe(true);
+        expect(['/', '/administration', '/mtb/admin'].some(isAdminPath)).toBe(false);
+    });
+});
 
 describe('navigation authorization', () => {
     it('restores nested entries when the same session gains permission', async () => {

@@ -38,35 +38,55 @@
     gap: 0.5rem;
 }
 
-.page-header .toggle-box {
-    color: var(--dnpm-chrome-fg-muted);
-    border-color: var(--dnpm-chrome-border);
-}
-
-.page-header .toggle-box .toggle-trigger {
+/*
+ * Small screens: the header holds the navigation trigger and the logo
+ * only. The top navbar (top items, gadgets) moves into the
+ * navigation drawer.
+ */
+.page-header .navigation-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: 0 6px;
     cursor: pointer;
-    padding: 10px;
     background-color: transparent;
-    border: none;
+    border: 0;
     border-radius: .25rem;
-    margin: 0 10px;
-    box-shadow: 0 4px 25px 0 rgba(0, 0, 0, .4);
+    color: var(--dnpm-chrome-fg);
 }
 
-.page-header .toggle-box .toggle-trigger .icon-bar {
-    display: block;
-    width: 20px;
-    height: 2px;
-    margin-top: 2px;
-    background: var(--vc-color-primary-500);
+.page-header .navigation-trigger:hover {
+    background-color: var(--dnpm-chrome-bg-elevated);
+}
+
+.page-header .navigation-trigger svg.iconify {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+@media (max-width: 767.98px) {
+    .page-header .header-title {
+        flex: 1 1 100%;
+        justify-content: flex-start;
+    }
+
+    .page-header .header-title .logo {
+        justify-content: flex-start;
+    }
+
+    .page-header .page-navbar {
+        display: none;
+    }
 }
 
 @media (min-width: 768px) {
-    .page-header .header-title {
-        min-width: 240px;
+    .page-header .navigation-trigger {
+        display: none;
     }
 
-    .page-header .toggle-box .toggle-trigger {
-        display: none;
+    .page-header .header-title {
+        min-width: 240px;
     }
 }

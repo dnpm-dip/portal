@@ -6,19 +6,20 @@
   -->
 
 <script lang="ts">
+import { usePermissionCheck } from '@authup/client-web-kit';
 import {
     PageMetaKey, 
     PageNavigationTopID, 
     useToast,
 } from '@dnpm-dip/vue';
-import { VCNavItems } from '@vuecs/navigation';
 import type { User } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import { definePageMeta } from '#imports';
 import { defineNuxtComponent } from '#app';
+import ASectionHeader from '../../components/ASectionHeader.vue';
 
 export default defineNuxtComponent({
-    components: { VCNavItems },
+    components: { ASectionHeader },
     setup() {
         definePageMeta({
             [PageMetaKey.NAVIGATION_TOP_ID]: PageNavigationTopID.ADMIN,
@@ -33,18 +34,7 @@ export default defineNuxtComponent({
 
         const toast = useToast();
 
-        const items = [
-            {
-                name: 'Übersicht',
-                url: '/admin/users',
-                icon: 'fa6-solid:bars',
-            },
-            {
-                name: 'Hinzufügen',
-                url: '/admin/users/add',
-                icon: 'fa6-solid:plus',
-            },
-        ];
+        const canCreate = usePermissionCheck({ name: PermissionName.USER_CREATE });
 
         const handleDeleted = (e: User) => {
             if (toast) {
@@ -59,7 +49,7 @@ export default defineNuxtComponent({
         };
 
         return {
-            items,
+            canCreate,
             handleFailed,
             handleDeleted,
         };
@@ -68,29 +58,20 @@ export default defineNuxtComponent({
 </script>
 <template>
     <div>
-        <h1 class="title no-border mb-3">
-            <VCIcon
-                name="fa6-solid:user"
-                class="me-1"
-            /> Benutzer
-            <span class="sub-title ms-1">
-                Verwaltung
-            </span>
-        </h1>
-        <div class="content-wrapper">
-            <div class="content-sidebar flex-col">
-                <VCNavItems
-                    :data="items"
-                    variant="pills"
-                    orientation="vertical"
-                />
-            </div>
-            <div class="content-main">
-                <NuxtPage
-                    @deleted="handleDeleted"
-                    @failed="handleFailed"
-                />
-            </div>
-        </div>
+        <ASectionHeader
+            icon="fa6-solid:user"
+            overview-url="/admin/users"
+            add-url="/admin/users/add"
+            :add-disabled="!canCreate"
+        >
+            Benutzer
+            <template #subtitle>
+                Personen mit Zugang zum verwalteten Realm
+            </template>
+        </ASectionHeader>
+        <NuxtPage
+            @deleted="handleDeleted"
+            @failed="handleFailed"
+        />
     </div>
 </template>
