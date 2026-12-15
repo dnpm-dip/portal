@@ -56,6 +56,15 @@ export default defineNuxtComponent({
         definePageMeta({ [PageMetaKey.REQUIRED_LOGGED_IN]: true });
 
         const passwordOpen = ref(false);
+        const passwordForm = ref<InstanceType<typeof AUserPasswordForm>>();
+        const sessionsRevision = ref(0);
+
+        // closing unmounts the form, and with it the answer to a running request
+        const setPasswordOpen = (open: boolean) => {
+            if (open || !passwordForm.value?.busy) {
+                passwordOpen.value = open;
+            }
+        };
 
         const handleUpdated = (e: User) => {
             emit('updated', e);
@@ -63,6 +72,8 @@ export default defineNuxtComponent({
 
         const handlePasswordUpdated = (e: User) => {
             passwordOpen.value = false;
+            // the server ended the account's other sessions
+            sessionsRevision.value += 1;
             emit('updated', e);
         };
 
@@ -73,7 +84,10 @@ export default defineNuxtComponent({
         return {
             PermissionName,
             summaries,
+            passwordForm,
             passwordOpen,
+            sessionsRevision,
+            setPasswordOpen,
             handlePasswordUpdated,
             handleUpdated,
             handleFailed,
@@ -107,6 +121,7 @@ export default defineNuxtComponent({
                 :to="`/admin/users/${entity.id}/permissions`"
             />
             <ARecordSummary
+                :key="`sessions-${sessionsRevision}`"
                 label="Sitzungen"
                 :entity-id="entity.id"
                 :load="summaries.sessions"
@@ -158,13 +173,17 @@ export default defineNuxtComponent({
             </div>
         </VCFormSection>
 
-        <VCModal v-model:open="passwordOpen">
+        <VCModal
+            :open="passwordOpen"
+            @update:open="setPasswordOpen"
+        >
             <VCModalContent>
                 <VCModalTitle class="mb-3">
                     Passwort
                 </VCModalTitle>
                 <AUserPasswordForm
                     :id="entity.id"
+                    ref="passwordForm"
                     @updated="handlePasswordUpdated"
                     @failed="handleFailed"
                 />

@@ -47,13 +47,21 @@ export default defineComponent({
 
         const summary = ref<RecordViewSummary>();
 
+        let revision = 0;
+
         const read = async () => {
+            const current = ++revision;
+
             if (!allowed.value) {
                 return;
             }
 
             try {
-                summary.value = await props.load(client, props.entityId, { translateEntityName });
+                const next = await props.load(client, props.entityId, { translateEntityName });
+
+                if (current === revision) {
+                    summary.value = next;
+                }
             } catch {
                 // the card keeps its placeholder: a 0 would be a claim
             }
@@ -75,6 +83,7 @@ export default defineComponent({
 
         return {
             allowed,
+            read,
             subtitle,
             summary,
             VCLink,

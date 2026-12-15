@@ -111,6 +111,10 @@ Provides helper functions and types for feature modules to register themselves i
   leaves a record page, whose record belongs to the previous realm), not through the
   store directly. `components/realm-notice.vue` says when it
   is not the user's own.
+- The create pages key their form by the managed realm, because Authup's forms read it
+  only once. `provideManagedRealmCreate` (admin) puts it into new clients and identity
+  providers, whose forms do not send it. It uses Vue's `provide`: Authup's
+  `provideHTTPClient` ignores a second client.
 - Below 768px `components/navigation-drawer.vue` replaces header navigation and
   sidebar. It renders the top navigation under its own registry id
   (`LayoutDrawerNavigationRegistryId`); under the header's id the two evict each other.

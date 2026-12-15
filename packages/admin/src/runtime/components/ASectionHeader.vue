@@ -1,7 +1,13 @@
 <script lang="ts">
 import { AContentAction } from '@authup/client-web-components';
 import { VCIcon } from '@vuecs/icon';
-import { defineComponent } from 'vue';
+import { 
+    computed, 
+    defineComponent, 
+    ref, 
+    watch, 
+} from 'vue';
+import { useRoute } from 'vue-router';
 
 export default defineComponent({
     components: { AContentAction, VCIcon },
@@ -23,6 +29,24 @@ export default defineComponent({
             default: false,
         },
     },
+    setup(props) {
+        const route = useRoute();
+        const listUrl = ref(props.overviewUrl);
+
+        const isList = computed(() => route.path.replace(/\/$/, '') === props.overviewUrl);
+
+        // "back" returns to the list as it was left, with its filters and page
+        watch(() => route.fullPath, (fullPath) => {
+            if (isList.value) {
+                listUrl.value = fullPath;
+            }
+        }, { immediate: true });
+
+        // on the list itself Authup compares the bare url with the path
+        const backUrl = computed(() => (isList.value ? props.overviewUrl : listUrl.value));
+
+        return { backUrl };
+    },
 });
 </script>
 <template>
@@ -43,7 +67,7 @@ export default defineComponent({
         </div>
         <div class="ms-auto shrink-0">
             <AContentAction
-                :overview-url="overviewUrl"
+                :overview-url="backUrl"
                 :add-url="addUrl"
                 :add-disabled="addDisabled"
             />
