@@ -91,7 +91,13 @@ export default defineComponent({
             },
         ], sortableKeys);
 
+        let revision = 0;
+
         const refresh = async (): Promise<void> => {
+            revision += 1;
+
+            const current = revision;
+
             busy.value = true;
 
             try {
@@ -128,12 +134,18 @@ export default defineComponent({
 
                 const response = await api.query.getGeneAlterationInfos(props.queryId, meta);
 
+                if (current !== revision) {
+                    return;
+                }
+
                 total.value = response.size ?? response.entries.length;
                 limit.value = response.limit ?? limit.value;
                 offset.value = response.offset ?? offset.value;
                 items.value = response.entries;
             } finally {
-                busy.value = false;
+                if (current === revision) {
+                    busy.value = false;
+                }
             }
         };
 
