@@ -11,7 +11,7 @@
     },
     "scripts": {
         "build": "nuxt build && nuxt typecheck",
-        "dev": "nuxt dev",
+        "dev": "NODE_OPTIONS=--max-http-header-size=65536 nuxt dev",
         "generate": "nuxt generate",
         "preview": "nuxt preview",
         "start": "node .output/server/index.mjs",
