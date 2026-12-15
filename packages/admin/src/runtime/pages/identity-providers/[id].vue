@@ -31,7 +31,10 @@ const views: RecordView[] = [
         name: 'Rollen',
         path: 'access/roles',
         permissions: [
+            PermissionName.IDENTITY_PROVIDER_ROLE_CREATE,
+            PermissionName.IDENTITY_PROVIDER_ROLE_DELETE,
             PermissionName.IDENTITY_PROVIDER_ROLE_READ,
+            PermissionName.IDENTITY_PROVIDER_ROLE_UPDATE,
             PermissionName.IDENTITY_PROVIDER_READ,
             PermissionName.IDENTITY_PROVIDER_UPDATE,
             PermissionName.IDENTITY_PROVIDER_DELETE,

@@ -99,4 +99,10 @@ describe('ARecordNav', () => {
         ]);
         expect(siblings).toEqual([]);
     });
+
+    it('shows a view for any one of its permissions', async () => {
+        const { tabs } = await mountNav('/admin/users/id', ['role_delete']);
+
+        expect(tabs.map(([name]) => name)).toEqual(['Überblick', 'Zugriff']);
+    });
 });

@@ -31,9 +31,10 @@ const views: RecordView[] = [
         name: 'Rollen',
         path: 'access/roles',
         permissions: [
+            PermissionName.CLIENT_ROLE_CREATE,
+            PermissionName.CLIENT_ROLE_DELETE,
             PermissionName.CLIENT_ROLE_READ,
             PermissionName.CLIENT_ROLE_UPDATE,
-            PermissionName.CLIENT_ROLE_DELETE,
         ],
     },
     {
@@ -42,12 +43,16 @@ const views: RecordView[] = [
         permissions: [
             PermissionName.CLIENT_PERMISSION_CREATE,
             PermissionName.CLIENT_PERMISSION_DELETE,
+            PermissionName.CLIENT_PERMISSION_READ,
+            PermissionName.CLIENT_PERMISSION_UPDATE,
         ],
     },
     {
         name: 'Scopes',
         path: 'access/scopes',
         permissions: [
+            PermissionName.CLIENT_SCOPE_CREATE,
+            PermissionName.CLIENT_SCOPE_DELETE,
             PermissionName.CLIENT_SCOPE_READ,
             PermissionName.CLIENT_READ,
             PermissionName.CLIENT_UPDATE,
@@ -62,7 +67,14 @@ const views: RecordView[] = [
     {
         name: 'Autorisierungs-URL',
         path: 'security/url',
-        permissions: [PermissionName.CLIENT_SCOPE_READ],
+        permissions: [
+            PermissionName.CLIENT_SCOPE_CREATE,
+            PermissionName.CLIENT_SCOPE_DELETE,
+            PermissionName.CLIENT_SCOPE_READ,
+            PermissionName.CLIENT_READ,
+            PermissionName.CLIENT_UPDATE,
+            PermissionName.CLIENT_DELETE,
+        ],
     },
     {
         name: 'Aktivität',

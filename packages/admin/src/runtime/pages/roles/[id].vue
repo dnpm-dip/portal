@@ -33,16 +33,19 @@ const views: RecordView[] = [
         name: 'Berechtigungen',
         path: 'access/permissions',
         permissions: [
+            PermissionName.ROLE_PERMISSION_CREATE,
             PermissionName.ROLE_PERMISSION_DELETE,
             PermissionName.ROLE_PERMISSION_READ,
+            PermissionName.ROLE_PERMISSION_UPDATE,
         ],
     },
     {
         name: 'Benutzer',
         path: 'access/users',
         permissions: [
-            PermissionName.USER_ROLE_READ,
             PermissionName.USER_ROLE_CREATE,
+            PermissionName.USER_ROLE_DELETE,
+            PermissionName.USER_ROLE_READ,
             PermissionName.USER_ROLE_UPDATE,
         ],
     },
@@ -50,9 +53,10 @@ const views: RecordView[] = [
         name: 'Clients',
         path: 'access/clients',
         permissions: [
+            PermissionName.CLIENT_ROLE_CREATE,
+            PermissionName.CLIENT_ROLE_DELETE,
             PermissionName.CLIENT_ROLE_READ,
             PermissionName.CLIENT_ROLE_UPDATE,
-            PermissionName.CLIENT_ROLE_DELETE,
         ],
     },
     {

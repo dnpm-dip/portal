@@ -31,8 +31,9 @@ const views: RecordView[] = [
         name: 'Rollen',
         path: 'access/roles',
         permissions: [
-            PermissionName.USER_ROLE_READ,
             PermissionName.USER_ROLE_CREATE,
+            PermissionName.USER_ROLE_DELETE,
+            PermissionName.USER_ROLE_READ,
             PermissionName.USER_ROLE_UPDATE,
         ],
     },
@@ -43,6 +44,7 @@ const views: RecordView[] = [
             PermissionName.USER_PERMISSION_CREATE,
             PermissionName.USER_PERMISSION_DELETE,
             PermissionName.USER_PERMISSION_READ,
+            PermissionName.USER_PERMISSION_UPDATE,
         ],
     },
     {
