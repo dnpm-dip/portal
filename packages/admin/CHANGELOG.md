@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.1.0](https://github.com/dnpm-dip/portal/compare/v2.1.0...v2.1.0) (2026-12-15)
+
+
+### Features
+
+* **admin:** group the record pages like authup's console ([#1399](https://github.com/dnpm-dip/portal/issues/1399)) ([de3c6b9](https://github.com/dnpm-dip/portal/commit/de3c6b94b9f206c39ea625628460061aa96d18a4))
+* bump authup to beta.79 and vuecs to 4, adopt their new features ([#1396](https://github.com/dnpm-dip/portal/issues/1396)) ([da90fde](https://github.com/dnpm-dip/portal/commit/da90fde6f230b8d50b6708940a3d65f8c65ff4db))
+* show the query filters in one panel ([#1398](https://github.com/dnpm-dip/portal/issues/1398)) ([87edc87](https://github.com/dnpm-dip/portal/commit/87edc878b7fd21da5fe6ff26e778053f160ea994))
+
+
+### Bug Fixes
+
+* **deps:** bump the minorandpatch group with 2 updates ([#1386](https://github.com/dnpm-dip/portal/issues/1386)) ([dfca6d3](https://github.com/dnpm-dip/portal/commit/dfca6d3f79ca1f2ef6974442a1e7c543e6f16e99))
+* **deps:** bump the minorandpatch group with 3 updates ([#1391](https://github.com/dnpm-dip/portal/issues/1391)) ([e074528](https://github.com/dnpm-dip/portal/commit/e074528f8192cb7eedcd7dff7737e312b447e523))
+* **deps:** bump the minorandpatch group with 6 updates ([#1387](https://github.com/dnpm-dip/portal/issues/1387)) ([e168f75](https://github.com/dnpm-dip/portal/commit/e168f7501dd5c4080a1ef26ebd8c77755924d5b1))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @dnpm-dip/kit bumped from ^2.1.0 to ^2.1.1
+
 ## [2.1.0](https://github.com/dnpm-dip/portal/compare/v2.0.0...v2.1.0) (2026-12-02)
 
 
