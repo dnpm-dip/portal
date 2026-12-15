@@ -1,4 +1,5 @@
 <script lang="ts">
+import { VCFilterField } from '@vuecs/filters';
 import { VCFormCheckboxGroup } from '@vuecs/forms';
 import {
     computed,
@@ -18,7 +19,11 @@ import { injectHTTPClient } from '../../core';
 import type { QueryHpoFilter } from '../../domains';
 
 export default defineComponent({
-    components: { DQueryFilterBox, VCFormCheckboxGroup },
+    components: {
+        DQueryFilterBox,
+        VCFilterField,
+        VCFormCheckboxGroup,
+    },
     props: {
         queryId: {
             type: String,
@@ -128,12 +133,10 @@ export default defineComponent({
             <VCIcon name="fa6-solid:dna" /> HPO
         </template>
         <template #default>
-            <div
+            <VCFilterField
                 v-if="available.value"
-                class="mb-3"
+                label="Term"
             >
-                <h6><VCIcon name="fa6-solid:tags" /> Term</h6>
-
                 <VCFormCheckboxGroup
                     v-model="items"
                     @update:model-value="handleChanged"
@@ -151,7 +154,7 @@ export default defineComponent({
                         </div>
                     </template>
                 </VCFormCheckboxGroup>
-            </div>
+            </VCFilterField>
         </template>
     </DQueryFilterBox>
 </template>

@@ -10,6 +10,7 @@ import {
 } from '@dnpm-dip/vue';
 import type { PropType } from 'vue';
 import { VCButton } from '@vuecs/button';
+import { VCFilterLayout } from '@vuecs/filters';
 import { VCIcon } from '@vuecs/icon';
 import { VCNavItems } from '@vuecs/navigation';
 import type { NavigationItem } from '@vuecs/navigation';
@@ -23,6 +24,7 @@ import type { QuerySession } from '../../../domains';
 export default defineNuxtComponent({
     components: {
         VCButton,
+        VCFilterLayout,
         VCIcon,
         VCNavItems,
         MQueryCriteriaModal,
@@ -250,44 +252,34 @@ export default defineNuxtComponent({
         <hr class="mt-0 mb-0">
 
         <template v-if="entity">
-            <div class="flex flex-wrap -mx-2">
-                <div class="w-full px-2 md:w-9/12 lg:w-10/12">
-                    <div class="flex flex-col gap-3">
-                        <div>
-                            <NuxtPage
-                                :entity="entity"
-                                @updated="handleUpdated"
-                            />
-                        </div>
-                    </div>
-                </div>
-                <div class="w-full px-2 md:w-3/12 lg:w-2/12">
-                    <div class="flex flex-col gap-3">
-                        <DQueryFilterContainer>
-                            <template #default>
-                                <DQueryPatientFilters
-                                    :use-case="'mtb'"
-                                    :query-id="entity.id"
-                                />
+            <VCFilterLayout>
+                <NuxtPage
+                    :entity="entity"
+                    @updated="handleUpdated"
+                />
+                <template #filters>
+                    <DQueryFilterContainer>
+                        <DQueryPatientFilters
+                            :use-case="'mtb'"
+                            :query-id="entity.id"
+                        />
 
-                                <MQueryDiagnosisFilter
-                                    :query-id="entity.id"
-                                />
+                        <MQueryDiagnosisFilter
+                            :query-id="entity.id"
+                        />
 
-                                <MQueryMedicationFilter
-                                    :query-id="entity.id"
-                                    :type="'recommended'"
-                                />
+                        <MQueryMedicationFilter
+                            :query-id="entity.id"
+                            :type="'recommended'"
+                        />
 
-                                <MQueryMedicationFilter
-                                    :query-id="entity.id"
-                                    :type="'used'"
-                                />
-                            </template>
-                        </DQueryFilterContainer>
-                    </div>
-                </div>
-            </div>
+                        <MQueryMedicationFilter
+                            :query-id="entity.id"
+                            :type="'used'"
+                        />
+                    </DQueryFilterContainer>
+                </template>
+            </VCFilterLayout>
         </template>
     </div>
 </template>

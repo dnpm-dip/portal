@@ -94,15 +94,23 @@ h5.title:before {
 
     padding: var(--dnpm-page-inset) var(--dnpm-page-inset) 40px;
     position: relative;
-    overflow-x: hidden;
+    /* `hidden` would make this a scroll container and break `sticky` inside;
+       `clip` in turn needs the explicit `min-width` to shrink. */
+    overflow-x: clip;
+    min-width: 0;
     width: 100%;
     background: var(--vc-color-bg);
 }
 
 /*
  * `.page-content` hides its horizontal overflow: without its own scroll
- * container a wide table loses its last columns (the actions) on phones.
+ * container a wide table loses its last columns (the actions) on phones, and
+ * runs under the filter panel on wider screens.
  */
+.vc-filter-layout-content :has(> .vc-table) {
+    overflow-x: auto;
+}
+
 @media (max-width: 767.98px) {
     .page-content :has(> .vc-table) {
         overflow-x: auto;

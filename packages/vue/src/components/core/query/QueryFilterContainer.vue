@@ -7,15 +7,33 @@
 <script lang="ts">
 import { storeToRefs } from '@authup/client-web-kit';
 import { VCButton } from '@vuecs/button';
-import { defineComponent } from 'vue';
+import { VCFilterPanel } from '@vuecs/filters';
+import { computed, defineComponent, provide } from 'vue';
 import { useQueryFilterStore } from '../../../stores';
+import { QueryFilterResetSymbol } from './query-filter-panel';
 
 export default defineComponent({
-    components: { VCButton },
+    components: { VCButton, VCFilterPanel },
     emits: ['submitted'],
     setup(_props, { emit }) {
         const store = useQueryFilterStore();
-        const { dirty } = storeToRefs(store);
+        const { dirty, items } = storeToRefs(store);
+
+        const active = computed(() => Object.values(items.value).some((entries) => entries.length > 0));
+
+        const listeners = new Set<() => void>();
+
+        provide(QueryFilterResetSymbol, (listener) => {
+            listeners.add(listener);
+
+            return () => listeners.delete(listener);
+        });
+
+        const reset = () => {
+            for (const listener of listeners) {
+                listener();
+            }
+        };
 
         const submit = () => {
             store.commit();
@@ -23,15 +41,25 @@ export default defineComponent({
             emit('submitted');
         };
 
-        return { submit, dirty };
+        return {
+            active,
+            dirty,
+            reset,
+            submit,
+        };
     },
 });
 </script>
 <template>
-    <div class="flex flex-col gap-1">
+    <VCFilterPanel
+        title="Filter"
+        reset-label="Zurücksetzen"
+        :active="active"
+        @reset="reset"
+    >
         <slot name="default" />
 
-        <div class="entity-card">
+        <div class="sticky bottom-0 rounded-b-md bg-bg">
             <VCButton
                 type="button"
                 size="sm"
@@ -44,5 +72,5 @@ export default defineComponent({
                 Anwenden
             </VCButton>
         </div>
-    </div>
+    </VCFilterPanel>
 </template>
