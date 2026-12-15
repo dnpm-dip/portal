@@ -11,7 +11,7 @@
     },
     "scripts": {
         "build": "nuxt build && nuxt typecheck",
-        "dev": "NODE_OPTIONS=--max-http-header-size=65536 nuxt dev",
+        "dev": "cross-env NODE_OPTIONS=--max-http-header-size=65536 nuxt dev",
         "generate": "nuxt generate",
         "preview": "nuxt preview",
         "start": "node .output/server/index.mjs",
@@ -69,6 +69,7 @@
         "@vuecs/timeago": "^2.3.0",
         "@vuecs/tree": "^1.2.0",
         "chart.js": "^4.6.3",
+        "cross-env": "^10.1.0",
         "date-fns": "^4.4.0",
         "hapic": "^3.4.0",
         "ilingo": "^6.2.3",
