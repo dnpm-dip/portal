@@ -40,6 +40,7 @@ const views: RecordView[] = [
     {
         name: 'Berechtigungen',
         path: 'access/permissions',
+        checker: true,
         permissions: [
             PermissionName.USER_PERMISSION_CREATE,
             PermissionName.USER_PERMISSION_DELETE,

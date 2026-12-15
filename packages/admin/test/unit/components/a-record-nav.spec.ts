@@ -19,6 +19,7 @@ const views = [
     {
         name: 'Berechtigungen', 
         path: 'access/permissions', 
+        checker: true,
         permissions: ['permission'], 
     },
     {
@@ -61,19 +62,26 @@ async function mountNav(path: string, granted: string[]) {
     store.permissionRevision += 1;
     await flushPromises();
 
-    const { vm } = wrapper as unknown as { vm: { items: { name: string, url: string }[], siblings: { name: string }[] } };
+    const links = wrapper.findAll('a').map((el) => [el.text(), el.attributes('href')]);
+    const siblings = wrapper.findAll('nav.flex-wrap a').map((el) => el.text());
 
     return {
-        tabs: vm.items.slice(1).map((item) => [item.name, item.url]),
-        siblings: vm.siblings.map((item) => item.name),
+        back: links[0],
+        tabs: links.slice(1, links.length - siblings.length),
+        siblings,
         current: wrapper.findAll('[aria-current="page"]').map((el) => el.text()),
     };
 }
 
 describe('ARecordNav', () => {
     it('groups the views and opens each group on its first one', async () => {
-        const { tabs, siblings } = await mountNav('/admin/users/id', ['role', 'permission', 'session', 'event']);
+        const {
+            back, 
+            tabs, 
+            siblings, 
+        } = await mountNav('/admin/users/id', ['role', 'permission', 'session', 'event']);
 
+        expect(back).toEqual(['', '/admin/users']);
         expect(tabs).toEqual([
             ['Überblick', '/admin/users/id'],
             ['Zugriff', '/admin/users/id/access/roles'],
@@ -104,5 +112,15 @@ describe('ARecordNav', () => {
         const { tabs } = await mountNav('/admin/users/id', ['role_delete']);
 
         expect(tabs.map(([name]) => name)).toEqual(['Überblick', 'Zugriff']);
+    });
+
+    it.each([
+        [['permission_check', 'permission_read'], true],
+        [['permission_check'], false],
+        [['permission_read'], false],
+    ])('keeps the permission checker reachable with %j: %s', async (granted, reachable) => {
+        const { tabs } = await mountNav('/admin/users/id', granted);
+
+        expect(tabs.some(([, url]) => url === '/admin/users/id/access/permissions')).toBe(reachable);
     });
 });

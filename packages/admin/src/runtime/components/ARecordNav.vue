@@ -1,5 +1,6 @@
 <script lang="ts">
 import { usePermissionCheck } from '@authup/client-web-kit';
+import { PermissionName } from '@authup/core-kit';
 import { VCButton } from '@vuecs/button';
 import { VCLink } from '@vuecs/link';
 import { VCNavItems } from '@vuecs/navigation';
@@ -52,12 +53,22 @@ export default defineComponent({
         const route = useRoute();
         const base = computed(() => `${props.overviewUrl}/${props.entityId}`);
 
+        const hasCheckGrant = usePermissionCheck({ name: PermissionName.PERMISSION_CHECK });
+        const canReadPermissions = usePermissionCheck({
+            name: [
+                PermissionName.PERMISSION_READ,
+                PermissionName.PERMISSION_UPDATE,
+                PermissionName.PERMISSION_DELETE,
+            ],
+        });
+        const canCheck = computed(() => hasCheckGrant.value && canReadPermissions.value);
+
         const checks = props.views.map((view) => ({
             view,
             allowed: usePermissionCheck({ name: view.permissions }),
         }));
         const visible = computed(() => checks
-            .filter(({ allowed }) => allowed.value)
+            .filter(({ view, allowed }) => allowed.value || (view.checker && canCheck.value))
             .map(({ view }) => ({ ...view, url: `${base.value}/${view.path}` })));
 
         const groups = computed(() => tabs
