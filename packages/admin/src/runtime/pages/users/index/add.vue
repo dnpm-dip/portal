@@ -41,6 +41,7 @@ export default defineNuxtComponent({
 </script>
 <template>
     <AUserForm
+        :key="realmManagementId"
         :realm-id="realmManagementId"
         @created="handleCreated"
         @failed="handleFailed"

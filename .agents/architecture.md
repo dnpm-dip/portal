@@ -93,6 +93,32 @@ Provides helper functions and types for feature modules to register themselves i
   evaluator, so keep writing bare names. Pass an explicit `realmId`/`clientId`
   only to pin a different owner.
 
+## Admin Section
+
+- The list pages (`packages/admin/src/runtime/pages/*/index/index.vue`) render
+  Authup's `AUsersView`, `ARolesView`, `AClientsView` and `AIdentityProvidersView`.
+  `packages/portal/plugins/data-view.ts` gives them a route store, so filters,
+  sorting and page live in the URL.
+- `ASectionHeader` (admin) carries the title and Authup's `AContentAction`: "add" on
+  the list, "back" on the form. There is no sidebar inside the content area.
+- Record pages (`*/[id]/index.vue`) mirror Authup's console: `ARecordSummary` cards on
+  top (Authup exports the loaders, not the card), then the form at full width. A card
+  links only where the portal has the matching tab. The password has its own section
+  and dialog below the user form, because "Aktualisieren" never saves it.
+- **The managed realm** (`store.realmManagement`) is what the admin lists and the
+  create forms use. It is switched in `components/realm-switcher.vue` at the foot of
+  the sidebar, shown below `/admin` only. Switch through `useManagedRealmSwitch` (it
+  leaves a record page, whose record belongs to the previous realm), not through the
+  store directly. `components/realm-notice.vue` says when it
+  is not the user's own.
+- The create pages key their form by the managed realm, because Authup's forms read it
+  only once. `provideManagedRealmCreate` (admin) puts it into new clients and identity
+  providers, whose forms do not send it. It uses Vue's `provide`: Authup's
+  `provideHTTPClient` ignores a second client.
+- Below 768px `components/navigation-drawer.vue` replaces header navigation and
+  sidebar. It renders the top navigation under its own registry id
+  (`LayoutDrawerNavigationRegistryId`); under the header's id the two evict each other.
+
 ## API Communication
 
 - HTTP client via `hapic` library
@@ -129,6 +155,8 @@ Provides helper functions and types for feature modules to register themselves i
   Installed and themed in `packages/portal/plugins/vuecs.ts` (`app.use(vuecs, ...)`
   first, per-package installs after). Texts come from Authup's builders
   (`buildVuecsInstallOptions`, `buildAssignmentDefaults`, `buildFilterDefaults`).
+  `@vuecs/tree` must stay installed there: Authup's path filter resolves `<VCTree>`
+  globally and renders empty without it.
 
   **Overlay hosts are load-bearing and fail silently.** `useToast()` and
   `useAlertDialog()` only queue requests; a host component mounted once in the

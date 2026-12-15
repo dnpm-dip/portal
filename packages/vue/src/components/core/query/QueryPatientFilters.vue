@@ -1,4 +1,5 @@
 <script lang="ts">
+import { VCFilterField } from '@vuecs/filters';
 import { VCFormCheckboxGroup, VCFormSlider } from '@vuecs/forms';
 import {
     computed,
@@ -17,6 +18,7 @@ import QueryFilterBox from './QueryFilterBox.vue';
 export default defineComponent({
     components: {
         QueryFilterBox,
+        VCFilterField,
         VCFormCheckboxGroup,
         VCFormSlider,
     },
@@ -334,12 +336,10 @@ export default defineComponent({
             <VCIcon name="fa6-solid:user-injured" /> Patient
         </template>
         <template #default>
-            <div
+            <VCFilterField
                 v-if="available.gender"
-                class="mb-3"
+                label="Geschlecht"
             >
-                <h6><VCIcon name="fa6-solid:transgender" /> Geschlecht</h6>
-
                 <VCFormCheckboxGroup
                     v-model="gender"
                     @update:model-value="handleGenderChanged"
@@ -357,13 +357,11 @@ export default defineComponent({
                         </div>
                     </template>
                 </VCFormCheckboxGroup>
-            </div>
-            <div
+            </VCFilterField>
+            <VCFilterField
                 v-if="available.vitalStatus"
-                class="mb-3"
+                label="Vital Status"
             >
-                <h6><VCIcon name="fa6-solid:heart-pulse" /> Vital Status</h6>
-
                 <VCFormCheckboxGroup
                     v-model="vitalStatus"
                     @update:model-value="handleVitalStatusChanged"
@@ -381,13 +379,11 @@ export default defineComponent({
                         </div>
                     </template>
                 </VCFormCheckboxGroup>
-            </div>
-            <div
+            </VCFilterField>
+            <VCFilterField
                 v-if="available.site"
-                class="mb-3"
+                label="Standort"
             >
-                <h6><VCIcon name="fa6-solid:hospital" /> Standort</h6>
-
                 <VCFormCheckboxGroup
                     v-model="site"
                     @update:model-value="handleSiteChanged"
@@ -405,14 +401,12 @@ export default defineComponent({
                         </div>
                     </template>
                 </VCFormCheckboxGroup>
-            </div>
-            <div
+            </VCFilterField>
+            <VCFilterField
                 v-if="available.ageRange"
-                class="mb-3"
+                :label="`Alter (${age.min} - ${age.max})`"
             >
-                <h6><VCIcon name="fa6-solid:users" /> Alter <small class="text-fg-muted">({{ age.min }} - {{ age.max }})</small></h6>
-
-                <div class="mt-3">
+                <div class="mt-1">
                     <VCFormSlider
                         :model-value="[age.min, age.max]"
                         :min="available.ageRange.min"
@@ -420,7 +414,7 @@ export default defineComponent({
                         @update:model-value="handleAgeRangeChanged"
                     />
                 </div>
-            </div>
+            </VCFilterField>
         </template>
     </QueryFilterBox>
 </template>

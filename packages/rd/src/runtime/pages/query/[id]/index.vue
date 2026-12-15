@@ -9,6 +9,7 @@ import {
 import type { PropType } from 'vue';
 import { computed, ref, resolveComponent } from 'vue';
 import { VCButton } from '@vuecs/button';
+import { VCFilterLayout } from '@vuecs/filters';
 import { VCIcon } from '@vuecs/icon';
 import { VCNavItems } from '@vuecs/navigation';
 import { VCModal, VCModalContent } from '@vuecs/overlays';
@@ -22,6 +23,7 @@ import type { QuerySession } from '../../../domains';
 export default defineNuxtComponent({
     components: {
         VCButton,
+        VCFilterLayout,
         VCIcon,
         VCModal,
         VCModalContent,
@@ -186,38 +188,31 @@ export default defineNuxtComponent({
     />
 
     <template v-if="entity">
-        <div class="flex flex-wrap -mx-2">
-            <div class="w-full px-2 md:w-9/12 lg:w-10/12">
-                <NuxtPage
-                    :entity="entity"
-                    @updated="handleUpdated"
-                />
-            </div>
-            <div class="w-full px-2 md:w-3/12 lg:w-2/12">
+        <VCFilterLayout>
+            <NuxtPage
+                :entity="entity"
+                @updated="handleUpdated"
+            />
+            <template #filters>
                 <DQueryFilterContainer>
-                    <template #default>
-                        <DQueryPatientFilters
-                            class="mb-3"
-                            :query-id="entity.id"
-                            :use-case="'rd'"
-                            @submit="handleSubmit"
-                        />
+                    <DQueryPatientFilters
+                        :query-id="entity.id"
+                        :use-case="'rd'"
+                        @submit="handleSubmit"
+                    />
 
-                        <QueryDiagnosisFilter
-                            class="mb-3"
-                            :query-id="entity.id"
-                            @submit="handleSubmit"
-                        />
+                    <QueryDiagnosisFilter
+                        :query-id="entity.id"
+                        @submit="handleSubmit"
+                    />
 
-                        <QueryHPOFilter
-                            class="mb-3"
-                            :query-id="entity.id"
-                            @submit="handleSubmit"
-                        />
-                    </template>
+                    <QueryHPOFilter
+                        :query-id="entity.id"
+                        @submit="handleSubmit"
+                    />
                 </DQueryFilterContainer>
-            </div>
-        </div>
+            </template>
+        </VCFilterLayout>
 
         <VCModal v-model:open="modal">
             <VCModalContent>

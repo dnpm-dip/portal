@@ -6,6 +6,7 @@ import { PermissionName } from '@authup/core-kit';
 import { PageMetaKey, PageNavigationTopID } from '@dnpm-dip/vue';
 import { defineNuxtComponent, navigateTo } from '#app';
 import { definePageMeta } from '#imports';
+import { provideManagedRealmCreate } from '../../../core/managed-realm';
 
 export default defineNuxtComponent({
     components: { AClientForm },
@@ -18,6 +19,8 @@ export default defineNuxtComponent({
                 PermissionName.CLIENT_CREATE,
             ],
         });
+
+        provideManagedRealmCreate('client');
 
         const store = injectStore();
 
@@ -41,6 +44,7 @@ export default defineNuxtComponent({
 </script>
 <template>
     <AClientForm
+        :key="realmManagementId"
         :realm-id="realmManagementId"
         @created="handleCreated"
         @failed="handleFailed"

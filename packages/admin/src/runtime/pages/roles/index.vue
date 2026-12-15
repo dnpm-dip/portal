@@ -6,6 +6,7 @@
   -->
 
 <script lang="ts">
+import { usePermissionCheck } from '@authup/client-web-kit';
 import type { Role } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import {
@@ -13,12 +14,12 @@ import {
     PageNavigationTopID, 
     useToast,
 } from '@dnpm-dip/vue';
-import { VCNavItems } from '@vuecs/navigation';
 import { definePageMeta } from '#imports';
 import { defineNuxtComponent } from '#app';
+import ASectionHeader from '../../components/ASectionHeader.vue';
 
 export default defineNuxtComponent({
-    components: { VCNavItems },
+    components: { ASectionHeader },
     setup() {
         definePageMeta({
             [PageMetaKey.REQUIRED_LOGGED_IN]: true,
@@ -32,18 +33,7 @@ export default defineNuxtComponent({
 
         const toast = useToast();
 
-        const items = [
-            {
-                name: 'Übersicht',
-                url: '/admin/roles',
-                icon: 'fa6-solid:bars',
-            },
-            {
-                name: 'Hinzufügen',
-                url: '/admin/roles/add',
-                icon: 'fa6-solid:plus',
-            },
-        ];
+        const canCreate = usePermissionCheck({ name: PermissionName.ROLE_CREATE });
 
         const handleDeleted = (e: Role) => {
             if (toast) {
@@ -58,36 +48,29 @@ export default defineNuxtComponent({
         };
 
         return {
+            canCreate,
             handleDeleted,
             handleFailed,
-            items,
         };
     },
 });
 </script>
 <template>
     <div>
-        <h1 class="title no-border mb-3">
-            <VCIcon
-                name="fa6-solid:masks-theater"
-                class="me-1"
-            /> Rollen
-            <span class="sub-title ms-1">Verwaltung</span>
-        </h1>
-        <div class="content-wrapper">
-            <div class="content-sidebar flex-col">
-                <VCNavItems
-                    :data="items"
-                    variant="pills"
-                    orientation="vertical"
-                />
-            </div>
-            <div class="content-main">
-                <NuxtPage
-                    @deleted="handleDeleted"
-                    @failed="handleFailed"
-                />
-            </div>
-        </div>
+        <ASectionHeader
+            icon="fa6-solid:masks-theater"
+            overview-url="/admin/roles"
+            add-url="/admin/roles/add"
+            :add-disabled="!canCreate"
+        >
+            Rollen
+            <template #subtitle>
+                Bündeln Berechtigungen für Benutzer und Clients
+            </template>
+        </ASectionHeader>
+        <NuxtPage
+            @deleted="handleDeleted"
+            @failed="handleFailed"
+        />
     </div>
 </template>

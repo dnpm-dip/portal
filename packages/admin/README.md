@@ -42,7 +42,8 @@ it from source (`'../admin/src/module'` in `packages/portal/nuxt.config.ts`).
   with its status (`online` or `offline`) and details, as reported by the backend.
 - **Authup administration**: users, roles, clients and identity providers, with their permission and role
   assignments. The forms and lists are `@authup/client-web-components` components, so they talk to Authup directly
-  through the signed-in user's session.
+  through the signed-in user's session. The lists show the realm picked in the portal's sidebar and keep their
+  filters, sorting and page in the URL.
 
 The module has the same shape as the use-case modules: `registerPages` from [`@dnpm-dip/nuxt-kit`](../nuxt-kit),
 a plugin that provides the API client, and a plugin that registers the menu under **Admin**.

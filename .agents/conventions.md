@@ -248,6 +248,9 @@ patterns instead of inventing new ones — and when refactoring an old view, mig
   `.alert*` / `.nav*` / `.modal-*` …) was **retired**; use `<VC*>` components and Tailwind utilities
   (12-col grids → `flex`/`grid` utilities). Only the `.bg-*` DTags aliases and `.nav*` tab-pill chrome
   (styles/domain.css) survive.
+- **Filters**: one `VCFilterPanel` beside the content in a `VCFilterLayout` (`@vuecs/filters`). Query pages use
+  `DQueryFilterContainer` with one `DQueryFilterBox` per section, `VCFilterField` for labelled groups inside. They
+  collect changes until "Anwenden", since each one recalculates the whole evaluation; admin lists apply at once.
 - **Colors**: semantic tokens only (`text-fg-muted`, `bg-bg-muted`, `border-border`, `primary-*`,
   `--dnpm-brand-*`) — never hard-coded hex; everything must work in light and dark mode.
 - Content (titles, descriptions, copy) is crafted in Vue templates (slots), not stored in

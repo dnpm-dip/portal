@@ -7,7 +7,14 @@
 <script lang="ts">
 import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
-import { defineComponent, ref } from 'vue';
+import {
+    defineComponent,
+    inject,
+    onBeforeUnmount,
+    ref,
+    useId,
+} from 'vue';
+import { QueryFilterResetSymbol } from './query-filter-panel';
 
 export default defineComponent({
     components: { VCButton, VCIcon },
@@ -23,14 +30,10 @@ export default defineComponent({
     },
     emits: ['reset'],
     setup(_props, { emit }) {
-        // const store = useQueryFilterStore();
-        // const storeRefs = storeToRefs(store);
-
-        // const extended = computed(() => storeRefs.active.value === props.name);
+        const id = useId();
         const extended = ref(false);
 
         const toggleExtended = () => {
-            // store.setActive(props.name);
             extended.value = !extended.value;
         };
 
@@ -38,7 +41,13 @@ export default defineComponent({
             emit('reset');
         };
 
+        const unregister = inject(QueryFilterResetSymbol, undefined)?.(reset);
+
+        onBeforeUnmount(() => unregister?.());
+
         return {
+            titleId: `${id}-title`,
+            bodyId: `${id}-body`,
             extended,
             toggleExtended,
             reset,
@@ -47,52 +56,57 @@ export default defineComponent({
 });
 </script>
 <template>
-    <div class="entity-card">
-        <div class="flex flex-col gap-2">
-            <div class="flex flex-row items-center">
-                <div>
-                    <h6 class="text-fg-muted mb-0">
-                        <slot name="title">
-                            Filter
-                        </slot>
-                        <VCIcon
-                            v-if="active"
-                            name="fa6-solid:circle"
-                            class="text-success-600 ms-1"
-                            style="font-size: 0.5em; vertical-align: middle;"
-                            role="img"
-                            aria-label="Filter aktiv"
-                        />
-                    </h6>
-                </div>
-                <div class="ms-auto flex gap-1">
-                    <VCButton
-                        type="button"
-                        size="xs"
-                        :color="active ? 'error' : 'neutral'"
-                        :variant="active ? undefined : 'soft'"
-                        :disabled="!active"
-                        title="Filter zurücksetzen"
-                        aria-label="Filter zurücksetzen"
-                        @click.prevent="reset"
-                    >
-                        <VCIcon name="fa6-solid:rotate-left" />
-                    </VCButton>
-                    <VCButton
-                        type="button"
-                        color="neutral"
-                        size="xs"
-                        :title="extended ? 'Filter ausgeklappt' : 'Filter ausklappen'"
-                        :aria-label="extended ? 'Filter ausgeklappt' : 'Filter ausklappen'"
-                        @click.prevent="toggleExtended"
-                    >
-                        <VCIcon :name="extended ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'" />
-                    </VCButton>
-                </div>
-            </div>
-            <div v-show="extended">
-                <slot name="default" />
-            </div>
+    <section
+        class="flex flex-col gap-3"
+        :aria-labelledby="titleId"
+    >
+        <div class="flex min-h-6 items-center gap-2">
+            <button
+                type="button"
+                class="flex min-w-0 grow cursor-pointer items-center gap-2 text-left text-sm font-semibold text-fg"
+                :aria-expanded="extended"
+                :aria-controls="bodyId"
+                @click.prevent="toggleExtended"
+            >
+                <span
+                    :id="titleId"
+                    class="min-w-0"
+                >
+                    <slot name="title">
+                        Filter
+                    </slot>
+                </span>
+                <VCIcon
+                    v-if="active"
+                    name="fa6-solid:circle"
+                    class="size-1.5 shrink-0 text-success-600"
+                    role="img"
+                    aria-label="Filter aktiv"
+                />
+                <VCIcon
+                    :name="extended ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'"
+                    class="ms-auto shrink-0 text-xs text-fg-muted"
+                />
+            </button>
+            <VCButton
+                v-if="active"
+                type="button"
+                size="xs"
+                color="neutral"
+                variant="ghost"
+                title="Filter zurücksetzen"
+                aria-label="Filter zurücksetzen"
+                @click.prevent="reset"
+            >
+                <VCIcon name="fa6-solid:rotate-left" />
+            </VCButton>
         </div>
-    </div>
+        <div
+            v-show="extended"
+            :id="bodyId"
+            class="flex flex-col gap-4"
+        >
+            <slot name="default" />
+        </div>
+    </section>
 </template>
