@@ -12,8 +12,8 @@ import {
     onUnmounted,
     ref,
 } from 'vue';
-import { VCTableSortIndicators } from '@vuecs/table';
-import type { SortDescriptor, TableColumn, TableSortState } from '@vuecs/table';
+import { VCTableSortIndicators, withSortableColumns } from '@vuecs/table';
+import type { SortDescriptor, TableColumn } from '@vuecs/table';
 import { 
     DCodingText, 
     QueryEventBusEventName, 
@@ -22,6 +22,8 @@ import {
 } from '@dnpm-dip/vue';
 import type { ResourceCollectionLoadMeta } from '@dnpm-dip/http-kit';
 import type { PaginationMeta } from '@vuecs/pagination';
+import { useRouteTableSort } from '../../../composables/route-table-sort';
+import { QuerySortURLKey } from '../../../constants';
 import { injectHTTPClient } from '../../../core/http-client';
 import type { QueryGeneAlterationInfo } from '../../../domains';
 import MGeneAlterationText from '../MGeneAlterationText.vue';
@@ -48,22 +50,26 @@ export default defineComponent({
         const total = ref(0);
         const offset = ref(0);
         const limit = ref(50);
-        const sortBy = ref<TableSortState>([]);
 
-        const fields : TableColumn[] = [
+        const sortableKeys = [
+            'tumorEntity',
+            'gene',
+            'count',
+            'supporting',
+        ];
+
+        const fields : TableColumn[] = withSortableColumns([
             {
                 key: 'tumorEntity',
                 label: 'Entität',
                 headerClass: 'text-left',
                 cellClass: 'text-left',
-                sortable: true,
             },
             {
                 key: 'gene',
                 label: 'Gen',
                 headerClass: 'text-left',
                 cellClass: 'text-left',
-                sortable: true,
             },
             {
                 key: 'alteration',
@@ -76,16 +82,14 @@ export default defineComponent({
                 label: 'Anzahl',
                 headerClass: 'text-center',
                 cellClass: 'text-center align-middle',
-                sortable: true,
             },
             {
                 key: 'supporting',
                 label: 'Stützend?',
                 headerClass: 'text-center',
                 cellClass: 'text-center align-middle',
-                sortable: true,
             },
-        ];
+        ], sortableKeys);
 
         const refresh = async (): Promise<void> => {
             busy.value = true;
@@ -133,14 +137,15 @@ export default defineComponent({
             }
         };
 
+        const sortBy = useRouteTableSort(
+            QuerySortURLKey.GENE_ALTERATIONS,
+            sortableKeys,
+            () => void refresh(),
+        );
+
         const load = (meta: PaginationMeta) => {
             offset.value = meta.offset;
             limit.value = meta.limit;
-            void refresh();
-        };
-
-        const onSortUpdate = (next: TableSortState) => {
-            sortBy.value = next;
             void refresh();
         };
 
@@ -168,11 +173,6 @@ export default defineComponent({
             removeFiltersHandler();
         });
 
-        const resetSort = () => {
-            sortBy.value = [];
-            void refresh();
-        };
-
         return {
             items,
             busy,
@@ -182,8 +182,6 @@ export default defineComponent({
             sortBy,
             fields,
             load,
-            onSortUpdate,
-            resetSort,
         };
     },
 });
@@ -233,7 +231,7 @@ export default defineComponent({
         />
 
         <VCTableSortIndicators
-            :sort="sortBy"
+            v-model:sort="sortBy"
             :columns="fields"
             class="my-2"
             label="Sortierung:"
@@ -241,16 +239,14 @@ export default defineComponent({
             add-label="+ Spalte hinzufügen"
             clear-label="Alle entfernen"
             remove-aria-label="Sortierung entfernen"
-            @update:sort="onSortUpdate"
         />
 
         <VCTable
+            v-model:sort="sortBy"
             :data="items"
             :columns="fields"
             :busy="busy"
-            :sort="sortBy"
             multi-sort
-            @update:sort="onSortUpdate"
         >
             <template #cell-tumorEntity="{ row }: { row: any }">
                 <DCodingText :entity="row.tumorEntity" />
