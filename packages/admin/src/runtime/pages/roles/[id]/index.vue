@@ -1,6 +1,6 @@
 <script lang="ts">
 
-import { ARoleForm } from '@authup/client-web-kit';
+import { ARoleForm } from '@authup/client-web-components';
 import type { Role } from '@authup/core-kit';
 import { PageMetaKey } from '@dnpm-dip/vue';
 import type { PropType } from 'vue';

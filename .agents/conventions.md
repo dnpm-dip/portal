@@ -33,7 +33,7 @@ stores). After a dependency bump, verify the tree is flat:
 
 ```bash
 find packages/*/node_modules -maxdepth 2 -type d \
-    \( -name pinia -o -name validup -o -name vue -o -name client-web-kit \)
+    \( -name pinia -o -name validup -o -name vue -o -name client-web-kit -o -name client-web-components \)
 ```
 
 Anything printed is a split singleton. An incremental `npm install` will not
@@ -47,7 +47,11 @@ whole client stack (`@vuecs/*`, `validup`, `@ilingo/*`, `pinia`, `vue`,
 
 ```bash
 npm view @authup/client-web-kit@<version> peerDependencies --json
+npm view @authup/client-web-components@<version> peerDependencies --json
 ```
+
+`@authup/client-web-kit` holds store, DI and composables; every `A*` component, the
+junction definitions and the vuecs default builders are in `@authup/client-web-components`.
 
 ### The `vue` override must never be pinned to a literal
 
@@ -80,12 +84,13 @@ More than one line printed means the override is out of sync.
 ## Package Boundaries
 
 `kit` and `http-kit` are framework-free by design: neither may import `vue`,
-`pinia`, `@vuecs/*`, `@authup/client-web-kit`, `vue-chartjs` or `chart.js`.
+`pinia`, `@vuecs/*`, `@authup/client-web-kit`, `@authup/client-web-components`,
+`vue-chartjs` or `chart.js`.
 Vue-facing code (components, composables, stores, DI) belongs in `vue`
 instead. Verify with:
 
 ```bash
-grep -rnE "from '(vue|pinia|@vuecs/|@authup/client-web-kit|vue-chartjs|chart\.js)'" packages/kit/src packages/http-kit/src
+grep -rnE "from '(vue|pinia|@vuecs/|@authup/client-web-(kit|components)|vue-chartjs|chart\.js)'" packages/kit/src packages/http-kit/src
 ```
 
 A clean run prints nothing.

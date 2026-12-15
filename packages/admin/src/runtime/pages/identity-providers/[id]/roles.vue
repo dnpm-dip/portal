@@ -1,5 +1,5 @@
 <script lang="ts">
-import { AIdentityProviderRoleAssignments, APagination } from '@authup/client-web-kit';
+import { AIdentityProviderRoleAssignments, APagination } from '@authup/client-web-components';
 import type { IdentityProvider } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import { PageMetaKey } from '@dnpm-dip/vue';

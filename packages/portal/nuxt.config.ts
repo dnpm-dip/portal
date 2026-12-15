@@ -29,7 +29,7 @@ export default defineNuxtConfig({
             //    `http-kit`, `vue` and `nuxt-kit` are aliased to
             //    `../<name>/src`, so the sources (not the dists) are what
             //    the portal builds,
-            //  - `@authup/client-web-kit`, whose components and
+            //  - `@authup/client-web-components`, whose components and
             //    identity-provider preset tables carry icon names,
             //  - `@vuecs/icons-font-awesome`, whose preset supplies the vuecs
             //    behavioral defaults (pagination arrows, submit button, alert,
@@ -45,7 +45,7 @@ export default defineNuxtConfig({
                         'packages/portal/{components,config,core,layouts,middleware,pages,plugins,stores}/**/*.{vue,ts}',
                         'packages/{admin,http-kit,kit,mtb,nuxt-kit,rd,theme,vue}/src/**/*.{vue,ts}',
 
-                        'node_modules/@authup/client-web-kit/dist/**/*.mjs',
+                        'node_modules/@authup/client-web-components/dist/**/*.mjs',
                         'node_modules/@vuecs/icons-font-awesome/dist/*.mjs',
                     ],
                     // The default excludes `node_modules` and `dist`, which
@@ -106,7 +106,7 @@ export default defineNuxtConfig({
 
     css: [
         // App-local Tailwind v4 entry — `@import`s @dnpm-dip/theme
-        // (which transitively pulls in @authup/client-web-kit-theme +
+        // (which transitively pulls in @authup/client-web-components-theme +
         // tailwindcss + @vuecs/design + @vuecs/theme-tailwind + every
         // migrated chrome stylesheet) and adds `@source` scopes for this
         // app's template tree + the four sibling module packages +

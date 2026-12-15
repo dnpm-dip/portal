@@ -272,3 +272,7 @@ export function mountModuleComponent(component, props = {}, handlers = {}) {
 `createModuleClient` is for testing a module's domain/service layer directly
 (no component mount); `mountModuleComponent` is `mountComponent` with the
 module's own client layered in via the `onApp` hook described above.
+
+The `mtb` variant also installs a memory router (optional fourth argument,
+returned as `router`), because its summary tables keep their sort order in the
+route query (`useRouteTableSort`). `admin` and `rd` have no such component yet.

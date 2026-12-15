@@ -32,22 +32,24 @@
         "test:watch": "vitest watch --config test/vitest.config.ts"
     },
     "dependencies": {
-        "@authup/core-kit": "^1.0.0-beta.77",
-        "@authup/client-web-kit": "^1.0.0-beta.77",
+        "@authup/client-web-components": "^1.0.0-beta.79",
+        "@authup/client-web-kit": "^1.0.0-beta.79",
+        "@authup/core-kit": "^1.0.0-beta.79",
         "@dnpm-dip/http-kit": "^2.1.0",
         "@dnpm-dip/kit": "^2.1.0",
         "@dnpm-dip/nuxt-kit": "^2.1.0",
         "@dnpm-dip/vue": "^2.1.0",
         "@nuxt/kit": "^4.7.1",
-        "@vuecs/table": "^1.7.1",
-        "@vuecs/timeago": "^2.2.5",
+        "@vuecs/table": "^2.2.0",
+        "@vuecs/timeago": "^2.3.0",
+        "hapic": "^3.4.0",
         "vue": "^3.5.47"
     },
     "devDependencies": {
         "@nuxt/module-builder": "^1.0.4",
-        "@vitejs/plugin-vue": "^6.0.11",
+        "@vitejs/plugin-vue": "^6.1.1",
         "@vue/test-utils": "^2.6.0",
         "happy-dom": "^21.0.4",
-        "nuxt": "^4.7.0"
+        "nuxt": "^4.7.1"
     }
 }

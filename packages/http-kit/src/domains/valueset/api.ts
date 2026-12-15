@@ -4,7 +4,7 @@ import type { IValueSetAPI, ValueSet } from './types';
 
 export class ValueSetAPI extends BaseAPI implements IValueSetAPI {
     async getMany() : Promise<ResourceCollectionResponse<ValueSet>> {
-        const response = await this.client.get('coding/valuesets');
+        const response = await this.call({ method: 'GET', url: 'coding/valuesets' });
 
         return response.data;
     }
@@ -28,7 +28,7 @@ export class ValueSetAPI extends BaseAPI implements IValueSetAPI {
             }
         }
 
-        const response = await this.client.get(`coding/valuesets?${query.join('&')}`);
+        const response = await this.call({ method: 'GET', url: `coding/valuesets?${query.join('&')}` });
 
         return response.data;
     }

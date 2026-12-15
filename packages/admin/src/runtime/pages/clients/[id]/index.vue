@@ -1,6 +1,6 @@
 <script lang="ts">
 
-import { AClientForm } from '@authup/client-web-kit';
+import { AClientForm } from '@authup/client-web-components';
 import type { Client } from '@authup/core-kit';
 import { PageMetaKey } from '@dnpm-dip/vue';
 import type { PropType } from 'vue';

@@ -67,7 +67,7 @@ what makes the modules work:
 |---|---|---|
 | `@authup/client-web-nuxt` (module) | — | Session, token refresh, login callback and route permission checks. Cookies are prefixed `dnpm_` |
 | `dnpm:ilingo` (`plugins/ilingo.ts`) | Authup | `@ilingo/vue` with an in-memory de/en catalog (the HGVS validation message), plus `@ilingo/validup-vue` |
-| `vuecs` (`plugins/vuecs.ts`) | Authup, `dnpm:ilingo` | `@vuecs/core` with `[clientWebKitTheme(), dnpmTheme()]`, Font Awesome icons, locale `de`, and the vuecs component packages |
+| `vuecs` (`plugins/vuecs.ts`) | Authup, `dnpm:ilingo` | `@vuecs/core` with `[clientWebComponentsTheme(), dnpmTheme()]`, Font Awesome icons, locale `de`, and the vuecs component packages |
 | `dnpm:kit` (`plugins/kit.ts`) | Authup | `install()` from [`@dnpm-dip/vue`](../vue): the API client with the Authup token, the query event bus and stores |
 | `dnpm:permission` (`plugins/permission.ts`) | Authup | Lets a permission check without an owner accept the global definition, or else the one the session's realm owns |
 | `dnpm:register` (`plugins/register.ts`) | `dnpm:kit` | Listens on the `register` hook; adds each module to the top bar and sidebar and to `useModuleStore()` |

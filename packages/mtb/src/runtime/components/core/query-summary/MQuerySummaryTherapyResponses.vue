@@ -12,8 +12,8 @@ import {
     onUnmounted,
     ref,
 } from 'vue';
-import { VCTableSortIndicators } from '@vuecs/table';
-import type { SortDescriptor, TableColumn, TableSortState } from '@vuecs/table';
+import { VCTableSortIndicators, withSortableColumns } from '@vuecs/table';
+import type { SortDescriptor, TableColumn } from '@vuecs/table';
 import { 
     DCodingCommaList, 
     DCodingText, 
@@ -31,7 +31,8 @@ import { VCButton } from '@vuecs/button';
 import { VCAlert } from '@vuecs/elements';
 import { VCIcon } from '@vuecs/icon';
 import { VCPlaceholder } from '@vuecs/placeholder';
-import { QueryFilterURLKey } from '../../../constants';
+import { useRouteTableSort } from '../../../composables/route-table-sort';
+import { QueryFilterURLKey, QuerySortURLKey } from '../../../constants';
 import { injectHTTPClient } from '../../../core/http-client';
 import type { QueryTherapyResponse } from '../../../domains';
 import MGeneAlterationText from '../MGeneAlterationText.vue';
@@ -65,18 +66,25 @@ export default defineComponent({
         const total = ref(0);
         const offset = ref(0);
         const limit = ref(50);
-        const sortBy = ref<TableSortState>([]);
         const error = ref<Error | null>(null);
 
         let revision = 0;
 
-        const fields : TableColumn[] = [
+        const sortableKeys = [
+            'tumorEntity',
+            'supportingAlteration',
+            'count',
+            'orr',
+            'dcr',
+            'meanDuration',
+        ];
+
+        const fields : TableColumn[] = withSortableColumns([
             {
                 key: 'tumorEntity',
                 label: 'Entität',
                 headerClass: 'text-left',
                 cellClass: 'text-left',
-                sortable: true,
             },
             {
                 key: 'medications',
@@ -89,7 +97,6 @@ export default defineComponent({
                 label: 'Stützende Variante',
                 headerClass: 'text-left',
                 cellClass: 'text-left',
-                sortable: true,
             },
             {
                 key: 'levelsOfEvidence',
@@ -102,28 +109,24 @@ export default defineComponent({
                 label: 'Anzahl Therapien',
                 headerClass: 'text-center',
                 cellClass: 'text-center align-middle',
-                sortable: true,
             },
             {
                 key: 'orr',
                 label: 'ORR (%)',
                 headerClass: 'text-center',
                 cellClass: 'text-center align-middle',
-                sortable: true,
             },
             {
                 key: 'dcr',
                 label: 'DCR (%)',
                 headerClass: 'text-center',
                 cellClass: 'text-center align-middle',
-                sortable: true,
             },
             {
                 key: 'meanDuration',
                 label: 'Dauer in Wochen (Ø)',
                 headerClass: 'text-center',
                 cellClass: 'text-center align-middle',
-                sortable: true,
             },
             {
                 key: 'responseDistribution',
@@ -131,7 +134,7 @@ export default defineComponent({
                 headerClass: 'text-center',
                 cellClass: 'text-center align-middle',
             },
-        ];
+        ], sortableKeys);
 
         const refresh = async (): Promise<void> => {
             revision += 1;
@@ -197,14 +200,15 @@ export default defineComponent({
             }
         };
 
+        const sortBy = useRouteTableSort(
+            QuerySortURLKey.THERAPY_RESPONSES,
+            sortableKeys,
+            () => void refresh(),
+        );
+
         const load = (meta: PaginationMeta) => {
             offset.value = meta.offset;
             limit.value = meta.limit;
-            void refresh();
-        };
-
-        const onSortUpdate = (next: TableSortState) => {
-            sortBy.value = next;
             void refresh();
         };
 
@@ -231,11 +235,6 @@ export default defineComponent({
             removeSessionHandler();
             removeFiltersHandler();
         });
-
-        const resetSort = () => {
-            sortBy.value = [];
-            void refresh();
-        };
 
         const handleMedicationClick = (coding: Coding) => {
             const group = toCodingGroup([coding]);
@@ -269,8 +268,6 @@ export default defineComponent({
             sortBy,
             fields,
             load,
-            onSortUpdate,
-            resetSort,
             handleMedicationClick,
             formatNumber,
         };
@@ -353,7 +350,7 @@ export default defineComponent({
         />
 
         <VCTableSortIndicators
-            :sort="sortBy"
+            v-model:sort="sortBy"
             :columns="fields"
             class="my-2"
             label="Sortierung:"
@@ -361,16 +358,14 @@ export default defineComponent({
             add-label="+ Spalte hinzufügen"
             clear-label="Alle entfernen"
             remove-aria-label="Sortierung entfernen"
-            @update:sort="onSortUpdate"
         />
 
         <VCTable
+            v-model:sort="sortBy"
             :data="items"
             :columns="fields"
             :busy="busy"
-            :sort="sortBy"
             multi-sort
-            @update:sort="onSortUpdate"
         >
             <template #cell-tumorEntity="{ row }: { row: any }">
                 <DCodingText :entity="(row as QueryTherapyResponse).tumorEntity" />

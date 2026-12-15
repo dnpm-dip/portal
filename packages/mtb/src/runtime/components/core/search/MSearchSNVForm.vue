@@ -13,7 +13,7 @@ import { defineIssueItem } from '@ebec/core';
 import { IFieldValidation } from '@ilingo/validup-vue';
 import { useValidup } from '@validup/vue';
 import { Container, ValidupError } from 'validup';
-import type { Validator } from 'validup';
+import type { ValidatorFn } from 'validup';
 import {
     type PropType,
     computed,
@@ -24,7 +24,7 @@ import {
 } from 'vue';
 import { type QueryGeneAlterationSNVCriteria, QueryMutationType } from '../../../domains';
 
-const hgvsValidator: Validator = (ctx) => {
+const hgvsValidator: ValidatorFn = (ctx) => {
     const value = ctx.value as string | undefined;
 
     if (!value) {

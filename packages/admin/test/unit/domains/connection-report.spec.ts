@@ -56,4 +56,11 @@ describe('admin AdminHTTPClient', () => {
         ]);
         expect(client.requests).toHaveLength(1);
     });
+
+    it('should reject a redirect instead of resolving its body', async () => {
+        const { client, moduleClient } = createModuleClient({ 'GET /admin/connection-report': () => fakeResponse(302, report) });
+
+        await expect(moduleClient.getConnectionReport()).rejects.toMatchObject({ status: 302 });
+        expect(client.requests).toHaveLength(1);
+    });
 });

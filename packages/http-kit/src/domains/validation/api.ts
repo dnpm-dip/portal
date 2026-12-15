@@ -16,19 +16,19 @@ export class ValidationAPI extends BaseAPI<{ useCase: string }> implements IVali
     }
 
     async getReportInfo() : Promise<ResourceCollectionResponse<ValidationReportInfo>> {
-        const response = await this.client.get(`${this.options.useCase}/validation/infos`);
+        const response = await this.call({ method: 'GET', url: `${this.options.useCase}/validation/infos` });
 
         return response.data;
     }
 
     async getReport(id: string) : Promise<ValidationReport> {
-        const response = await this.client.get(`${this.options.useCase}/validation/report/${id}`);
+        const response = await this.call({ method: 'GET', url: `${this.options.useCase}/validation/report/${id}` });
 
         return response.data;
     }
 
     async getPatientRecord(id: string) {
-        const response = await this.client.get(`${this.options.useCase}/validation/patient-record/${id}`);
+        const response = await this.call({ method: 'GET', url: `${this.options.useCase}/validation/patient-record/${id}` });
 
         return response.data;
     }

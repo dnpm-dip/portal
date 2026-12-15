@@ -52,8 +52,8 @@
  * in `nuxt.config.ts`: both enumerate the same eight packages, and both
  * fail silently when one is missing.
  *
- * EXTERNAL deps (@authup/client-web-kit dist, @vuecs element class
- * maps) are NOT scanned here — @authup/client-web-kit-theme declares
+ * EXTERNAL deps (@authup/client-web-components dist, @vuecs element class
+ * maps) are NOT scanned here — @authup/client-web-components-theme declares
  * those scopes relative to its own location in the hoisted root
  * node_modules. If npm ever nests those packages portal-locally
  * instead, add local anchors here.
