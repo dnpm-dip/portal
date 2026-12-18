@@ -20,7 +20,7 @@ import type {
     ITool,
     IToolContext,
 } from '../../../../src/runtime/server/types';
-import type { AssistantEvent } from '../../../../src/runtime/shared/types';
+import type { AssistantEvent, UseCase } from '../../../../src/runtime/shared/types';
 
 function config(overrides: Partial<IAssistantConfig> = {}): IAssistantConfig {
     return {
@@ -721,6 +721,7 @@ describe('runTurn', () => {
         conv?: IConversation;
         signal?: AbortSignal;
         maxSteps?: number;
+        useCase?: UseCase;
     }) {
         const { events, emit } = collectEvents();
         const toolResults: string[] = [];
@@ -741,7 +742,7 @@ describe('runTurn', () => {
             provider: createFakeProvider(script),
             tools: options.tools,
             user,
-            useCase: 'mtb',
+            useCase: options.useCase ?? 'mtb',
             conversation: options.conv ?? conversation(),
             message: 'Frage',
             emit,
@@ -818,6 +819,30 @@ describe('runTurn', () => {
         expect(error).toContain('criteria.genes.operator');
         expect(error).toContain('"and"|"or"');
         expect(events.find((e) => e.type === 'step' && e.step.status === 'error')).toMatchObject({ step: { summary: 'Ungültige Argumente' } });
+    });
+
+    it('points RD arguments at the RD fields, not at the MTB option of the union', async () => {
+        const errors: string[] = [];
+
+        for (const criteria of [
+            { diagnoses: [{ system: 'ORPHA', code: '558' }] },
+            { hpo: ['HP:0001166'], variants: [{ gene: 'HGNC:1', protein: 'x' }] },
+        ]) {
+            const { toolResults } = await turn({
+                script: [callStep('run_query', { criteria }), { type: 'answer', text: 'ok' }],
+                tools: [createRunQueryTool()],
+                useCase: 'rd',
+            });
+
+            errors.push(JSON.parse(toolResults[0] ?? '{}').error as string);
+        }
+
+        expect(errors[0]).toContain('criteria.diagnoses.0.system');
+        expect(errors[0]).toContain('"orpha"|"icd10gm"|"alphaid"');
+        expect(errors[0]).not.toContain('expected string');
+        expect(errors[1]).toContain('criteria.variants.0');
+        expect(errors[1]).toContain('"protein"');
+        expect(errors[1]).not.toContain('"hpo"');
     });
 
     it('lists the first issues with their paths', async () => {
@@ -955,6 +980,36 @@ describe('runTurn', () => {
 
         expect(answer?.type === 'answer' ? answer.text.length : 0).toBeLessThan(450);
         expect(counted).not.toHaveBeenCalled();
+    });
+
+    it('does not let the cannot_answer reason verify its own numbers', async () => {
+        const { events } = await turn({
+            script: [callStep('cannot_answer', { reason: 'Es gibt nur 523 Patienten mit C34, das reicht nicht.' })],
+            tools: [createCannotAnswerTool()],
+        });
+
+        expect(events.find((e) => e.type === 'answer')).toMatchObject({ unverifiedNumbers: ['523'] });
+    });
+
+    it('accepts numbers in the cannot_answer reason that earlier tool calls returned', async () => {
+        const { events } = await turn({
+            script: [
+                callStep('count_patients', { code: 'C34' }),
+                callStep('cannot_answer', { reason: 'Mit 523 Patienten ist die Gruppe zu klein.' }, 'c2'),
+            ],
+            tools: [countTool({ count: 523 }), createCannotAnswerTool()],
+        });
+
+        expect(events.find((e) => e.type === 'answer')).toMatchObject({ unverifiedNumbers: [] });
+    });
+
+    it('answers with the bare refusal when the cannot_answer reason is blank', async () => {
+        const { events } = await turn({
+            script: [callStep('cannot_answer', { reason: ' '.repeat(3) })],
+            tools: [createCannotAnswerTool()],
+        });
+
+        expect(events.find((e) => e.type === 'answer')).toMatchObject({ text: 'Diese Frage kann ich mit den aggregierten Kohortendaten dieses Standorts nicht beantworten.' });
     });
 
     it('accepts count, total and share of queries from earlier turns as evidence', async () => {

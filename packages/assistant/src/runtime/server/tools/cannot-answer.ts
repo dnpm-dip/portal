@@ -21,6 +21,10 @@ export function createCannotAnswerTool(): ITool {
             return { acknowledged: true };
         },
         summarize: () => 'Frage nicht beantwortbar',
-        answer: (args: { reason: string }) => `${REFUSAL} Grund: ${boundedReason(args.reason)}`,
+        answer: (args: { reason: string }) => {
+            const reason = boundedReason(args.reason);
+
+            return reason ? `${REFUSAL} Grund: ${reason}` : REFUSAL;
+        },
     };
 }

@@ -104,7 +104,29 @@ interface IArgumentIssue {
     message: string;
 }
 
-/** Flattens zod issues. A failed union is replaced by the issues of its closest option (fewest issues). */
+function shallowestIssueDepth(issues: readonly z.core.$ZodIssue[]): number {
+    return Math.min(...issues.map((issue) => issue.path.length));
+}
+
+/**
+ * The union option the arguments most likely meant. An option that fails right at the union
+ * (unknown keys, wrong type) is the wrong one, so the option whose shallowest issue is deepest wins;
+ * ties go to the option with fewer issues.
+ */
+function closestOption(options: readonly (readonly z.core.$ZodIssue[])[]): readonly z.core.$ZodIssue[] {
+    return options.reduce((best, option) => {
+        const depth = shallowestIssueDepth(option);
+        const bestDepth = shallowestIssueDepth(best);
+
+        if (depth !== bestDepth) {
+            return depth > bestDepth ? option : best;
+        }
+
+        return option.length < best.length ? option : best;
+    });
+}
+
+/** Flattens zod issues. A failed union is replaced by the issues of its closest option. */
 function flattenIssues(issues: readonly z.core.$ZodIssue[], prefix: PropertyKey[] = []): IArgumentIssue[] {
     const flat: IArgumentIssue[] = [];
 
@@ -112,9 +134,7 @@ function flattenIssues(issues: readonly z.core.$ZodIssue[], prefix: PropertyKey[
         const path = [...prefix, ...issue.path];
 
         if (issue.code === 'invalid_union' && issue.errors.length > 0) {
-            const closest = issue.errors.reduce((best, option) => (option.length < best.length ? option : best));
-
-            flat.push(...flattenIssues(closest, path));
+            flat.push(...flattenIssues(closestOption(issue.errors), path));
         } else {
             flat.push({ path, message: issue.message });
         }
@@ -472,7 +492,12 @@ export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
                 const outcome = await executeCall(tool, call, toolContext);
 
                 if (outcome.ok) {
-                    evidence.push(outcome.result, outcome.args);
+                    evidence.push(outcome.result);
+
+                    // The answer of a tool that ends the turn is built from its own arguments; they cannot verify it.
+                    if (outcome.answer === undefined) {
+                        evidence.push(outcome.args);
+                    }
                 }
 
                 toolCallsLog.push({
