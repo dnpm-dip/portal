@@ -199,7 +199,7 @@ function tokenWeight(token: string, words: string[], vocabulary: Set<string>): n
 }
 
 function candidate(index: ICatalogIndex, id: number): ICatalogCandidate {
-    const entry = index.entries[id];
+    const entry = index.entries[id] as ICatalogEntry;
     const result: ICatalogCandidate = { code: entry.code, display: entry.display };
 
     if (entry.parent) {
@@ -283,7 +283,7 @@ export function searchCatalogIndex(index: ICatalogIndex, term: string, limit: nu
     }
 
     return scored
-        .sort((a, b) => b.score - a.score || index.entries[a.id].display.localeCompare(index.entries[b.id].display))
+        .sort((a, b) => b.score - a.score || (index.entries[a.id]?.display ?? '').localeCompare(index.entries[b.id]?.display ?? ''))
         .slice(0, limit)
         .map(({ id }) => candidate(index, id));
 }

@@ -1,4 +1,5 @@
 import { executeQuery } from '../dip/queries';
+import type { SimplifiedCriteria } from '../dip/types';
 import { ToolError } from '../errors';
 import type { ITool } from '../types';
 import { 
@@ -22,7 +23,7 @@ export function createRunQueryTool(): ITool {
                 throw new ToolError(`The criteria do not match the ${ctx.useCase.toUpperCase()} schema. Use describe_data and correct the fields before retrying.`);
             }
 
-            return executeQuery(ctx, parsed.data);
+            return executeQuery(ctx, parsed.data as SimplifiedCriteria);
         },
         summarize(result) {
             const { count } = (result as { count: number });

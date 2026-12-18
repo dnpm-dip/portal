@@ -15,14 +15,16 @@ export function createGetViewTool(): ITool {
             const parts = VIEW_PARTS[ctx.useCase] as Record<string, readonly string[]>;
             const defaults = DEFAULT_VIEW_PARTS[ctx.useCase] as Record<string, string>;
 
-            if (!parts[args.view]) {
+            const allowed = parts[args.view];
+
+            if (!allowed) {
                 throw new ToolError(`View "${args.view}" is unavailable for ${ctx.useCase.toUpperCase()}. Available views: ${Object.keys(parts).join(', ')}.`);
             }
 
-            const part = args.part ?? defaults[args.view];
+            const part = args.part ?? defaults[args.view] ?? '';
 
-            if (!parts[args.view].includes(part)) {
-                throw new ToolError(`Part "${part}" is invalid for ${args.view}. Choose one of: ${parts[args.view].join(', ')}.`);
+            if (!allowed.includes(part)) {
+                throw new ToolError(`Part "${part}" is invalid for ${args.view}. Choose one of: ${allowed.join(', ')}.`);
             }
 
             if (args.survival && args.view !== 'survival-statistics') {

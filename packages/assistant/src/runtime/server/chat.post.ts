@@ -127,55 +127,69 @@ export default defineEventHandler(async (event) => {
         emit({ type: 'conversation', conversationId: conversation.id });
     }
 
-    // 7-9. Run the turn with a per-request DIP client
+    // 7-9. Run the turn in the background: the response must start streaming before the turn ends.
     const dip = createDipClient({
         baseURL: config.apiUrl,
         token,
         timeoutMs: config.dipTimeoutMs,
     });
+    const provider = createProvider(config);
+    const active = conversation;
 
-    try {
-        const result = await runTurn({
-            config,
-            provider: createProvider(config),
-            tools: createTools(),
-            user,
-            useCase,
-            conversation,
-            message,
-            emit,
-            signal: abortController.signal,
-            dip,
-        });
+    const work = async () => {
+        try {
+            const result = await runTurn({
+                config,
+                provider,
+                tools: createTools(),
+                user,
+                useCase,
+                conversation: active,
+                message,
+                emit,
+                signal: abortController.signal,
+                dip,
+            });
 
-        const queries: Record<string, string> = {};
+            const queries: Record<string, string> = {};
 
-        for (const [handle, record] of Object.entries(conversation.state.queries)) {
-            queries[handle] = record.queryId;
+            for (const [handle, record] of Object.entries(active.state.queries)) {
+                queries[handle] = record.queryId;
+            }
+
+            await writeAuditEntry(config.auditFile, {
+                type: 'turn',
+                time: new Date().toISOString(),
+                userId: user.id,
+                conversationId: active.id,
+                turn: active.turns,
+                useCase,
+                question: message,
+                toolCalls: result.toolCalls,
+                queries,
+                provider: provider.id,
+                steps: result.steps,
+                durationMs: result.durationMs,
+                usage: result.usage.inputTokens > 0 ? result.usage : undefined,
+                unverifiedNumbers: result.unverifiedNumbers,
+                errorCode: result.errorCode,
+            });
+        } catch (e) {
+            console.error('[assistant] turn failed', e);
+            emit({
+                type: 'error', 
+                code: 'internal', 
+                message: 'Interner Fehler des Assistenten.', 
+            });
+        } finally {
+            clearTimeout(hardDeadline);
+            active.running = false;
+            await stream.close();
         }
+    };
 
-        await writeAuditEntry(config.auditFile, {
-            type: 'turn',
-            time: new Date().toISOString(),
-            userId: user.id,
-            conversationId: conversation.id,
-            turn: conversation.turns,
-            useCase,
-            question: message,
-            toolCalls: result.toolCalls,
-            queries,
-            provider: createProvider(config).id,
-            steps: result.steps,
-            durationMs: result.durationMs,
-            usage: result.usage.inputTokens > 0 ? result.usage : undefined,
-            unverifiedNumbers: result.unverifiedNumbers,
-            errorCode: result.errorCode,
-        });
-    } finally {
-        clearTimeout(hardDeadline);
-        conversation.running = false;
-        stream.close();
-    }
+    // ponytail: fire-and-forget; errors are caught inside, the stream is always closed
+    work().catch(() => undefined);
 
     return stream.send();
 });

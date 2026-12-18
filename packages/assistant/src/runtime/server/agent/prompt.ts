@@ -6,16 +6,8 @@ const USE_CASE_LABEL: Record<UseCase, string> = {
     rd: 'RD (Rare Diseases)',
 };
 
-/**
- * Formats one known query as a system-prompt line. `IQueryRecord` has no
- * `statement` field (see STATUS-NOTES.md); the tools may store one inside
- * `criteria`, otherwise the criteria JSON is shown truncated.
- */
 function formatQueryLine(record: IQueryRecord): string {
-    const criteria = record.criteria as Record<string, unknown> | undefined;
-    const statement = typeof criteria?.statement === 'string' ?
-        criteria.statement :
-        JSON.stringify(record.criteria)?.slice(0, 120) ?? '';
+    const statement = record.statement ?? JSON.stringify(record.criteria)?.slice(0, 120) ?? '';
 
     return `- ${record.handle}: ${statement} (${record.count})`;
 }

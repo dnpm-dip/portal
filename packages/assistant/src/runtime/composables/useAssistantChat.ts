@@ -20,7 +20,7 @@ const HTTP_ERROR_MESSAGES: Record<number, string> = {
     401: 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
     403: 'Sie haben keine Berechtigung, den Assistenten zu verwenden.',
     404: 'Der Assistent ist derzeit nicht verfügbar.',
-    409: 'Dieses Gespräch ist nicht mehr gültig. Bitte starten Sie ein neues Gespräch.',
+    409: 'Die vorige Antwort läuft noch. Bitte warten Sie, bis sie fertig ist.',
     429: 'Das Anfragelimit wurde erreicht. Bitte versuchen Sie es in einer Minute erneut.',
     503: 'Der Assistent ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut.',
 };

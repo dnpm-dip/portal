@@ -90,6 +90,8 @@ export interface IQueryRecord {
     queryId: string;
     count: number;
     total?: number;
+    /** German population statement of the latest card, for the system prompt of later turns. */
+    statement?: string;
     updatedAt: number;
 }
 

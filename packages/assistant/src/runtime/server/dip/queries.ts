@@ -81,7 +81,14 @@ export async function getSiteTotal(ctx: QueryToolContext): Promise<number> {
         return cached.promise;
     }
 
-    const entry = { expiresAt: Date.now() + TOTAL_TTL_MS, promise: loadTotal(ctx) };
+    const entry: {
+        expiresAt: number; 
+        promise: Promise<number>; 
+        value?: number 
+    } = {
+        expiresAt: Date.now() + TOTAL_TTL_MS,
+        promise: loadTotal(ctx),
+    };
 
     totalLoads.set(ctx.useCase, entry);
 
@@ -147,6 +154,7 @@ export async function executeQuery(ctx: QueryToolContext, criteria: SimplifiedCr
         const displayed = await criteriaWithDisplays(ctx as any, criteria);
         const card = createQueryCard(record, displayed, 600);
 
+        record.statement = card.statement;
         ctx.emit({ type: 'query', card });
 
         return {
@@ -187,6 +195,7 @@ export async function executeQuery(ctx: QueryToolContext, criteria: SimplifiedCr
     const displayed = await criteriaWithDisplays(ctx as any, criteria, query.criteria);
     const card = createQueryCard(record, displayed, query.expiresAfter);
 
+    record.statement = card.statement;
     ctx.emit({ type: 'query', card });
 
     return {
