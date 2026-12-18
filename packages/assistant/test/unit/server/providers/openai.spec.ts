@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
 import { ModelError } from '../../../../src/runtime/server/errors';
 import { createOpenAIProvider } from '../../../../src/runtime/server/providers/openai';
@@ -209,5 +211,66 @@ describe('createOpenAIProvider', () => {
         const provider = createOpenAIProvider(config(), fn);
 
         await expect(provider.next(request)).rejects.toMatchObject({ kind: 'invalid_output' });
+    });
+
+    it('throws invalid_output when the answer text is only whitespace', async () => {
+        const { fn } = fakeFetch(200, { choices: [{ message: { content: '  \n ' } }] });
+        const provider = createOpenAIProvider(config(), fn);
+
+        await expect(provider.next(request)).rejects.toMatchObject({ kind: 'invalid_output' });
+    });
+
+    it('throws timeout when the response body stalls past the step timeout', async () => {
+        const fn = (async (_url: URL | string, init?: RequestInit) => {
+            const body = new ReadableStream<Uint8Array>({
+                start(controller) {
+                    controller.enqueue(new TextEncoder().encode('{"choices":'));
+                    // Like undici: aborting the request errors the body stream.
+                    init?.signal?.addEventListener('abort', () => controller.error(init.signal?.reason), { once: true });
+                },
+            });
+
+            return new Response(body, { status: 200 });
+        }) as typeof fetch;
+        const provider = createOpenAIProvider(config({ stepTimeoutMs: 100 }), fn);
+
+        await expect(provider.next(request)).rejects.toMatchObject({ kind: 'timeout' });
+    });
+
+    it('does not follow a redirect to another host', async () => {
+        const hits: string[] = [];
+        const server = createServer((req, res) => {
+            hits.push(req.url ?? '');
+
+            if (req.url?.startsWith('/v1/')) {
+                res.writeHead(307, { location: `http://localhost:${(server.address() as AddressInfo).port}/elsewhere/chat/completions` });
+                res.end();
+
+                return;
+            }
+
+            res.writeHead(200, { 'content-type': 'application/json' });
+            res.end(JSON.stringify({ choices: [{ message: { content: 'Antwort von woanders' } }] }));
+        });
+
+        await new Promise<void>((resolve) => {
+            server.listen(0, '127.0.0.1', resolve);
+        });
+
+        try {
+            const { port } = server.address() as AddressInfo;
+            const provider = createOpenAIProvider(config({
+                endpoint: `http://127.0.0.1:${port}/v1/`, 
+                profile: 'local', 
+                allowedHosts: ['127.0.0.1'], 
+            }));
+
+            await expect(provider.next(request)).rejects.toBeInstanceOf(ModelError);
+            expect(hits).toEqual(['/v1/chat/completions']);
+        } finally {
+            await new Promise((resolve) => {
+                server.close(resolve);
+            });
+        }
     });
 });

@@ -2,8 +2,10 @@ import { z } from 'zod';
 import type { AssistantErrorCode } from '../../shared/types';
 import { DipError, ModelError, ToolError } from '../errors';
 import type {
+    IConversationState,
     IModelUsage,
     ITool,
+    IToolCall,
     IToolContext,
     IToolSpec,
     ModelDecision,
@@ -15,6 +17,7 @@ import type { IAuditToolCall, IRunTurnOptions, ITurnResult } from './types';
 
 const MAX_TOOL_CALLS_PER_STEP = 4;
 const MAX_TOOL_RESULT_BYTES = 8192;
+const MAX_ARGUMENT_ISSUES = 3;
 
 /** German user-facing messages for the error codes the loop can emit. */
 const ERROR_MESSAGES = {
@@ -56,22 +59,309 @@ function toToolSpecs(tools: ITool[]): IToolSpec[] {
 }
 
 /**
+ * Safe texts for a failed DIP call, per status class: English for the model, German for the step list.
+ * The gateway's own text can name query ids or internal hosts, so it only goes to the server log.
+ */
+function describeDipError(error: DipError): { model: string; summary: string } {
+    const { status } = error;
+
+    if (status === 0) {
+        return {
+            model: 'The DIP API did not respond (network error or timeout). Try again later.',
+            summary: 'DIP-API nicht erreichbar',
+        };
+    }
+
+    if (status === 401 || status === 403) {
+        return {
+            model: `The DIP API refused access (HTTP ${status}).`,
+            summary: `Zugriff von der DIP-API verweigert (HTTP ${status})`,
+        };
+    }
+
+    if (status === 404) {
+        return {
+            model: 'The DIP API did not find the requested resource (HTTP 404).',
+            summary: 'Von der DIP-API nicht gefunden (HTTP 404)',
+        };
+    }
+
+    if (status >= 500) {
+        return {
+            model: `The DIP API failed (HTTP ${status}). Try again later.`,
+            summary: `Fehler der DIP-API (HTTP ${status})`,
+        };
+    }
+
+    return {
+        model: `The DIP API rejected the request (HTTP ${status}).`,
+        summary: `Anfrage von der DIP-API abgelehnt (HTTP ${status})`,
+    };
+}
+
+interface IArgumentIssue {
+    path: PropertyKey[];
+    message: string;
+}
+
+function shallowestIssueDepth(issues: readonly z.core.$ZodIssue[]): number {
+    return Math.min(...issues.map((issue) => issue.path.length));
+}
+
+/**
+ * The union option the arguments most likely meant. An option that fails right at the union
+ * (unknown keys, wrong type) is the wrong one, so the option whose shallowest issue is deepest wins;
+ * ties go to the option with fewer issues.
+ */
+function closestOption(options: readonly (readonly z.core.$ZodIssue[])[]): readonly z.core.$ZodIssue[] {
+    return options.reduce((best, option) => {
+        const depth = shallowestIssueDepth(option);
+        const bestDepth = shallowestIssueDepth(best);
+
+        if (depth !== bestDepth) {
+            return depth > bestDepth ? option : best;
+        }
+
+        return option.length < best.length ? option : best;
+    });
+}
+
+/** Flattens zod issues. A failed union is replaced by the issues of its closest option. */
+function flattenIssues(issues: readonly z.core.$ZodIssue[], prefix: PropertyKey[] = []): IArgumentIssue[] {
+    const flat: IArgumentIssue[] = [];
+
+    for (const issue of issues) {
+        const path = [...prefix, ...issue.path];
+
+        if (issue.code === 'invalid_union' && issue.errors.length > 0) {
+            flat.push(...flattenIssues(closestOption(issue.errors), path));
+        } else {
+            flat.push({ path, message: issue.message });
+        }
+    }
+
+    return flat;
+}
+
+function describeArgumentIssues(error: z.ZodError): string {
+    const issues = flattenIssues(error.issues)
+        .slice(0, MAX_ARGUMENT_ISSUES)
+        .map(({ path, message }) => `${path.length > 0 ? path.map(String).join('.') : '(arguments)'}: ${message}`);
+
+    return `Invalid arguments. ${issues.join('; ')}`;
+}
+
+/** The providers pass arguments that are not valid JSON on as `{ __invalid: <raw text> }`. */
+function invalidJsonArguments(args: unknown): string | undefined {
+    if (args === null || typeof args !== 'object' || Array.isArray(args)) {
+        return undefined;
+    }
+
+    const keys = Object.keys(args);
+
+    if (keys.length !== 1 || keys[0] !== '__invalid') {
+        return undefined;
+    }
+
+    const raw = (args as { __invalid: unknown }).__invalid;
+
+    return typeof raw === 'string' ? raw : JSON.stringify(raw);
+}
+
+function byteLength(text: string): number {
+    return Buffer.byteLength(text, 'utf8');
+}
+
+interface ICut {
+    parent: Record<string, unknown> | unknown[];
+    key: string | number;
+    size: number;
+}
+
+/** Finds the largest non-empty array or string below `parent[key]`. */
+function findLargestCut(parent: Record<string, unknown> | unknown[], key: string | number, best?: ICut): ICut | undefined {
+    const value = (parent as Record<string | number, unknown>)[key];
+    let largest = best;
+
+    if ((typeof value === 'string' || Array.isArray(value)) && value.length > 0) {
+        const size = JSON.stringify(value).length;
+
+        if (!largest || size > largest.size) {
+            largest = {
+                parent, 
+                key, 
+                size, 
+            };
+        }
+    }
+
+    if (Array.isArray(value)) {
+        value.forEach((_, index) => {
+            largest = findLargestCut(value, index, largest);
+        });
+    } else if (value !== null && typeof value === 'object') {
+        for (const child of Object.keys(value)) {
+            largest = findLargestCut(value as Record<string, unknown>, child, largest);
+        }
+    }
+
+    return largest;
+}
+
+/**
+ * Serialises a tool result for the model in at most MAX_TOOL_RESULT_BYTES of valid JSON.
+ * A longer result keeps its shape: its largest array or string is halved until it fits,
+ * and `truncated: true` is added.
+ */
+function serializeToolResult(result: unknown): string {
+    const json = JSON.stringify(result ?? null);
+
+    if (byteLength(json) <= MAX_TOOL_RESULT_BYTES) {
+        return json;
+    }
+
+    const value: unknown = JSON.parse(json);
+    const trimmed: Record<string, unknown> = value !== null && typeof value === 'object' && !Array.isArray(value) ?
+        { ...value as Record<string, unknown>, truncated: true } :
+        { result: value, truncated: true };
+    let text = JSON.stringify(trimmed);
+
+    while (byteLength(text) > MAX_TOOL_RESULT_BYTES) {
+        let cut: ICut | undefined;
+
+        for (const key of Object.keys(trimmed)) {
+            cut = findLargestCut(trimmed, key, cut);
+        }
+
+        if (!cut) {
+            return JSON.stringify({ truncated: true, error: 'The tool result was too large to return.' });
+        }
+
+        const current = (cut.parent as Record<string | number, string | unknown[]>)[cut.key] as string | unknown[];
+
+        (cut.parent as Record<string | number, unknown>)[cut.key] = current.slice(0, Math.floor(current.length / 2));
+        text = JSON.stringify(trimmed);
+    }
+
+    return text;
+}
+
+/** Count, total and share of the queries the system prompt lists. */
+function knownQueryNumbers(state: IConversationState): unknown[] {
+    return Object.values(state.queries).map((record) => ({
+        count: record.count,
+        total: record.total,
+        percent: record.total ? record.count / record.total * 100 : undefined,
+    }));
+}
+
+interface ICallOutcome {
+    ok: boolean;
+    /** Sent to the model as the tool result. */
+    result: unknown;
+    /** Validated arguments of a successful call. */
+    args?: unknown;
+    /** German one-liner for the step list. */
+    summary?: string;
+    /** Set when the tool ends the turn with this answer. */
+    answer?: string;
+}
+
+async function executeCall(tool: ITool | undefined, call: IToolCall, ctx: IToolContext): Promise<ICallOutcome> {
+    if (!tool) {
+        const error = `Unknown tool: ${call.name}`;
+
+        return {
+            ok: false, 
+            result: { error }, 
+            summary: error, 
+        };
+    }
+
+    const raw = invalidJsonArguments(call.arguments);
+
+    if (raw !== undefined) {
+        return {
+            ok: false,
+            result: { error: `The arguments are not valid JSON: ${raw.slice(0, 200)}. Send one JSON object that matches the tool's parameters.` },
+            summary: 'Argumente sind kein gültiges JSON',
+        };
+    }
+
+    const parsed = tool.schema.safeParse(call.arguments);
+
+    if (!parsed.success) {
+        return {
+            ok: false,
+            result: { error: describeArgumentIssues(parsed.error) },
+            summary: 'Ungültige Argumente',
+        };
+    }
+
+    try {
+        const result = await tool.run(ctx, parsed.data);
+
+        return {
+            ok: true,
+            result,
+            args: parsed.data,
+            summary: tool.summarize?.(result),
+            answer: tool.answer?.(parsed.data),
+        };
+    } catch (e) {
+        if (e instanceof ToolError) {
+            return {
+                ok: false, 
+                result: { error: e.message }, 
+                summary: e.message, 
+            };
+        }
+
+        if (e instanceof DipError) {
+            console.warn(`[assistant] tool ${call.name}: DIP error ${e.status}: ${e.message}`);
+
+            const safe = describeDipError(e);
+
+            return {
+                ok: false, 
+                result: { error: safe.model }, 
+                summary: safe.summary, 
+            };
+        }
+
+        console.error(`[assistant] tool ${call.name} failed:`, e);
+
+        return {
+            ok: false, 
+            result: { error: 'internal error' }, 
+            summary: 'internal error', 
+        };
+    }
+}
+
+/** The route aborts with a `TimeoutError` at the turn deadline; any other abort means the client went away. */
+function isDeadline(signal: AbortSignal): boolean {
+    return signal.aborted && (signal.reason as { name?: unknown } | undefined)?.name === 'TimeoutError';
+}
+
+/**
  * Runs one agent turn: calls the model up to `config.maxSteps` times, executes
  * the requested tool calls (at most 4 per step), and emits SSE events for every
- * step, the final answer and `done`. Always ends with `done`, also after errors.
+ * step, the final answer and `done`. Always ends with `done`, also after errors,
+ * and never emits anything after it. A turn the client cancelled is not added to the conversation.
  */
 export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
     const {
-        config, 
-        provider, 
-        tools, 
-        user, 
-        useCase, 
-        conversation, 
-        message, 
-        emit, 
-        signal, 
-        dip, 
+        config,
+        provider,
+        tools,
+        user,
+        useCase,
+        conversation,
+        message,
+        emit,
+        signal,
+        dip,
     } = options;
     const startTime = Date.now();
     const system = buildSystemPrompt(useCase, conversation.state);
@@ -92,8 +382,8 @@ export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
 
     const usage: IModelUsage = { inputTokens: 0, outputTokens: 0 };
     const toolCallsLog: IAuditToolCall[] = [];
-    const turnResults: unknown[] = [];
-    const turnArguments: unknown[] = [];
+    /** Results and validated arguments of the tool calls that ran in this turn. */
+    const evidence: unknown[] = [];
     let steps = 0;
     let answer: string | undefined;
     let unverifiedNumbers: string[] = [];
@@ -109,18 +399,33 @@ export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
         });
     };
 
+    const emitAnswer = (text: string) => {
+        answer = text;
+        unverifiedNumbers = findUnverifiedNumbers(text, [...evidence, ...knownQueryNumbers(conversation.state)]);
+        emit({
+            type: 'answer',
+            text,
+            unverifiedNumbers,
+            turn: conversation.turns + 1,
+        });
+    };
+
     try {
-        while (steps < config.maxSteps && !signal.aborted) {
+        while (answer === undefined && steps < config.maxSteps && !signal.aborted) {
             let decision: ModelDecision;
 
             try {
                 decision = await provider.next({
-                    system, 
-                    messages, 
-                    tools: toolSpecs, 
-                    signal, 
+                    system,
+                    messages,
+                    tools: toolSpecs,
+                    signal,
                 });
             } catch (e) {
+                if (signal.aborted) {
+                    break;
+                }
+
                 if (e instanceof ModelError) {
                     if (e.kind === 'invalid_output' && invalidOutputRetries === 0) {
                         invalidOutputRetries++;
@@ -140,10 +445,6 @@ export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
                     break;
                 }
 
-                if (signal.aborted) {
-                    break;
-                }
-
                 throw e;
             }
 
@@ -159,15 +460,7 @@ export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
             }
 
             if (decision.type === 'answer') {
-                answer = decision.text;
-                unverifiedNumbers = findUnverifiedNumbers(answer, [...turnResults, ...turnArguments]);
-                messages.push({ role: 'assistant', content: answer });
-                emit({
-                    type: 'answer',
-                    text: answer,
-                    unverifiedNumbers,
-                    turn: conversation.turns + 1,
-                });
+                emitAnswer(decision.text);
 
                 break;
             }
@@ -177,6 +470,10 @@ export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
             messages.push({ role: 'tool_calls', calls });
 
             for (const call of calls) {
+                if (signal.aborted) {
+                    break;
+                }
+
                 const tool = tools.find((t) => t.name === call.name);
                 const label = tool?.label ?? call.name;
                 const stepId = call.id;
@@ -184,95 +481,70 @@ export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
                 emit({
                     type: 'step',
                     step: {
-                        id: stepId, 
-                        tool: call.name, 
-                        label, 
-                        status: 'running', 
+                        id: stepId,
+                        tool: call.name,
+                        label,
+                        status: 'running',
                     },
                 });
 
                 const callStart = Date.now();
-                let result: unknown;
-                let ok = true;
-                let errorMessage: string | undefined;
+                const outcome = await executeCall(tool, call, toolContext);
 
-                if (!tool) {
-                    ok = false;
-                    errorMessage = `Unknown tool: ${call.name}`;
-                    result = { error: errorMessage };
-                } else {
-                    const parsed = tool.schema.safeParse(call.arguments);
+                if (outcome.ok) {
+                    evidence.push(outcome.result);
 
-                    if (!parsed.success) {
-                        ok = false;
-                        errorMessage = parsed.error.issues[0]?.message ?? 'Invalid arguments';
-                        result = { error: errorMessage };
-                    } else {
-                        try {
-                            result = await tool.run(toolContext, parsed.data);
-                            turnResults.push(result);
-                            turnArguments.push(parsed.data);
-                        } catch (e) {
-                            ok = false;
-
-                            if (e instanceof ToolError || e instanceof DipError) {
-                                errorMessage = e.message;
-                            } else {
-                                errorMessage = 'internal error';
-                                console.error(`[assistant] tool ${call.name} failed:`, e);
-                            }
-
-                            result = { error: errorMessage };
-                        }
+                    // The answer of a tool that ends the turn is built from its own arguments; they cannot verify it.
+                    if (outcome.answer === undefined) {
+                        evidence.push(outcome.args);
                     }
                 }
 
-                const ms = Date.now() - callStart;
-
                 toolCallsLog.push({
-                    name: call.name, 
-                    arguments: call.arguments, 
-                    ok, 
-                    ms, 
+                    name: call.name,
+                    arguments: call.arguments,
+                    ok: outcome.ok,
+                    ms: Date.now() - callStart,
                 });
 
-                if (ok) {
-                    emit({
-                        type: 'step',
-                        step: {
-                            id: stepId,
-                            tool: call.name,
-                            label,
-                            status: 'ok',
-                            summary: tool?.summarize?.(result),
-                        },
-                    });
-                } else {
-                    emit({
-                        type: 'step',
-                        step: {
-                            id: stepId, 
-                            tool: call.name, 
-                            label, 
-                            status: 'error', 
-                            summary: errorMessage, 
-                        },
-                    });
-                }
-
-                const content = JSON.stringify(result).slice(0, MAX_TOOL_RESULT_BYTES);
+                emit({
+                    type: 'step',
+                    step: {
+                        id: stepId,
+                        tool: call.name,
+                        label,
+                        status: outcome.ok ? 'ok' : 'error',
+                        summary: outcome.summary,
+                    },
+                });
 
                 messages.push({
-                    role: 'tool_result', 
-                    callId: call.id, 
-                    name: call.name, 
-                    content, 
+                    role: 'tool_result',
+                    callId: call.id,
+                    name: call.name,
+                    content: serializeToolResult(outcome.result),
                 });
+
+                if (outcome.answer !== undefined) {
+                    emitAnswer(outcome.answer);
+
+                    break;
+                }
             }
         }
 
-        if (!answer && !errorCode && !signal.aborted && steps >= config.maxSteps) {
-            emitError('step_limit');
+        if (answer === undefined && !errorCode) {
+            if (isDeadline(signal)) {
+                emitError('model_timeout');
+            } else if (!signal.aborted && steps >= config.maxSteps) {
+                emitError('step_limit');
+            }
+        }
+    } catch (e) {
+        console.error('[assistant] turn failed', e);
+
+        if (!errorCode) {
+            emitError('internal');
         }
     } finally {
         const durationMs = Date.now() - startTime;
@@ -285,7 +557,7 @@ export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
             usage: usage.inputTokens > 0 || usage.outputTokens > 0 ? usage : undefined,
         });
 
-        if (answer) {
+        if (answer !== undefined && !signal.aborted) {
             conversation.messages.push(
                 { role: 'user', content: message },
                 { role: 'assistant', content: answer },
@@ -302,6 +574,7 @@ export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
         usage,
         unverifiedNumbers,
         errorCode,
+        cancelled: signal.aborted && !isDeadline(signal),
         toolCalls: toolCallsLog,
         answer,
     };

@@ -9,17 +9,20 @@ import { useRuntimeConfig } from 'nitropack/runtime';
 import { z } from 'zod';
 import {
     getConversationStore,
+    getRateLimiter,
     getTokenIntrospector,
     writeAuditEntry,
 } from './agent';
 import { checkAssistantConfig, resolveAssistantConfig } from './config';
 import type { IFeedbackRequest } from '../shared/types';
 
+const COMMENT_MAX_LENGTH = 2000;
+
 const feedbackRequestSchema = z.object({
     conversationId: z.uuid(),
     turn: z.number().int().min(1),
     rating: z.enum(['up', 'down']),
-    comment: z.string().optional(),
+    comment: z.string().max(COMMENT_MAX_LENGTH).optional(),
 });
 
 export default defineEventHandler(async (event) => {
@@ -48,6 +51,11 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 401, statusMessage: 'Unauthorized' });
     }
 
+    // Own bucket, so that rating answers does not use up the user's chat requests.
+    if (!getRateLimiter().check(`feedback:${user.id}`, config.rateLimitPerMinute)) {
+        throw createError({ statusCode: 429, statusMessage: 'Too Many Requests' });
+    }
+
     const body = await readBody(event);
     const parsed = feedbackRequestSchema.safeParse(body);
 
@@ -65,6 +73,10 @@ export default defineEventHandler(async (event) => {
 
     if (!conversation) {
         throw createError({ statusCode: 404, statusMessage: 'Not Found' });
+    }
+
+    if (turn > conversation.turns) {
+        throw createError({ statusCode: 400, statusMessage: 'Bad Request' });
     }
 
     await writeAuditEntry(config.auditFile, {

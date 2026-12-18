@@ -70,6 +70,9 @@ const LOCK_ARGS = [
     'skills.include_instructions=false',
 ];
 
+/** Cap on stdout plus stderr; real runs write a few KB. */
+const MAX_OUTPUT_LENGTH = 1024 * 1024;
+
 /**
  * Strict output schema (docs/codex-adapter.md §3): every property required,
  * `additionalProperties: false` on every object, no `oneOf`/`anyOf`.
@@ -240,32 +243,49 @@ export function createCodexProvider(config: IAssistantConfig): IModelProvider {
                 let stderr = '';
                 let timedOut = false;
                 let aborted = false;
+                let overflow = false;
 
-                child.stdout.setEncoding('utf8').on('data', (d: string) => {
-                    stdout += d;
-                });
-                child.stderr.setEncoding('utf8').on('data', (d: string) => {
-                    stderr += d;
-                });
-
-                const killTimer = setTimeout(() => {
-                    timedOut = true;
+                const stop = () => {
                     child.kill('SIGTERM');
                     setTimeout(() => {
                         if (child.exitCode === null && child.signalCode === null) {
                             child.kill('SIGKILL');
                         }
                     }, 3000).unref();
+                };
+
+                const collect = (append: (d: string) => void) => (d: string) => {
+                    if (overflow) {
+                        return;
+                    }
+
+                    if (stdout.length + stderr.length + d.length > MAX_OUTPUT_LENGTH) {
+                        overflow = true;
+                        stop();
+
+                        return;
+                    }
+
+                    append(d);
+                };
+
+                child.stdout.setEncoding('utf8').on('data', collect((d) => {
+                    stdout += d;
+                }));
+                child.stderr.setEncoding('utf8').on('data', collect((d) => {
+                    stderr += d;
+                }));
+                // The CLI may exit before it has read the transcript (EPIPE); its exit status reports the failure.
+                child.stdin.on('error', () => undefined);
+
+                const killTimer = setTimeout(() => {
+                    timedOut = true;
+                    stop();
                 }, config.stepTimeoutMs);
 
                 const onAbort = () => {
                     aborted = true;
-                    child.kill('SIGTERM');
-                    setTimeout(() => {
-                        if (child.exitCode === null && child.signalCode === null) {
-                            child.kill('SIGKILL');
-                        }
-                    }, 3000).unref();
+                    stop();
                 };
 
                 if (request.signal) {
@@ -310,6 +330,10 @@ export function createCodexProvider(config: IAssistantConfig): IModelProvider {
                     throw new ModelError('timeout', `Codex CLI did not finish within ${config.stepTimeoutMs} ms.`);
                 }
 
+                if (overflow) {
+                    throw new ModelError('invalid_output', `Codex CLI wrote more than ${MAX_OUTPUT_LENGTH} characters.`);
+                }
+
                 const events = stdout
                     .split('\n')
                     .filter(Boolean)
@@ -325,7 +349,9 @@ export function createCodexProvider(config: IAssistantConfig): IModelProvider {
                 const completed = events.find((e) => e.type === 'turn.completed');
 
                 if (failed || code !== 0 || !completed) {
-                    const message = failed?.error?.message ?? stderr.trim() ?? `exit ${code} signal ${exitSignal}`;
+                    const message = failed?.error?.message ||
+                        stderr.trim() ||
+                        `Codex CLI exited with code ${code}${exitSignal ? `, signal ${exitSignal}` : ''}.`;
 
                     throw new ModelError(classify(message), message);
                 }
@@ -360,15 +386,20 @@ export function createCodexProvider(config: IAssistantConfig): IModelProvider {
 
                 const usage: IModelUsage | undefined = completed.usage ?
                     {
-                        inputTokens: (completed.usage.input_tokens ?? 0) + (completed.usage.reasoning_output_tokens ?? 0),
+                        // output_tokens already includes reasoning_output_tokens.
+                        inputTokens: completed.usage.input_tokens ?? 0,
                         outputTokens: completed.usage.output_tokens ?? 0,
                     } :
                     undefined;
 
                 if (value.kind === 'answer') {
+                    if (typeof value.text !== 'string' || value.text.trim().length === 0) {
+                        throw new ModelError('invalid_output', 'kind "answer" without text');
+                    }
+
                     return {
                         type: 'answer', 
-                        text: value.text ?? '', 
+                        text: value.text, 
                         usage, 
                     };
                 }

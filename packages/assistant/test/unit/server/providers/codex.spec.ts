@@ -378,6 +378,74 @@ describe('createCodexProvider', () => {
         await expect(provider.next(request)).rejects.toMatchObject({ kind: 'invalid_output' });
     });
 
+    it('throws invalid_output when an answer has no text', async () => {
+        const stub = await createStub(printingStub([
+            agentMessageEvent(JSON.stringify({
+                kind: 'answer', 
+                calls: [], 
+                text: ' ', 
+            })),
+            turnCompletedEvent(),
+        ]));
+        const provider = createCodexProvider(config({ codexBin: stub }));
+
+        await expect(provider.next(request)).rejects.toMatchObject({ kind: 'invalid_output' });
+    });
+
+    it('does not count reasoning tokens as input', async () => {
+        const stub = await createStub(printingStub([
+            agentMessageEvent(JSON.stringify({
+                kind: 'answer', 
+                calls: [], 
+                text: 'ok', 
+            })),
+            JSON.stringify({
+                type: 'turn.completed',
+                usage: {
+                    input_tokens: 2655, 
+                    output_tokens: 84, 
+                    reasoning_output_tokens: 15, 
+                },
+            }),
+        ]));
+        const provider = createCodexProvider(config({ codexBin: stub }));
+        const decision = await provider.next(request);
+
+        expect(decision.usage).toEqual({ inputTokens: 2655, outputTokens: 84 });
+    });
+
+    it('reports the exit code when the CLI fails without any message', async () => {
+        const stub = await createStub('process.exit(3);');
+        const provider = createCodexProvider(config({ codexBin: stub }));
+
+        await expect(provider.next(request)).rejects.toMatchObject({ message: expect.stringContaining('exited with code 3') });
+    });
+
+    it('survives a CLI that exits before reading a large transcript', async () => {
+        const stub = await createStub('process.exit(1);');
+        const provider = createCodexProvider(config({ codexBin: stub }));
+        const big: IModelRequest = { ...request, messages: [{ role: 'user', content: 'x'.repeat(4 * 1024 * 1024) }] };
+
+        await expect(provider.next(big)).rejects.toBeInstanceOf(ModelError);
+    });
+
+    it('kills the CLI and fails when it writes more than 1 MB', async () => {
+        const answer = agentMessageEvent(JSON.stringify({
+            kind: 'answer', 
+            calls: [], 
+            text: 'ok', 
+        }));
+        const stub = await createStub([
+            'const noise = JSON.stringify({ type: \'item.started\', item: { type: \'reasoning\', text: \'x\'.repeat(1000) } });',
+            'for (let i = 0; i < 2000; i++) { process.stdout.write(noise + "\\n"); }',
+            `process.stdout.write(${JSON.stringify(answer)} + "\\n");`,
+            `process.stdout.write(${JSON.stringify(turnCompletedEvent())} + "\\n");`,
+        ].join('\n'));
+        const provider = createCodexProvider(config({ codexBin: stub }));
+
+        await expect(provider.next(request)).rejects.toMatchObject({ kind: 'invalid_output' });
+    });
+
     it('has id codex-cli:<model>', () => {
         const provider = createCodexProvider(config({ model: 'gpt-6-luna' }));
 

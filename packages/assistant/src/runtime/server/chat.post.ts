@@ -19,8 +19,14 @@ import { createDipClient } from './dip';
 import { createProvider } from './providers';
 import { createTools } from './tools';
 import type { IAssistantConfig, IAssistantUser } from './types';
-import { MESSAGE_MAX_LENGTH } from '../shared/constants';
+import { MESSAGE_MAX_LENGTH, PermissionName } from '../shared/constants';
 import type { AssistantEvent, IChatRequest, UseCase } from '../shared/types';
+
+/** The assistant submits queries and reads their aggregate results, so it needs both permissions. */
+const REQUIRED_PERMISSIONS: Record<UseCase, PermissionName[]> = {
+    mtb: [PermissionName.MTB_QUERY_SUBMIT, PermissionName.MTB_RESULT_SUMMARY_READ],
+    rd: [PermissionName.RD_QUERY_SUBMIT, PermissionName.RD_RESULT_SUMMARY_READ],
+};
 
 const chatRequestSchema = z.object({
     conversationId: z.uuid().optional(),
@@ -82,11 +88,15 @@ export default defineEventHandler(async (event) => {
         conversationId, 
     } = parsed.data as IChatRequest & { useCase: UseCase };
 
-    // 5. Permission, rate limit, busy check
-    const requiredPermission = `${useCase}_query_submit`;
+    // 5. Permissions, rate limit, busy check
+    const missing = REQUIRED_PERMISSIONS[useCase].filter((permission) => !user.permissions.includes(permission));
 
-    if (!user.permissions.includes(requiredPermission)) {
-        throw createError({ statusCode: 403, statusMessage: 'Forbidden' });
+    if (missing.length > 0) {
+        throw createError({
+            statusCode: 403,
+            statusMessage: 'Forbidden',
+            message: `Ihnen fehlt die Berechtigung für den Assistenten im Bereich ${useCase.toUpperCase()} (${missing.join(', ')}).`,
+        });
     }
 
     if (!getRateLimiter().check(user.id, config.rateLimitPerMinute)) {
@@ -94,11 +104,13 @@ export default defineEventHandler(async (event) => {
     }
 
     const store = getConversationStore();
-    let conversation = conversationId ? store.get(conversationId, user.id) : undefined;
+    const existing = conversationId ? store.get(conversationId, user.id) : undefined;
+    // A conversation belongs to one use case; a request for another use case starts a new one.
+    let conversation = existing?.useCase === useCase ? existing : undefined;
     const isNew = !conversation;
 
     if (!conversation) {
-        conversation = store.create(user.id);
+        conversation = store.create(user.id, useCase);
     }
 
     if (conversation.running) {
@@ -111,15 +123,24 @@ export default defineEventHandler(async (event) => {
     // 6. Event stream
     const stream = createEventStream(event);
     const abortController = new AbortController();
+    const response = event.node.res;
 
-    stream.onClosed(() => abortController.abort());
+    // h3's own close detection listens on the request, which has already closed once the body is read.
+    response.once('close', () => {
+        if (!response.writableFinished) {
+            abortController.abort();
+        }
+    });
 
     const hardDeadline = setTimeout(
-        () => abortController.abort(),
+        () => abortController.abort(new DOMException('The turn deadline has passed.', 'TimeoutError')),
         config.maxSteps * config.stepTimeoutMs,
     );
 
+    let doneSent = false;
+
     const emit = (e: AssistantEvent) => {
+        doneSent ||= e.type === 'done';
         stream.push({ event: e.type, data: JSON.stringify(e) });
     };
 
@@ -173,14 +194,19 @@ export default defineEventHandler(async (event) => {
                 usage: result.usage.inputTokens > 0 ? result.usage : undefined,
                 unverifiedNumbers: result.unverifiedNumbers,
                 errorCode: result.errorCode,
+                cancelled: result.cancelled || undefined,
             });
         } catch (e) {
             console.error('[assistant] turn failed', e);
-            emit({
-                type: 'error', 
-                code: 'internal', 
-                message: 'Interner Fehler des Assistenten.', 
-            });
+
+            // The event order ends with `done`; nothing may follow it.
+            if (!doneSent) {
+                emit({
+                    type: 'error', 
+                    code: 'internal', 
+                    message: 'Interner Fehler des Assistenten.', 
+                });
+            }
         } finally {
             clearTimeout(hardDeadline);
             active.running = false;
