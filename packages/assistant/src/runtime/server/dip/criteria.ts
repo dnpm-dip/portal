@@ -112,8 +112,10 @@ const HGVS_TOKEN = /delins|del|ins|dup|fs|ext|[a-z]{3}|[a-z]|\d+|[_*=?()[\];]/iy
 
 /**
  * Rewrites an HGVS protein change to the form both DIP use cases find by substring:
- * three-letter amino acids, no reference sequence, no `p.` and no outer parentheses
- * (`p.g12c`, `p.(G12C)` -> `Gly12Cys`; stored values look like `NP_000129.3:p.(Cys587Tyr)`).
+ * three-letter amino acids, stop codons as `Ter`, no reference sequence, no `p.` and no
+ * outer parentheses (`p.g12c`, `p.(G12C)` -> `Gly12Cys`, `p.Q61*` -> `Gln61Ter`; stored
+ * values look like `NP_000129.3:p.(Cys587Tyr)`). Without an amino acid the result would
+ * be a bare number that matches almost every stored value, so such input is rejected.
  */
 export function normaliseProteinChange(value: string): string | undefined {
     let rest = value.trim().replace(/^[a-z]{2}_\d+(?:\.\d+)?:/i, '').replace(/^p\./i, '');
@@ -123,6 +125,7 @@ export function normaliseProteinChange(value: string): string | undefined {
     }
 
     const parts: string[] = [];
+    let aminoAcids = 0;
 
     HGVS_TOKEN.lastIndex = 0;
 
@@ -135,10 +138,14 @@ export function normaliseProteinChange(value: string): string | undefined {
 
         const lower = token.toLowerCase();
 
-        if (/^(?:delins|del|ins|dup|fs|ext)$/.test(lower) || /^[\d_*=?()[\];]+$/.test(token)) {
+        if (token === '*') {
+            parts.push('Ter');
+            aminoAcids++;
+        } else if (/^(?:delins|del|ins|dup|fs|ext)$/.test(lower) || /^[\d_=?()[\];]+$/.test(token)) {
             parts.push(lower);
         } else if (THREE_LETTER.has(lower)) {
             parts.push(THREE_LETTER.get(lower)!);
+            aminoAcids++;
         } else if (token.length === 3) {
             HGVS_TOKEN.lastIndex -= 2;
 
@@ -149,21 +156,23 @@ export function normaliseProteinChange(value: string): string | undefined {
             }
 
             parts.push(one);
+            aminoAcids++;
         } else if (AMINO_ACIDS[token.toUpperCase()]) {
             parts.push(AMINO_ACIDS[token.toUpperCase()]!);
+            aminoAcids++;
         } else {
             return undefined;
         }
     }
 
-    return parts.length > 0 && /\d/.test(rest) ? parts.join('') : undefined;
+    return aminoAcids > 0 && /\d/.test(rest) ? parts.join('') : undefined;
 }
 
 function proteinChange(value: string): string {
     const normalised = normaliseProteinChange(value);
 
     if (!normalised) {
-        throw new ToolError(`proteinChange "${value}" is not an HGVS protein change. Use one- or three-letter amino acids such as p.G12C, p.Gly12Cys or p.E746_A750del; write stop codons as * or Ter.`);
+        throw new ToolError(`proteinChange "${value}" is not an HGVS protein change. Use one- or three-letter amino acids such as p.G12C, p.Gly12Cys or p.E746_A750del; stop codons may be written as * or Ter and are submitted as Ter.`);
     }
 
     return normalised;
@@ -571,7 +580,7 @@ export function populationStatement(useCase: 'mtb' | 'rd', criteria: any, count:
     const unit = useCase === 'mtb' ? 'Patienten' : 'Fälle';
     const numbers = total === undefined ? numberFormat.format(count) : `${numberFormat.format(count)} von ${numberFormat.format(total)} ${unit}`;
     const spelling = count === 0 && hasVariantText(useCase, criteria) ?
-        ' (keine Treffer können auch an einer anderen Schreibweise der Variante liegen)' :
+        ' (dass es keine Treffer gibt, kann auch an einer abweichenden Schreibweise der Variante liegen)' :
         '';
 
     return `${prefix}: ${numbers}${total === undefined ? ` ${unit} (Standortgesamtzahl unbekannt)` : ''}${spelling}`;

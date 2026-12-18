@@ -80,7 +80,10 @@ describe('protein change normalisation', () => {
         expect(normaliseProteinChange('p.C587Y')).toBe('Cys587Tyr');
         expect(normaliseProteinChange('NP_000129.3:p.(Cys587Tyr)')).toBe('Cys587Tyr');
         expect(normaliseProteinChange('p.E746_A750del')).toBe('Glu746_Ala750del');
-        expect(normaliseProteinChange('p.R97Gfs*23')).toBe('Arg97Glyfs*23');
+        expect(normaliseProteinChange('p.R97Gfs*23')).toBe('Arg97GlyfsTer23');
+        expect(normaliseProteinChange('p.Q61*')).toBe('Gln61Ter');
+        expect(normaliseProteinChange('p.E3*')).toBe('Glu3Ter');
+        expect(normaliseProteinChange('p.Thr1556AsnfsTer3')).toBe('Thr1556AsnfsTer3');
         expect(normaliseProteinChange('p.G12')).toBe('Gly12');
     });
 
@@ -88,6 +91,9 @@ describe('protein change normalisation', () => {
         expect(normaliseProteinChange('p.R213X')).toBeUndefined();
         expect(normaliseProteinChange('Marfan')).toBeUndefined();
         expect(normaliseProteinChange('p.=')).toBeUndefined();
+        expect(normaliseProteinChange('p.0')).toBeUndefined();
+        expect(normaliseProteinChange('p.12')).toBeUndefined();
+        expect(normaliseProteinChange('p.(12_14del)')).toBeUndefined();
     });
 });
 
@@ -158,7 +164,7 @@ describe('population statement', () => {
     });
 
     it('says that spelling can cause a zero only for zero matches with variant text', () => {
-        const hint = 'keine Treffer können auch an einer anderen Schreibweise der Variante liegen';
+        const hint = 'dass es keine Treffer gibt, kann auch an einer abweichenden Schreibweise der Variante liegen';
 
         expect(populationStatement('rd', { variants: [{ gene: { code: 'HGNC:3603', display: 'FBN1' }, proteinChange: 'Cys587Tyr' }] }, 0, 8435)).toContain(hint);
         expect(populationStatement('mtb', {
