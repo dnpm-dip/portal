@@ -84,17 +84,19 @@ export async function getCatalogEntry(dip: IDipClient, system: CatalogSystem, co
         return direct;
     }
 
-    const parent = entryAt(index, normaliseCatalogCode(code).slice(0, -1));
+    const normalised = normaliseCatalogCode(code);
+    const parent = entryAt(index, normalised.slice(0, -1));
 
-    if (!parent) {
+    if (!parent?.modifiers?.includes(normalised.slice(-1))) {
         return undefined;
     }
 
     return {
-        ...parent, 
-        code: normaliseCatalogCode(code), 
-        texts: [parent.display], 
-        aliases: [], 
+        code: normalised,
+        display: parent.display,
+        parent: parent.code,
+        texts: [parent.display],
+        aliases: [],
     };
 }
 

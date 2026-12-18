@@ -96,6 +96,12 @@ export function buildCatalogIndex(system: CatalogSystem, concepts: ICatalogConce
             entry.parent = parent;
         }
 
+        const modifiers = concept.properties?.ValidModifierClasses;
+
+        if (system === 'icd10gm' && modifiers?.length) {
+            entry.modifiers = modifiers;
+        }
+
         if (system === 'alphaid') {
             const icd = concept.properties?.['primary-code-1']?.[0]?.replace(/[+*!]$/, '');
             const orpha = concept.properties?.['orpha-code']?.[0];

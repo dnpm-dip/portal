@@ -86,7 +86,8 @@ export interface IRunQueryResult {
     handle: string;
     count: number;
     total?: number;
-    percent: number;
+    /** Share of the site total; absent when the total is unknown. */
+    percent?: number;
     criteria: unknown;
     statement: string;
 }
@@ -106,6 +107,7 @@ export interface IDistributionViewResult {
         percent: number;
     }[];
     other?: { count: number; percent: number };
+    note?: string;
 }
 
 export interface ITableViewResult {
@@ -114,7 +116,9 @@ export interface ITableViewResult {
     view: string;
     part: string;
     unit: string;
-    total: number;
+    total?: number;
+    /** gene-alterations: number of distinct entity/alteration rows DIP has (not variants or patients). */
+    distinctCombinations?: number;
     columns: string[];
     rows: (string | number)[][];
     note?: string;
