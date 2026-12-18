@@ -36,11 +36,9 @@ function isQueryCard(card: AssistantCard): card is IQueryCard {
     return !('kind' in card);
 }
 
+// Views of one query can share handle, view and title (survival tables by grouping), so only an identical card is a repeat.
 function isSameResult(card: ResultCard, other: ResultCard) {
-    return card.handle === other.handle &&
-        card.view === other.view &&
-        card.part === other.part &&
-        card.title === other.title;
+    return JSON.stringify(card) === JSON.stringify(other);
 }
 
 export function useAssistantChat() {

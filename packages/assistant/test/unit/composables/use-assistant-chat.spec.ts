@@ -10,6 +10,7 @@ import type {
     AssistantEvent,
     IDistributionCard,
     IQueryCard,
+    ITableCard,
 } from '../../../src/runtime/shared/types';
 import { controlledFetch, eventsResponse } from '../../utils/stream';
 
@@ -41,6 +42,21 @@ function resultCard(extra: Partial<IDistributionCard> = {}): IDistributionCard {
         total: 2,
         rows: [],
         ...extra,
+    };
+}
+
+function survivalCard(rows: (string | number)[][]): ITableCard {
+    return {
+        kind: 'table',
+        useCase: 'mtb',
+        handle: 'q1',
+        queryId: 'query-1',
+        view: 'survival-statistics',
+        title: 'Gesamtüberleben',
+        unit: 'Tage',
+        columns: ['Gruppe', 'Median (Tage)'],
+        rows,
+        note: 'Median 0 = nicht erreicht',
     };
 }
 
@@ -294,10 +310,12 @@ describe('useAssistantChat', () => {
     });
 
     it('replaces a repeated result card instead of stacking it', async () => {
+        const gender = resultCard({ title: 'Geschlechterverteilung', keyLabel: 'Geschlecht' });
+
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue(eventsResponse([
-            { type: 'result', card: resultCard({ part: 'age', total: 2 }) },
-            { type: 'result', card: resultCard({ part: 'gender', title: 'Geschlechterverteilung' }) },
-            { type: 'result', card: resultCard({ part: 'age', total: 3 }) },
+            { type: 'result', card: resultCard() },
+            { type: 'result', card: gender },
+            { type: 'result', card: resultCard() },
             answer(1),
         ])));
 
@@ -305,10 +323,24 @@ describe('useAssistantChat', () => {
 
         await chat.send('Frage');
 
-        expect(chat.messages.value[1].cards).toEqual([
-            resultCard({ part: 'age', total: 3 }),
-            resultCard({ part: 'gender', title: 'Geschlechterverteilung' }),
-        ]);
+        expect(chat.messages.value[1].cards).toEqual([resultCard(), gender]);
+    });
+
+    it('keeps result cards of one view that differ only in their rows', async () => {
+        const byEntity = survivalCard([['C34', 400], ['C18', 900]]);
+        const byTreatment = survivalCard([['ja', 700], ['nein', 300]]);
+
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(eventsResponse([
+            { type: 'result', card: byEntity },
+            { type: 'result', card: byTreatment },
+            answer(1),
+        ])));
+
+        const chat = useAssistantChat();
+
+        await chat.send('Frage');
+
+        expect(chat.messages.value[1].cards).toEqual([byEntity, byTreatment]);
     });
 
     it('resets the conversation and keeps the selected use case', async () => {

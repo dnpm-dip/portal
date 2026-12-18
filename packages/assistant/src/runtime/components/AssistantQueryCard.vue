@@ -44,9 +44,26 @@ export default defineComponent({
             }
         };
 
-        onMounted(schedule);
+        // Browser timers stop while the computer sleeps, so the timeout can fire long after expiresAt.
+        const open = (event: MouseEvent) => {
+            schedule();
+
+            if (expired.value) {
+                event.preventDefault();
+            }
+        };
+
+        onMounted(() => {
+            schedule();
+            document.addEventListener('visibilitychange', schedule);
+            window.addEventListener('focus', schedule);
+        });
         watch(expiresAt, schedule);
-        onBeforeUnmount(() => clearTimeout(timer));
+        onBeforeUnmount(() => {
+            clearTimeout(timer);
+            document.removeEventListener('visibilitychange', schedule);
+            window.removeEventListener('focus', schedule);
+        });
 
         const formatCount = (value: number) => value.toLocaleString('de-DE');
 
@@ -54,6 +71,7 @@ export default defineComponent({
             NuxtLink,
             expired,
             formatCount,
+            open,
         };
     },
 });
@@ -119,6 +137,7 @@ export default defineComponent({
             rel="noopener"
             size="sm"
             color="primary"
+            @click="open"
         >
             <VCIcon name="fa6-solid:arrow-up-right-from-square" />
             Im Abfragebereich öffnen

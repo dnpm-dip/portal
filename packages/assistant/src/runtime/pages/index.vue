@@ -83,15 +83,21 @@ export default defineNuxtComponent({
         }, { immediate: true });
         watch(selectedUseCase, () => reset());
 
+        const ask = (text: string) => {
+            if (availableUseCases.value.includes(selectedUseCase.value)) {
+                send(text);
+            }
+        };
+
         return {
             abort,
+            ask,
             availableUseCases,
             busy,
             conversationId,
             messages,
             reset,
             selectedUseCase,
-            send,
         };
     },
 });
@@ -152,12 +158,13 @@ export default defineNuxtComponent({
             :use-case="selectedUseCase"
             :conversation-id="conversationId"
             :busy="busy"
-            @ask="send"
+            :disabled="availableUseCases.length === 0"
+            @ask="ask"
         />
         <AssistantComposer
             :busy="busy"
             :disabled="availableUseCases.length === 0"
-            @submit="send"
+            @submit="ask"
             @abort="abort"
             @reset="reset"
         />

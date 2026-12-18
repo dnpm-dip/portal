@@ -63,7 +63,17 @@ describe('AssistantAnswer', () => {
 
         expect(wrapper.findAll('mark').map((mark) => mark.text())).toEqual([`13${HIDDEN_NOTE}`, `47.9${HIDDEN_NOTE}`]);
         expect(wrapper.findAll('mark .sr-only')).toHaveLength(2);
-        expect(wrapper.text()).toContain('Markierte Zahlen wurden nicht in den Abfrageergebnissen gefunden: 13, 47.9');
+        expect(wrapper.text()).toContain('Markierte Zahlen wurden nicht in den Abfrageergebnissen gefunden: 13; 47.9');
+    });
+
+    it('lists comma decimals so that they cannot be read as two numbers', () => {
+        const { wrapper } = mountComponent(AssistantAnswer, {
+            text: 'Der Anteil liegt bei 3,0 % von 13 Patienten.',
+            unverifiedNumbers: ['3,0', '13'],
+        });
+
+        expect(markedNumbers(wrapper)).toEqual(['3,0', '13']);
+        expect(wrapper.text()).toContain('Markierte Zahlen wurden nicht in den Abfrageergebnissen gefunden: 3,0; 13');
     });
 
     it('shows no unverified-number line when every number was found', () => {

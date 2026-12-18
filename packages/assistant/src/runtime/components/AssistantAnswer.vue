@@ -133,7 +133,7 @@ export default defineComponent({
     },
     setup(props) {
         const blocks = computed(() => parseBlocks(props.text, props.unverifiedNumbers));
-        const unverifiedList = computed(() => [...new Set(props.unverifiedNumbers.filter(Boolean))].join(', '));
+        const unverifiedList = computed(() => [...new Set(props.unverifiedNumbers.filter(Boolean))].join('; '));
         const duration = computed(() => {
             if (props.durationMs === undefined) {
                 return '';

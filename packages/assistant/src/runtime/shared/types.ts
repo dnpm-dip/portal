@@ -81,8 +81,6 @@ interface IResultCardBase {
     queryId: string;
     /** View name, e.g. `demographics`, `tumor-diagnostics`. */
     view: string;
-    /** Distribution within the view, e.g. `age`; a repeated view with the same handle, part and title replaces the card. */
-    part?: string;
     /** German title, e.g. `Altersverteilung`. */
     title: string;
     /** German unit of the counts: `Patienten`, `Fälle`, `Diagnosen`, `Empfehlungen`, `Varianten`. */

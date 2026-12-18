@@ -9,6 +9,7 @@ import {
 } from 'vitest';
 import { RouterLinkStub } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import AssistantQueryCard from '../../../src/runtime/components/AssistantQueryCard.vue';
 import type { IQueryCard } from '../../../src/runtime/shared/types';
 
@@ -99,5 +100,45 @@ describe('AssistantQueryCard', () => {
 
         await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
         expect(wrapper.text()).toContain('Die Abfrage-Sitzung ist abgelaufen.');
+    });
+
+    // Browser timers stop while the computer sleeps, so the timeout at expiresAt can fire long after it.
+    it.each([
+        ['the page becomes visible', () => document.dispatchEvent(new Event('visibilitychange'))],
+        ['the window gets focus', () => window.dispatchEvent(new Event('focus'))],
+    ])('re-checks the expiry when %s after the timer was held back', async (_name, wake) => {
+        vi.useFakeTimers({ now: new Date('2026-01-01T10:00:00.000Z') });
+
+        const { wrapper } = mountCard(createCard({ expiresAt: '2026-01-01T10:10:00.000Z' }));
+
+        vi.setSystemTime(new Date('2026-01-01T11:00:00.000Z'));
+        wake();
+        await nextTick();
+
+        expect(wrapper.text()).toContain('Die Abfrage-Sitzung ist abgelaufen.');
+        expect(wrapper.findComponent(VCButton).exists()).toBe(false);
+    });
+
+    it('does not open a query whose session expired while the timer was held back', async () => {
+        vi.useFakeTimers({ now: new Date('2026-01-01T10:00:00.000Z') });
+
+        const { wrapper } = mountCard(createCard({ expiresAt: '2026-01-01T10:10:00.000Z' }));
+        const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+        vi.setSystemTime(new Date('2026-01-01T11:00:00.000Z'));
+        wrapper.find('a').element.dispatchEvent(click);
+        await nextTick();
+
+        expect(click.defaultPrevented).toBe(true);
+        expect(wrapper.text()).toContain('Die Abfrage-Sitzung ist abgelaufen.');
+    });
+
+    it('opens a query whose session is still valid', () => {
+        const { wrapper } = mountCard(createCard());
+        const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+        wrapper.find('a').element.dispatchEvent(click);
+
+        expect(click.defaultPrevented).toBe(false);
     });
 });
