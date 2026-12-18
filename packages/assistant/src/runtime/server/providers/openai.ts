@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { checkAssistantConfig } from '../config';
 import { ModelError } from '../errors';
 import type {
@@ -146,7 +147,7 @@ export function createOpenAIProvider(config: IAssistantConfig, fetchImpl?: typeo
                 choices?: {
                     message?: {
                         content?: string | null;
-                        tool_calls?: { id: string; function: { name: string; arguments: string } }[];
+                        tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[];
                     };
                 }[];
                 usage?: { prompt_tokens?: number; completion_tokens?: number };
@@ -172,18 +173,21 @@ export function createOpenAIProvider(config: IAssistantConfig, fetchImpl?: typeo
             }
 
             if (message.tool_calls && message.tool_calls.length > 0) {
-                const calls: IToolCall[] = message.tool_calls.map((tc) => {
+                // Server-side ids: some servers repeat call_1, call_2 ... in every response.
+                const prefix = randomUUID().slice(0, 8);
+                const calls: IToolCall[] = message.tool_calls.map((tc, index) => {
+                    const raw = tc.function?.arguments ?? '{}';
                     let args: unknown;
 
                     try {
-                        args = JSON.parse(tc.function.arguments);
+                        args = JSON.parse(raw);
                     } catch {
-                        args = { __invalid: tc.function.arguments };
+                        args = { __invalid: raw };
                     }
 
                     return {
-                        id: tc.id,
-                        name: tc.function.name,
+                        id: `call_${prefix}_${index}`,
+                        name: tc.function?.name ?? '',
                         arguments: args,
                     };
                 });

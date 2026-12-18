@@ -174,7 +174,7 @@ export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
 
             const calls = decision.calls.slice(0, MAX_TOOL_CALLS_PER_STEP);
 
-            messages.push({ role: 'tool_calls', calls: decision.calls });
+            messages.push({ role: 'tool_calls', calls });
 
             for (const call of calls) {
                 const tool = tools.find((t) => t.name === call.name);

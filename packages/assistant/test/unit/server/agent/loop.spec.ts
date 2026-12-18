@@ -623,7 +623,8 @@ describe('runTurn', () => {
         }
     });
 
-    it('emits at most 4 tool calls per step', async () => {
+    it('emits and records at most 4 tool calls per step', async () => {
+        let recordedCalls = 0;
         const provider = createFakeProvider([
             {
                 type: 'tool_calls',
@@ -633,7 +634,13 @@ describe('runTurn', () => {
                     arguments: { code: `C${i}` },
                 })),
             },
-            { type: 'answer', text: 'Fertig.' },
+            (req) => {
+                const recorded = req.messages.find((m) => m.role === 'tool_calls');
+
+                recordedCalls = recorded?.role === 'tool_calls' ? recorded.calls.length : -1;
+
+                return { type: 'answer', text: 'Fertig.' };
+            },
         ]);
         const { events, emit } = collectEvents();
 
@@ -653,6 +660,7 @@ describe('runTurn', () => {
         const runningSteps = events.filter((e) => e.type === 'step' && e.step.status === 'running');
 
         expect(runningSteps).toHaveLength(4);
+        expect(recordedCalls).toBe(4);
     });
 
     it('cuts tool result content to 8 KB', async () => {

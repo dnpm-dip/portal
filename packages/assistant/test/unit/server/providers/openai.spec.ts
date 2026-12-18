@@ -100,6 +100,7 @@ describe('createOpenAIProvider', () => {
         expect(decision.calls).toHaveLength(1);
         expect(decision.calls[0]?.name).toBe('lookup_code');
         expect(decision.calls[0]?.arguments).toEqual({ code: 'C34' });
+        expect(decision.calls[0]?.id).toMatch(/^call_[0-9a-f]{8}_0$/);
     });
 
     it('maps non-JSON arguments to { __invalid }', async () => {
