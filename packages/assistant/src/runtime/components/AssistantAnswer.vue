@@ -21,7 +21,9 @@ type AnswerBlock = {
 };
 
 function escapeRegExp(value: string) {
-    return RegExp.escape(value);
+    // RegExp.escape needs Safari 18.2 / Firefox 134 and the build adds no polyfill.
+    // eslint-disable-next-line unicorn/prefer-regexp-escape
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function splitSegments(text: string, unverifiedNumbers: string[]) {
@@ -131,6 +133,7 @@ export default defineComponent({
     },
     setup(props) {
         const blocks = computed(() => parseBlocks(props.text, props.unverifiedNumbers));
+        const unverifiedList = computed(() => [...new Set(props.unverifiedNumbers.filter(Boolean))].join('; '));
         const duration = computed(() => {
             if (props.durationMs === undefined) {
                 return '';
@@ -146,6 +149,7 @@ export default defineComponent({
         return {
             blocks,
             duration,
+            unverifiedList,
         };
     },
 });
@@ -174,6 +178,12 @@ export default defineComponent({
                 </li>
             </ul>
         </template>
+        <p
+            v-if="unverifiedList"
+            class="mb-0 mt-2 text-xs"
+        >
+            Markierte Zahlen wurden nicht in den Abfrageergebnissen gefunden: {{ unverifiedList }}
+        </p>
         <p
             v-if="model || duration"
             class="mb-0 mt-2 text-xs text-fg-muted"

@@ -10,8 +10,12 @@ import {
     onMounted,
     ref,
     resolveComponent,
+    watch,
 } from 'vue';
 import type { IQueryCard } from '../shared/types';
+
+// setTimeout fires at once for delays beyond 2^31 - 1 ms.
+const MAX_TIMEOUT_MS = 2_147_483_647;
 
 export default defineComponent({
     components: {
@@ -28,22 +32,37 @@ export default defineComponent({
     setup(props) {
         const NuxtLink = resolveComponent('NuxtLink');
         const now = ref(Date.now());
-        let timer: ReturnType<typeof setInterval> | undefined;
-        const expired = computed(() => {
-            const expiresAt = Date.parse(props.card.expiresAt);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const expiresAt = computed(() => Date.parse(props.card.expiresAt));
+        const expired = computed(() => Number.isFinite(expiresAt.value) && expiresAt.value <= now.value);
+        const schedule = () => {
+            clearTimeout(timer);
+            now.value = Date.now();
 
-            return Number.isFinite(expiresAt) && expiresAt <= now.value;
-        });
+            if (Number.isFinite(expiresAt.value) && expiresAt.value > now.value) {
+                timer = setTimeout(schedule, Math.min(expiresAt.value - now.value, MAX_TIMEOUT_MS));
+            }
+        };
+
+        // Browser timers stop while the computer sleeps, so the timeout can fire long after expiresAt.
+        const open = (event: MouseEvent) => {
+            schedule();
+
+            if (expired.value) {
+                event.preventDefault();
+            }
+        };
 
         onMounted(() => {
-            timer = setInterval(() => {
-                now.value = Date.now();
-            }, 1000);
+            schedule();
+            document.addEventListener('visibilitychange', schedule);
+            window.addEventListener('focus', schedule);
         });
+        watch(expiresAt, schedule);
         onBeforeUnmount(() => {
-            if (timer) {
-                clearInterval(timer);
-            }
+            clearTimeout(timer);
+            document.removeEventListener('visibilitychange', schedule);
+            window.removeEventListener('focus', schedule);
         });
 
         const formatCount = (value: number) => value.toLocaleString('de-DE');
@@ -52,6 +71,7 @@ export default defineComponent({
             NuxtLink,
             expired,
             formatCount,
+            open,
         };
     },
 });
@@ -113,11 +133,15 @@ export default defineComponent({
             v-else-if="card.url"
             :as="NuxtLink"
             :to="card.url"
+            target="_blank"
+            rel="noopener"
             size="sm"
             color="primary"
+            @click="open"
         >
             <VCIcon name="fa6-solid:arrow-up-right-from-square" />
             Im Abfragebereich öffnen
+            <span class="sr-only">(öffnet in einem neuen Tab)</span>
         </VCButton>
         <p
             v-else

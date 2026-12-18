@@ -47,16 +47,18 @@ export default defineNuxtComponent({
             });
         }
 
-        const mtbAllowed = usePermissionCheck({ name: PermissionName.MTB_QUERY_SUBMIT });
-        const rdAllowed = usePermissionCheck({ name: PermissionName.RD_QUERY_SUBMIT });
+        const mtbSubmit = usePermissionCheck({ name: PermissionName.MTB_QUERY_SUBMIT });
+        const mtbRead = usePermissionCheck({ name: PermissionName.MTB_RESULT_SUMMARY_READ });
+        const rdSubmit = usePermissionCheck({ name: PermissionName.RD_QUERY_SUBMIT });
+        const rdRead = usePermissionCheck({ name: PermissionName.RD_RESULT_SUMMARY_READ });
         const availableUseCases = computed<UseCase[]>(() => {
             const items: UseCase[] = [];
 
-            if (mtbAllowed.value) {
+            if (mtbSubmit.value && mtbRead.value) {
                 items.push('mtb');
             }
 
-            if (rdAllowed.value) {
+            if (rdSubmit.value && rdRead.value) {
                 items.push('rd');
             }
 
@@ -81,15 +83,21 @@ export default defineNuxtComponent({
         }, { immediate: true });
         watch(selectedUseCase, () => reset());
 
+        const ask = (text: string) => {
+            if (availableUseCases.value.includes(selectedUseCase.value)) {
+                send(text);
+            }
+        };
+
         return {
             abort,
+            ask,
             availableUseCases,
             busy,
             conversationId,
             messages,
             reset,
             selectedUseCase,
-            send,
         };
     },
 });
@@ -142,7 +150,7 @@ export default defineNuxtComponent({
             size="sm"
             class="mb-4"
         >
-            Für keinen Datenbereich ist die Berechtigung zum Erstellen von Abfragen vorhanden.
+            Für keinen Datenbereich sind die Berechtigungen zum Erstellen von Abfragen und zum Lesen der Ergebnisse vorhanden.
         </VCAlert>
 
         <AssistantMessageList
@@ -150,12 +158,13 @@ export default defineNuxtComponent({
             :use-case="selectedUseCase"
             :conversation-id="conversationId"
             :busy="busy"
-            @ask="send"
+            :disabled="availableUseCases.length === 0"
+            @ask="ask"
         />
         <AssistantComposer
             :busy="busy"
             :disabled="availableUseCases.length === 0"
-            @submit="send"
+            @submit="ask"
             @abort="abort"
             @reset="reset"
         />

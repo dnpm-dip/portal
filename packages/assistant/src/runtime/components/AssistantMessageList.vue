@@ -44,6 +44,10 @@ export default defineComponent({
             type: Boolean,
             default: false,
         },
+        disabled: {
+            type: Boolean,
+            default: false,
+        },
     },
     emits: ['ask'],
     setup(props) {
@@ -60,7 +64,7 @@ export default defineComponent({
         aria-live="polite"
         aria-relevant="additions text"
     >
-        <template v-if="messages.length === 0">
+        <template v-if="messages.length === 0 && !disabled">
             <VCEmptyState
                 icon="fa6-solid:comment-dots"
                 title="Wie kann ich helfen?"

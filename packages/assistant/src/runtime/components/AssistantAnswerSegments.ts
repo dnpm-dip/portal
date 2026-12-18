@@ -27,7 +27,7 @@ export default defineComponent({
                 return h('mark', {
                     key: index,
                     title: 'Diese Zahl kommt in keinem Abfrageergebnis vor.',
-                }, [content]);
+                }, [content, h('span', { class: 'sr-only' }, ' (nicht in den Abfrageergebnissen gefunden)')]);
             }
 
             return h(Fragment, { key: index }, [content]);
