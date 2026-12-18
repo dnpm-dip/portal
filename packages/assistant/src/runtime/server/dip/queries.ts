@@ -70,7 +70,7 @@ async function loadTotal(ctx: QueryToolContext): Promise<number> {
     try {
         return await count(ctx, query.id);
     } finally {
-        await ctx.dip.delete(`${ctx.useCase}/queries/${query.id}`, { signal: ctx.signal });
+        await ctx.dip.delete(`${ctx.useCase}/queries/${query.id}`).catch(() => undefined);
     }
 }
 
@@ -87,7 +87,8 @@ export async function getSiteTotal(ctx: QueryToolContext): Promise<number> {
         value?: number 
     } = {
         expiresAt: Date.now() + TOTAL_TTL_MS,
-        promise: loadTotal(ctx),
+        // Shared by concurrent callers: one user's cancel must not fail the others (the client timeout still applies).
+        promise: loadTotal({ ...ctx, signal: new AbortController().signal }),
     };
 
     totalLoads.set(ctx.useCase, entry);
@@ -133,7 +134,7 @@ async function checkEcho(ctx: QueryToolContext, query: IDipQuery): Promise<void>
         return;
     }
 
-    await ctx.dip.delete(`${ctx.useCase}/queries/${query.id}`, { signal: ctx.signal });
+    await ctx.dip.delete(`${ctx.useCase}/queries/${query.id}`).catch(() => undefined);
 
     throw new ToolError(`DIP did not recognise the code "${missing}" (its echo has no display). Call lookup_code and replace it with a valid code.`);
 }
@@ -193,7 +194,7 @@ export async function executeQuery(ctx: QueryToolContext, input: SimplifiedCrite
     try {
         matchCount = await count(ctx, query.id);
     } catch (error) {
-        await ctx.dip.delete(`${ctx.useCase}/queries/${query.id}`, { signal: ctx.signal });
+        await ctx.dip.delete(`${ctx.useCase}/queries/${query.id}`).catch(() => undefined);
 
         throw error;
     }

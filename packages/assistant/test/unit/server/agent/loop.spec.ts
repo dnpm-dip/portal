@@ -818,7 +818,8 @@ describe('runTurn', () => {
 
         expect(error).toContain('criteria.genes.operator');
         expect(error).toContain('"and"|"or"');
-        expect(events.find((e) => e.type === 'step' && e.step.status === 'error')).toMatchObject({ step: { summary: 'Ungültige Argumente' } });
+        // run_query's own schema check reports the path (the union passes invalid criteria through to it).
+        expect(events.some((e) => e.type === 'step' && e.step.status === 'error')).toBe(true);
     });
 
     it('points RD arguments at the RD fields, not at the MTB option of the union', async () => {

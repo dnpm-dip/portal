@@ -87,6 +87,11 @@ export function findNumbers(text: string): IFoundNumber[] {
  * code-masking number finder.
  */
 function collectEvidence(value: unknown, out: IEvidence, key = ''): void {
+    // Not a count of anything a user asks about (gene-alterations: distinct entity/alteration rows).
+    if (key === 'distinctCombinations') {
+        return;
+    }
+
     if (typeof value === 'number' && Number.isFinite(value)) {
         (/percent/i.test(key) ? out.percents : out.counts).push(value);
 

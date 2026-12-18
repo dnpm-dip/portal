@@ -303,6 +303,23 @@ describe('run_query', () => {
         });
     });
 
+    it('loads the shared site total and cleans up without the caller\'s cancel signal', async () => {
+        const fake = queryFake('mtb');
+        const { ctx } = createToolContext(fake.dip);
+        const controller = new AbortController();
+
+        ctx.signal = controller.signal;
+        await createRunQueryTool().run(ctx, { criteria: { diagnoses: ['C34'] } });
+
+        const totalPost = fake.calls.find((call) => call.method === 'POST' && (call.body as { criteria?: unknown }).criteria === undefined);
+        const deletes = fake.calls.filter((call) => call.method === 'DELETE');
+
+        expect(totalPost?.options.signal).toBeDefined();
+        expect(totalPost?.options.signal).not.toBe(controller.signal);
+        expect(deletes.length).toBeGreaterThan(0);
+        expect(deletes.every((call) => call.options.signal === undefined)).toBe(true);
+    });
+
     it('bounds criteria arrays and variant text', () => {
         expect(mtbCriteriaSchema.safeParse({ diagnoses: Array.from({ length: 21 }, () => 'C34') }).success).toBe(false);
         expect(mtbCriteriaSchema.safeParse({ diagnoses: Array.from({ length: 20 }, () => 'C34') }).success).toBe(true);

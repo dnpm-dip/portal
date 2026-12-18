@@ -149,4 +149,8 @@ describe('findUnverifiedNumbers', () => {
     it('checks digits after a lowercase hyphen', () => {
         expect(findUnverifiedNumbers('Die Top-3 Diagnosen.', [])).toEqual(['3']);
     });
+
+    it('does not count distinct entity/alteration combinations as evidence', () => {
+        expect(findUnverifiedNumbers('Es gibt 3.415 Varianten.', [{ distinctCombinations: 3415 }])).toEqual(['3.415']);
+    });
 });
