@@ -30,7 +30,7 @@ describe('AssistantAnswer', () => {
 
     it('marks whole numbers only, not digits inside larger numbers', () => {
         const { wrapper } = mountComponent(AssistantAnswer, {
-            text: '102 Fälle, davon 10 mit 10.329 und 1,10 %',
+            text: '102 Fälle, davon 10 mit 10.329, ICD-10 und 1,10 %',
             unverifiedNumbers: ['10'],
             model: 'test-model',
             durationMs: 1000,

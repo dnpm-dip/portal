@@ -161,6 +161,7 @@ export async function executeQuery(ctx: QueryToolContext, criteria: SimplifiedCr
             handle, 
             count: 0, 
             total, 
+            percent: 0,
             criteria: displayed, 
             statement: card.statement, 
         };
@@ -202,6 +203,7 @@ export async function executeQuery(ctx: QueryToolContext, criteria: SimplifiedCr
         handle, 
         count: matchCount, 
         total, 
+        percent: total > 0 ? matchCount / total * 100 : 0,
         criteria: displayed, 
         statement: card.statement, 
     };

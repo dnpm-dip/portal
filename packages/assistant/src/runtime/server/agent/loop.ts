@@ -93,6 +93,7 @@ export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
     const usage: IModelUsage = { inputTokens: 0, outputTokens: 0 };
     const toolCallsLog: IAuditToolCall[] = [];
     const turnResults: unknown[] = [];
+    const turnArguments: unknown[] = [];
     let steps = 0;
     let answer: string | undefined;
     let unverifiedNumbers: string[] = [];
@@ -159,7 +160,7 @@ export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
 
             if (decision.type === 'answer') {
                 answer = decision.text;
-                unverifiedNumbers = findUnverifiedNumbers(answer, [...turnResults, message]);
+                unverifiedNumbers = findUnverifiedNumbers(answer, [...turnResults, ...turnArguments]);
                 messages.push({ role: 'assistant', content: answer });
                 emit({
                     type: 'answer',
@@ -210,6 +211,7 @@ export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
                         try {
                             result = await tool.run(toolContext, parsed.data);
                             turnResults.push(result);
+                            turnArguments.push(parsed.data);
                         } catch (e) {
                             ok = false;
 

@@ -125,9 +125,28 @@ describe('findUnverifiedNumbers', () => {
         expect(findUnverifiedNumbers('Die Gruppe 35–40 Jahre ist am größten.', [{ label: '[35, 40)' }])).toEqual([]);
     });
 
-    it('accepts numbers from the user question', () => {
-        const question = 'Wie viele Patienten haben eine TMB ≥ 10?';
+    it('accepts numbers from the arguments of tool calls that ran', () => {
+        const evidence = [{ count: 12 }, { criteria: { tmb: { min: 10 } } }];
 
-        expect(findUnverifiedNumbers('Bei TMB ≥ 10 sind es 12 Patienten.', [{ count: 12 }, question])).toEqual([]);
+        expect(findUnverifiedNumbers('Bei TMB ≥ 10 sind es 12 Patienten.', evidence)).toEqual([]);
+    });
+
+    it('does not take numbers from the question or from codes as evidence', () => {
+        expect(findUnverifiedNumbers('Es sind 90 Fälle.', [])).toEqual(['90']);
+        expect(findUnverifiedNumbers('Es gibt 6407 Patienten.', [{ code: 'HGNC:6407' }])).toEqual(['6407']);
+        expect(findUnverifiedNumbers('341 Patienten haben C34.1.', [{ code: 'C34.1' }])).toEqual(['341']);
+        expect(findUnverifiedNumbers('Es sind 34 Patienten.', [{ code: 'C34' }])).toEqual(['34']);
+        expect(findUnverifiedNumbers('Es sind 68 Fälle.', [{ label: '6,8 %' }])).toEqual(['68']);
+        expect(findUnverifiedNumbers('Es gab 987/999 Treffer.', [])).toEqual(['987', '999']);
+    });
+
+    it('checks percentages against percentage evidence only', () => {
+        expect(findUnverifiedNumbers('Der Anteil beträgt 122 %.', [{ count: 122 }])).toEqual(['122']);
+        expect(findUnverifiedNumbers('Betroffen sind 37 Prozent.', [{ percent: 36.8 }])).toEqual([]);
+        expect(findUnverifiedNumbers('Die Häufigkeit beträgt 6.8 %.', [{ percent: 6.8 }])).toEqual([]);
+    });
+
+    it('checks digits after a lowercase hyphen', () => {
+        expect(findUnverifiedNumbers('Die Top-3 Diagnosen.', [])).toEqual(['3']);
     });
 });

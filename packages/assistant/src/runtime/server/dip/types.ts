@@ -86,6 +86,7 @@ export interface IRunQueryResult {
     handle: string;
     count: number;
     total?: number;
+    percent: number;
     criteria: unknown;
     statement: string;
 }
