@@ -14,6 +14,8 @@ import type {
 export interface IConversation {
     id: string;
     userId: string;
+    /** Fixed at creation; a request for another use case starts a new conversation. */
+    useCase: UseCase;
     messages: ModelMessage[];
     state: IConversationState;
     turns: number;
@@ -62,6 +64,8 @@ export interface IAuditEntry {
     usage?: IModelUsage;
     unverifiedNumbers?: string[];
     errorCode?: AssistantErrorCode;
+    /** The client went away before the turn finished; the turn was not added to the conversation. */
+    cancelled?: boolean;
     /** Feedback fields. */
     rating?: 'up' | 'down';
     comment?: string;
@@ -74,6 +78,8 @@ export interface ITurnResult {
     usage: IModelUsage;
     unverifiedNumbers: string[];
     errorCode?: AssistantErrorCode;
+    /** The signal was aborted by the client (not by the turn deadline). */
+    cancelled: boolean;
     toolCalls: IAuditToolCall[];
     answer?: string;
 }

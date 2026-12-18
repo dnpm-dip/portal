@@ -30,6 +30,8 @@ export function buildSystemPrompt(useCase: UseCase, state: IConversationState): 
         '- Keep the answer to 2-4 sentences. The cards already show the query, the count and every',
         '  row of a distribution: do not repeat those rows. Name the main finding (largest group,',
         '  share of the total, notable gaps) and stop.',
+        '- For the share of the total, use the `percent` value of the run_query result (or of the',
+        '  distribution row), rounded to at most one decimal. Never compute a share or any other number yourself.',
         '- When you mention a code, give its display name with it, e.g. "Lungenkarzinom (C34)".',
         '- Use the cannot_answer tool when the data cannot answer the question.',
         '- Refer to queries by their statement as shown on the cards, not by their handle.',

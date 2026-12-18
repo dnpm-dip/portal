@@ -130,6 +130,11 @@ export interface ITool<A = any> {
     run(ctx: IToolContext, args: A): Promise<unknown>;
     /** German one-line summary of a successful result for the step list, e.g. `312 Treffer`. */
     summarize?(result: unknown): string;
+    /**
+     * Makes the tool end the turn: after a successful call the loop sends this German text as the
+     * answer, without another model call.
+     */
+    answer?(args: A): string;
 }
 
 // ---------------------------------------------------------------- model providers
