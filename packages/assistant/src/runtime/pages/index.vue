@@ -1,16 +1,35 @@
 <script lang="ts">
+import { usePermissionCheck } from '@authup/client-web-kit';
 import { PageMetaKey } from '@dnpm-dip/vue';
+import { VCButton } from '@vuecs/button';
+import { VCAlert } from '@vuecs/elements';
 import { VCIcon } from '@vuecs/icon';
+import {
+    computed,
+    watch,
+} from 'vue';
 import {
     createError,
     defineNuxtComponent,
     definePageMeta,
     useRuntimeConfig,
 } from '#imports';
+import AssistantComposer from '../components/AssistantComposer.vue';
+import AssistantMessageList from '../components/AssistantMessageList.vue';
+import AssistantNotice from '../components/AssistantNotice.vue';
+import { useAssistantChat } from '../composables/useAssistantChat';
 import { PermissionName } from '../shared/constants';
+import type { UseCase } from '../shared/types';
 
 export default defineNuxtComponent({
-    components: { VCIcon },
+    components: {
+        AssistantComposer,
+        AssistantMessageList,
+        AssistantNotice,
+        VCAlert,
+        VCButton,
+        VCIcon,
+    },
     setup() {
         definePageMeta({
             [PageMetaKey.REQUIRED_LOGGED_IN]: true,
@@ -22,13 +41,56 @@ export default defineNuxtComponent({
 
         if (!useRuntimeConfig().public.assistantEnabled) {
             throw createError({
-                statusCode: 404, 
-                statusMessage: 'Page Not Found', 
-                fatal: true, 
+                statusCode: 404,
+                statusMessage: 'Page Not Found',
+                fatal: true,
             });
         }
 
-        return {};
+        const mtbAllowed = usePermissionCheck({ name: PermissionName.MTB_QUERY_SUBMIT });
+        const rdAllowed = usePermissionCheck({ name: PermissionName.RD_QUERY_SUBMIT });
+        const availableUseCases = computed<UseCase[]>(() => {
+            const items: UseCase[] = [];
+
+            if (mtbAllowed.value) {
+                items.push('mtb');
+            }
+
+            if (rdAllowed.value) {
+                items.push('rd');
+            }
+
+            return items;
+        });
+        const {
+            messages,
+            busy,
+            conversationId,
+            selectedUseCase,
+            send,
+            abort,
+            reset,
+        } = useAssistantChat();
+
+        watch(availableUseCases, (items) => {
+            const [first] = items;
+
+            if (first && !items.includes(selectedUseCase.value)) {
+                selectedUseCase.value = first;
+            }
+        }, { immediate: true });
+        watch(selectedUseCase, () => reset());
+
+        return {
+            abort,
+            availableUseCases,
+            busy,
+            conversationId,
+            messages,
+            reset,
+            selectedUseCase,
+            send,
+        };
     },
 });
 </script>
@@ -50,5 +112,52 @@ export default defineNuxtComponent({
                 </p>
             </div>
         </header>
+
+        <AssistantNotice />
+
+        <div
+            v-if="availableUseCases.length > 0"
+            class="mb-4 flex items-center gap-2"
+            role="group"
+            aria-label="Anwendungsfall"
+        >
+            <span class="me-1 text-sm text-fg-muted">Datenbereich</span>
+            <VCButton
+                v-for="item in availableUseCases"
+                :key="item"
+                type="button"
+                size="sm"
+                color="neutral"
+                :variant="selectedUseCase === item ? 'solid' : 'soft'"
+                :aria-pressed="selectedUseCase === item"
+                @click="selectedUseCase = item"
+            >
+                {{ item.toUpperCase() }}
+            </VCButton>
+        </div>
+        <VCAlert
+            v-else
+            color="warning"
+            variant="soft"
+            size="sm"
+            class="mb-4"
+        >
+            Für keinen Datenbereich ist die Berechtigung zum Erstellen von Abfragen vorhanden.
+        </VCAlert>
+
+        <AssistantMessageList
+            :messages="messages"
+            :use-case="selectedUseCase"
+            :conversation-id="conversationId"
+            :busy="busy"
+            @ask="send"
+        />
+        <AssistantComposer
+            :busy="busy"
+            :disabled="availableUseCases.length === 0"
+            @submit="send"
+            @abort="abort"
+            @reset="reset"
+        />
     </div>
 </template>
