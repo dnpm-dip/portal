@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { 
     mkdir, 
     mkdtemp, 
@@ -383,7 +384,8 @@ export function createCodexProvider(config: IAssistantConfig): IModelProvider {
                         }
 
                         return {
-                            id: `call_${index}`,
+                            // Unique across steps: the page updates its step list by this id.
+                            id: `call_${randomUUID().slice(0, 8)}_${index}`,
                             name: call.name,
                             arguments: args,
                         };
