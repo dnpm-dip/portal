@@ -8,9 +8,9 @@
  * Digits that are part of a code or token are ignored: `C34`, `C34.1`, `HP:0001166`,
  * `8140/3`, `HGNC:6407`, `c.35G>T`, `p.(Gly12Cys)`, `q1`.
  *
- * Percentages (a number directly followed by `%`) may be rounded to 0 or 1 decimal
- * place; a tolerance of ±0.05 is allowed for them. All other numbers must match
- * exactly.
+ * A number with k decimals is verified when a tool value rounds to it at k decimals; percentages
+ * may also be rounded to whole numbers. Other integers must match exactly. Numbers in the user's
+ * question and digit runs inside tool-result strings count as verified.
  */
 
 interface IFoundNumber {
@@ -25,18 +25,23 @@ interface IFoundNumber {
  * regex does not pick up digits that belong to a code.
  */
 function maskCodes(text: string): string {
+    // Same-length masks keep positions aligned with the original text (needed for the `%` look-ahead).
+    const blank = (m: string) => ' '.repeat(m.length);
+
     return text
         // HGVS notation: p.(Gly12Cys), c.35G>T
-        .replace(/[cp]\.\([^)]*\)/g, ' ')
-        .replace(/[cp]\.\d+[A-Za-z]>[A-Za-z]/g, ' ')
-        // Prefixed catalogs: HP:0001166, HGNC:6407
-        .replace(/[A-Za-z]+:\d[\w.]*/g, ' ')
+        .replace(/[cp]\.\([^)]*\)/g, blank)
+        .replace(/[cp]\.\d+[A-Za-z]>[A-Za-z]/g, blank)
+        // Prefixed catalogs: HP:0001166, HGNC:6407, ORPHA:558
+        .replace(/[A-Za-z]+:\d[\w.]*/g, blank)
         // Slash codes: 8140/3
-        .replace(/\d+\/\d+/g, ' ')
-        // Letter-prefixed codes: C34, C34.1 (ICD-O, ICD-10, ...)
-        .replace(/[A-Za-z]+\d+(?:\.\d+)*/g, ' ')
+        .replace(/\d+\/\d+/g, blank)
+        // Hyphenated names with digits: ICD-10-GM, ICD-O-3
+        .replace(/[A-Za-z]+(?:-[A-Za-z0-9]+)+/g, blank)
+        // Letter-prefixed codes: C34, C34.1, I129606, G12C
+        .replace(/[A-Za-z]+\d+(?:\.\d+)*[A-Za-z]*/g, blank)
         // Query handles: q1, q2
-        .replace(/\bq\d+\b/g, ' ');
+        .replace(/\bq\d+\b/g, blank);
 }
 
 /** Parses a German-formatted number string into a JS number. */
@@ -71,10 +76,26 @@ export function findNumbers(text: string): IFoundNumber[] {
     return results;
 }
 
-/** Recursively collects every numeric value in a JSON structure. */
+/**
+ * Recursively collects every numeric value in a JSON structure, and the digit runs inside its strings
+ * (age bins such as `35-40`, labels such as `35–40 Jahre`, and the user's own question).
+ */
 function collectJsonNumbers(value: unknown, out: number[]): void {
     if (typeof value === 'number' && Number.isFinite(value)) {
         out.push(value);
+
+        return;
+    }
+
+    if (typeof value === 'string') {
+        for (const m of value.matchAll(/\d+(?:[.,]\d+)?/g)) {
+            out.push(Number.parseFloat(m[0].replace(',', '.')));
+            out.push(Number.parseFloat(m[0].replace(/[.,]/g, '')));
+        }
+
+        for (const found of findNumbers(value)) {
+            out.push(found.value);
+        }
 
         return;
     }
@@ -96,8 +117,7 @@ function collectJsonNumbers(value: unknown, out: number[]): void {
 
 /**
  * Returns the numbers in `text` (as written) that do not occur in any of the
- * tool results. Percentages allow a tolerance of ±0.05; all other numbers
- * must match exactly.
+ * tool results (rounding rule: see the file header).
  */
 export function findUnverifiedNumbers(text: string, toolResults: unknown[]): string[] {
     const allowed: number[] = [];
@@ -109,11 +129,14 @@ export function findUnverifiedNumbers(text: string, toolResults: unknown[]): str
     const unverified: string[] = [];
 
     for (const found of findNumbers(text)) {
-        const tolerance = found.isPercent ? 0.05 : 0;
+        // A number written with k decimals is verified when a tool value rounds to it at k decimals.
+        // Integers must match exactly, except percentages, which may be rounded to whole numbers.
+        const decimals = found.raw.includes(',') ? found.raw.split(',')[1]?.length ?? 0 : 0;
+        const tolerance = decimals > 0 || found.isPercent ? 0.5 * 10 ** -decimals + 1e-9 : 0;
         const matches = allowed.some((n) => Math.abs(n - found.value) <= tolerance);
 
         if (!matches) {
-            unverified.push(found.isPercent ? `${found.raw} %` : found.raw);
+            unverified.push(found.raw);
         }
     }
 

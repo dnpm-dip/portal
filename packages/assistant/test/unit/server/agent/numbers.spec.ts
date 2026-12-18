@@ -88,7 +88,7 @@ describe('findUnverifiedNumbers', () => {
         const results = [{ percent: 3.04 }];
 
         expect(findUnverifiedNumbers('Das sind 3,0 %.', results)).toEqual([]);
-        expect(findUnverifiedNumbers('Das sind 3,1 %.', results)).toEqual(['3,1 %']);
+        expect(findUnverifiedNumbers('Das sind 3,1 %.', results)).toEqual(['3,1']);
     });
 
     it('requires exact match for non-percentages', () => {
@@ -103,5 +103,31 @@ describe('findUnverifiedNumbers', () => {
         const unverified = findUnverifiedNumbers('C34.1 mit 5 Patienten und HGNC:6407.', results);
 
         expect(unverified).toEqual([]);
+    });
+
+    it('ignores digits in hyphenated names such as ICD-10-GM and ICD-O-3', () => {
+        expect(findUnverifiedNumbers('Laut ICD-10-GM und ICD-O-3 sind es 5.', [{ count: 5 }])).toEqual([]);
+    });
+
+    it('keeps the percent look-ahead aligned after masked codes', () => {
+        const results = [{ percent: 53.846 }, { percent: 46.154 }];
+        const text = 'Mit HP:0001166 sind es 53,85 %, ohne 46,15 %.';
+
+        expect(findUnverifiedNumbers(text, results)).toEqual([]);
+    });
+
+    it('accepts whole-number percentages rounded from tool values', () => {
+        expect(findUnverifiedNumbers('Etwa 54 % der Fälle.', [{ percent: 53.846 }])).toEqual([]);
+        expect(findUnverifiedNumbers('Etwa 55 % der Fälle.', [{ percent: 53.846 }])).toEqual(['55']);
+    });
+
+    it('accepts digits inside tool-result strings, e.g. age bins', () => {
+        expect(findUnverifiedNumbers('Die Gruppe 35–40 Jahre ist am größten.', [{ label: '[35, 40)' }])).toEqual([]);
+    });
+
+    it('accepts numbers from the user question', () => {
+        const question = 'Wie viele Patienten haben eine TMB ≥ 10?';
+
+        expect(findUnverifiedNumbers('Bei TMB ≥ 10 sind es 12 Patienten.', [{ count: 12 }, question])).toEqual([]);
     });
 });

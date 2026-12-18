@@ -27,4 +27,18 @@ describe('AssistantAnswer', () => {
         expect(wrapper.text()).toContain('test-model');
         expect(wrapper.text()).toContain('1,5 s');
     });
+
+    it('marks whole numbers only, not digits inside larger numbers', () => {
+        const { wrapper } = mountComponent(AssistantAnswer, {
+            text: '102 Fälle, davon 10 mit 10.329 und 1,10 %',
+            unverifiedNumbers: ['10'],
+            model: 'test-model',
+            durationMs: 1000,
+        });
+
+        const marks = wrapper.findAll('mark');
+
+        expect(marks).toHaveLength(1);
+        expect(marks[0]?.text()).toBe('10');
+    });
 });

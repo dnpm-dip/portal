@@ -46,9 +46,12 @@ export default defineComponent({
             }
         });
 
+        const formatCount = (value: number) => value.toLocaleString('de-DE');
+
         return {
             NuxtLink,
             expired,
+            formatCount,
         };
     },
 });
@@ -91,13 +94,13 @@ export default defineComponent({
         </div>
         <div class="mb-3 flex flex-wrap gap-4">
             <DFact label="Treffer">
-                {{ card.count }}
+                {{ formatCount(card.count) }}
             </DFact>
             <DFact
                 v-if="card.total !== undefined"
                 :label="card.useCase === 'rd' ? 'Fälle insgesamt' : 'Patienten insgesamt'"
             >
-                {{ card.total }}
+                {{ formatCount(card.total) }}
             </DFact>
         </div>
         <p

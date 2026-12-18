@@ -26,7 +26,7 @@ function escapeRegExp(value: string) {
 
 function splitSegments(text: string, unverifiedNumbers: string[]) {
     const numbers = [...new Set(unverifiedNumbers.filter(Boolean))].sort((a, b) => b.length - a.length);
-    const numberPattern = numbers.length > 0 ? new RegExp(`(${numbers.map(escapeRegExp).join('|')})`, 'g') : undefined;
+    const numberPattern = numbers.length > 0 ? new RegExp(`(?<![\\d.,])(${numbers.map(escapeRegExp).join('|')})(?![\\d]|[.,]\\d)`, 'g') : undefined;
     const numberSet = new Set(numbers);
     const segments: InlineSegment[] = [];
     let bold = false;

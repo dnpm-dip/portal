@@ -159,7 +159,7 @@ export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
 
             if (decision.type === 'answer') {
                 answer = decision.text;
-                unverifiedNumbers = findUnverifiedNumbers(answer, turnResults);
+                unverifiedNumbers = findUnverifiedNumbers(answer, [...turnResults, message]);
                 messages.push({ role: 'assistant', content: answer });
                 emit({
                     type: 'answer',
