@@ -1,5 +1,10 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import {
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 import { TokenIntrospector } from '../../../../src/runtime/server/agent/introspect';
 import type { IAssistantConfig } from '../../../../src/runtime/server/types';
 
@@ -108,5 +113,43 @@ describe('TokenIntrospector', () => {
         await introspector.introspect(config(), 'bad-token');
 
         expect(calls).toHaveLength(1);
+    });
+
+    it('holds at most 1000 tokens and drops the oldest first', async () => {
+        const { fn, calls } = fakeFetch(() => new Response(JSON.stringify({ active: false }), { status: 200 }));
+        const introspector = new TokenIntrospector(fn);
+
+        for (let i = 0; i <= 1000; i++) {
+            await introspector.introspect(config(), `token-${i}`);
+        }
+
+        await introspector.introspect(config(), 'token-1000');
+
+        expect(calls).toHaveLength(1001);
+
+        await introspector.introspect(config(), 'token-0');
+
+        expect(calls).toHaveLength(1002);
+    });
+
+    it('returns null when Authup does not answer before the deadline', async () => {
+        // Authup never answers; the request only ends when its signal aborts.
+        const fn = (async (_url: URL | string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+            const signal = init?.signal;
+
+            if (signal?.aborted) {
+                reject(signal.reason);
+            }
+
+            signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+        })) as typeof fetch;
+        // The deadline passes at once.
+        const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => AbortSignal.abort(new DOMException('timeout', 'TimeoutError')));
+        const introspector = new TokenIntrospector(fn);
+
+        await expect(introspector.introspect(config(), 'token')).resolves.toBeNull();
+        expect(timeout).toHaveBeenCalledWith(10_000);
+
+        timeout.mockRestore();
     });
 });

@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import type { IAssistantConfig, IAssistantUser } from '../types';
 
 const CACHE_TTL_MS = 60_000;
+const CACHE_MAX_ENTRIES = 1000;
+const REQUEST_TIMEOUT_MS = 10_000;
 
 interface IIntrospectionResponse {
     active?: boolean;
@@ -17,10 +19,12 @@ interface ICacheEntry {
 
 /**
  * Introspects a bearer token against Authup (`POST {authupUrl}token/introspect`,
- * form-encoded, same Bearer header) and caches the result for 60 s, keyed by a
- * SHA-256 of the token. Returns null when the token is inactive.
+ * form-encoded, same Bearer header, 10 s timeout) and caches the result for 60 s,
+ * keyed by a SHA-256 of the token. The cache holds at most 1000 tokens. Returns
+ * null when the token is inactive or Authup does not answer.
  */
 export class TokenIntrospector {
+    /** In order of insertion, which is also the order of expiry. */
     private readonly cache = new Map<string, ICacheEntry>();
 
     constructor(private readonly fetchImpl?: typeof fetch) {}
@@ -46,6 +50,7 @@ export class TokenIntrospector {
                     authorization: `Bearer ${token}`,
                 },
                 body: `token=${encodeURIComponent(token)}`,
+                signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
             });
         } catch {
             return null;
@@ -73,9 +78,33 @@ export class TokenIntrospector {
             } :
             null;
 
-        this.cache.set(key, { user, expiresAt: Date.now() + CACHE_TTL_MS });
+        this.remember(key, user);
 
         return user;
+    }
+
+    private remember(key: string, user: IAssistantUser | null): void {
+        const now = Date.now();
+
+        for (const [cachedKey, entry] of this.cache) {
+            if (entry.expiresAt > now) {
+                break;
+            }
+
+            this.cache.delete(cachedKey);
+        }
+
+        this.cache.delete(key);
+
+        if (this.cache.size >= CACHE_MAX_ENTRIES) {
+            const oldest = this.cache.keys().next().value;
+
+            if (oldest !== undefined) {
+                this.cache.delete(oldest);
+            }
+        }
+
+        this.cache.set(key, { user, expiresAt: now + CACHE_TTL_MS });
     }
 }
 
