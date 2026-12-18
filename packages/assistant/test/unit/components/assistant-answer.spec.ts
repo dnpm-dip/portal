@@ -1,10 +1,17 @@
 import { mountComponent } from '@dnpm-dip/vue/testing';
+import type { DOMWrapper } from '@vue/test-utils';
 import {
     describe,
     expect,
     it,
 } from 'vitest';
 import AssistantAnswer from '../../../src/runtime/components/AssistantAnswer.vue';
+
+const HIDDEN_NOTE = ' (nicht in den Abfrageergebnissen gefunden)';
+
+function markedNumbers(wrapper: { findAll: (selector: string) => DOMWrapper<Element>[] }) {
+    return wrapper.findAll('mark').map((mark) => mark.text().replace(HIDDEN_NOTE, ''));
+}
 
 describe('AssistantAnswer', () => {
     it('escapes model text and marks every unverified number', () => {
@@ -36,9 +43,54 @@ describe('AssistantAnswer', () => {
             durationMs: 1000,
         });
 
-        const marks = wrapper.findAll('mark');
+        expect(markedNumbers(wrapper)).toEqual(['10']);
+    });
 
-        expect(marks).toHaveLength(1);
-        expect(marks[0]?.text()).toBe('10');
+    it('marks a dot decimal reported as one token as a whole', () => {
+        const { wrapper } = mountComponent(AssistantAnswer, {
+            text: 'Der Frauenanteil liegt bei 47.9 %. Das sind 6.8 % aller 4.580 Patienten.',
+            unverifiedNumbers: ['47.9', '6.8'],
+        });
+
+        expect(markedNumbers(wrapper)).toEqual(['47.9', '6.8']);
+    });
+
+    it('tells screen readers and touch users which numbers are unverified', () => {
+        const { wrapper } = mountComponent(AssistantAnswer, {
+            text: 'Es gibt 13 Patienten, davon 47.9 % Frauen.',
+            unverifiedNumbers: ['13', '47.9'],
+        });
+
+        expect(wrapper.findAll('mark').map((mark) => mark.text())).toEqual([`13${HIDDEN_NOTE}`, `47.9${HIDDEN_NOTE}`]);
+        expect(wrapper.findAll('mark .sr-only')).toHaveLength(2);
+        expect(wrapper.text()).toContain('Markierte Zahlen wurden nicht in den Abfrageergebnissen gefunden: 13, 47.9');
+    });
+
+    it('shows no unverified-number line when every number was found', () => {
+        const { wrapper } = mountComponent(AssistantAnswer, {
+            text: 'Es gibt 13 Patienten.',
+            unverifiedNumbers: [],
+        });
+
+        expect(wrapper.text()).not.toContain('Markierte Zahlen');
+    });
+
+    it('marks unverified numbers in browsers without RegExp.escape', () => {
+        const descriptor = Object.getOwnPropertyDescriptor(RegExp, 'escape');
+
+        Reflect.deleteProperty(RegExp, 'escape');
+
+        try {
+            const { wrapper } = mountComponent(AssistantAnswer, {
+                text: 'Es gibt 13 Patienten (4.5 %).',
+                unverifiedNumbers: ['13', '4.5'],
+            });
+
+            expect(markedNumbers(wrapper)).toEqual(['13', '4.5']);
+        } finally {
+            if (descriptor) {
+                Object.defineProperty(RegExp, 'escape', descriptor);
+            }
+        }
     });
 });

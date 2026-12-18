@@ -79,6 +79,14 @@ export default defineComponent({
         >
             {{ message.error }}
         </VCAlert>
+        <VCAlert
+            v-if="message.notice"
+            color="warning"
+            variant="soft"
+            size="sm"
+        >
+            {{ message.notice }}
+        </VCAlert>
         <p
             v-if="busy && !message.text && !message.error && message.cards.length === 0"
             class="mb-0 text-sm text-fg-muted"

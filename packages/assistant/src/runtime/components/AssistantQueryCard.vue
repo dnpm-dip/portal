@@ -10,8 +10,12 @@ import {
     onMounted,
     ref,
     resolveComponent,
+    watch,
 } from 'vue';
 import type { IQueryCard } from '../shared/types';
+
+// setTimeout fires at once for delays beyond 2^31 - 1 ms.
+const MAX_TIMEOUT_MS = 2_147_483_647;
 
 export default defineComponent({
     components: {
@@ -28,23 +32,21 @@ export default defineComponent({
     setup(props) {
         const NuxtLink = resolveComponent('NuxtLink');
         const now = ref(Date.now());
-        let timer: ReturnType<typeof setInterval> | undefined;
-        const expired = computed(() => {
-            const expiresAt = Date.parse(props.card.expiresAt);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const expiresAt = computed(() => Date.parse(props.card.expiresAt));
+        const expired = computed(() => Number.isFinite(expiresAt.value) && expiresAt.value <= now.value);
+        const schedule = () => {
+            clearTimeout(timer);
+            now.value = Date.now();
 
-            return Number.isFinite(expiresAt) && expiresAt <= now.value;
-        });
-
-        onMounted(() => {
-            timer = setInterval(() => {
-                now.value = Date.now();
-            }, 1000);
-        });
-        onBeforeUnmount(() => {
-            if (timer) {
-                clearInterval(timer);
+            if (Number.isFinite(expiresAt.value) && expiresAt.value > now.value) {
+                timer = setTimeout(schedule, Math.min(expiresAt.value - now.value, MAX_TIMEOUT_MS));
             }
-        });
+        };
+
+        onMounted(schedule);
+        watch(expiresAt, schedule);
+        onBeforeUnmount(() => clearTimeout(timer));
 
         const formatCount = (value: number) => value.toLocaleString('de-DE');
 
@@ -113,11 +115,14 @@ export default defineComponent({
             v-else-if="card.url"
             :as="NuxtLink"
             :to="card.url"
+            target="_blank"
+            rel="noopener"
             size="sm"
             color="primary"
         >
             <VCIcon name="fa6-solid:arrow-up-right-from-square" />
             Im Abfragebereich öffnen
+            <span class="sr-only">(öffnet in einem neuen Tab)</span>
         </VCButton>
         <p
             v-else

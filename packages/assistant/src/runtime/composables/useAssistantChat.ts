@@ -2,6 +2,7 @@ import { injectStore } from '@authup/client-web-kit';
 import {
     getCurrentInstance,
     onBeforeUnmount,
+    reactive,
     ref,
 } from 'vue';
 import { AssistantRoute } from '../shared/constants';
@@ -9,6 +10,8 @@ import { createEventParser } from '../shared/sse';
 import type {
     AssistantEvent,
     IChatRequest,
+    IQueryCard,
+    ResultCard,
     UseCase,
 } from '../shared/types';
 import type {
@@ -26,9 +29,18 @@ const HTTP_ERROR_MESSAGES: Record<number, string> = {
 };
 
 const DEFAULT_ERROR_MESSAGE = 'Die Anfrage konnte nicht verarbeitet werden. Bitte versuchen Sie es erneut.';
+const ABORTED_NOTICE = 'Abgebrochen.';
+const INTERRUPTED_NOTICE = 'Verbindung unterbrochen. Bitte stellen Sie die Frage erneut.';
 
-function isQueryCard(card: AssistantCard) {
+function isQueryCard(card: AssistantCard): card is IQueryCard {
     return !('kind' in card);
+}
+
+function isSameResult(card: ResultCard, other: ResultCard) {
+    return card.handle === other.handle &&
+        card.view === other.view &&
+        card.part === other.part &&
+        card.title === other.title;
 }
 
 export function useAssistantChat() {
@@ -48,6 +60,25 @@ export function useAssistantChat() {
         cards: [],
         unverifiedNumbers: [],
     });
+
+    // A later turn that touches a live DIP session re-emits its card with a new expiresAt: refresh the card where it is shown.
+    const replaceEarlierQueryCard = (card: IQueryCard) => {
+        if (!card.queryId) {
+            return false;
+        }
+
+        for (const message of messages.value) {
+            const index = message.cards.findIndex((item) => isQueryCard(item) && item.handle === card.handle && item.queryId === card.queryId);
+
+            if (index !== -1) {
+                message.cards.splice(index, 1, card);
+
+                return true;
+            }
+        }
+
+        return false;
+    };
 
     const applyEvent = (message: IAssistantMessage, event: AssistantEvent) => {
         switch (event.type) {
@@ -69,6 +100,17 @@ export function useAssistantChat() {
             case 'query': {
                 const index = message.cards.findIndex((card) => isQueryCard(card) && card.handle === event.card.handle);
 
+                if (index !== -1) {
+                    message.cards.splice(index, 1, event.card);
+                } else if (!replaceEarlierQueryCard(event.card)) {
+                    message.cards.push(event.card);
+                }
+
+                break;
+            }
+            case 'result': {
+                const index = message.cards.findIndex((card) => !isQueryCard(card) && isSameResult(card, event.card));
+
                 if (index === -1) {
                     message.cards.push(event.card);
                 } else {
@@ -77,10 +119,6 @@ export function useAssistantChat() {
 
                 break;
             }
-            case 'result':
-                message.cards.push(event.card);
-
-                break;
             case 'answer':
                 message.text = event.text;
                 message.unverifiedNumbers = event.unverifiedNumbers;
@@ -120,7 +158,8 @@ export function useAssistantChat() {
         }
 
         const userMessage = createMessage('user', text);
-        const assistantMessage = createMessage('assistant');
+        // Events must go through the reactive proxy; the array stores the raw object, so mutating that would not render.
+        const assistantMessage = reactive(createMessage('assistant'));
 
         messages.value.push(userMessage, assistantMessage);
         busy.value = true;
@@ -132,7 +171,11 @@ export function useAssistantChat() {
             message: text,
             ...(conversationId.value ? { conversationId: conversationId.value } : {}),
         };
-        const parse = createEventParser((event) => applyEvent(assistantMessage, event));
+        let answered = false;
+        const parse = createEventParser((event) => {
+            answered ||= event.type === 'answer' || event.type === 'error';
+            applyEvent(assistantMessage, event);
+        });
 
         try {
             const response = await fetch(AssistantRoute.CHAT, {
@@ -171,11 +214,24 @@ export function useAssistantChat() {
             }
 
             parse(decoder.decode());
+
+            if (!answered) {
+                assistantMessage.notice = INTERRUPTED_NOTICE;
+            }
         } catch (error) {
             if ((error as { name?: string })?.name !== 'AbortError') {
                 assistantMessage.error = DEFAULT_ERROR_MESSAGE;
+            } else if (!answered) {
+                assistantMessage.notice = ABORTED_NOTICE;
             }
         } finally {
+            for (const step of assistantMessage.steps) {
+                if (step.status === 'running') {
+                    step.status = 'aborted';
+                    step.summary ??= 'Abgebrochen';
+                }
+            }
+
             if (controller === currentController) {
                 controller = undefined;
                 busy.value = false;

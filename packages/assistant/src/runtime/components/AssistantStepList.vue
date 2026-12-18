@@ -6,13 +6,13 @@ import {
     ref,
     useId,
 } from 'vue';
-import type { IAssistantStep } from '../shared/types';
+import type { IAssistantStepState } from '../composables/types';
 
 export default defineComponent({
     components: { VCIcon },
     props: {
         steps: {
-            type: Array as PropType<IAssistantStep[]>,
+            type: Array as PropType<IAssistantStepState[]>,
             required: true,
         },
     },
@@ -71,6 +71,12 @@ export default defineComponent({
                     name="fa6-solid:check"
                     class="mt-1 shrink-0 text-success-600"
                     aria-label="Abgeschlossen"
+                />
+                <VCIcon
+                    v-else-if="step.status === 'aborted'"
+                    name="fa6-solid:ban"
+                    class="mt-1 shrink-0 text-fg-muted"
+                    aria-label="Abgebrochen"
                 />
                 <VCIcon
                     v-else

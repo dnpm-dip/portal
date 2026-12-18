@@ -11,7 +11,7 @@ import type {
     IDistributionCard,
     IQueryCard,
 } from '../../../src/runtime/shared/types';
-import { eventsResponse } from '../../utils/stream';
+import { controlledFetch, eventsResponse } from '../../utils/stream';
 
 vi.mock('@authup/client-web-kit', () => ({ injectStore: () => ({ accessToken: 'test-token' }) }));
 
@@ -28,7 +28,7 @@ function queryCard(count: number): IQueryCard {
     };
 }
 
-function resultCard(): IDistributionCard {
+function resultCard(extra: Partial<IDistributionCard> = {}): IDistributionCard {
     return {
         kind: 'distribution',
         useCase: 'mtb',
@@ -40,6 +40,26 @@ function resultCard(): IDistributionCard {
         keyLabel: 'Alter',
         total: 2,
         rows: [],
+        ...extra,
+    };
+}
+
+const runningStep: AssistantEvent = {
+    type: 'step',
+    step: {
+        id: 'step-1',
+        tool: 'run_query',
+        label: 'Abfrage ausführen',
+        status: 'running',
+    },
+};
+
+function answer(turn: number): AssistantEvent {
+    return {
+        type: 'answer',
+        text: 'Antwort',
+        unverifiedNumbers: [],
+        turn,
     };
 }
 
@@ -177,6 +197,118 @@ describe('useAssistantChat', () => {
 
         expect(chat.messages.value[1].error).toBe(message);
         expect(chat.busy.value).toBe(false);
+    });
+
+    it('marks running steps as aborted and shows a notice when the stream ends without an answer', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(eventsResponse([runningStep])));
+
+        const chat = useAssistantChat();
+
+        await chat.send('Frage');
+
+        const message = chat.messages.value[1];
+
+        expect(message.steps[0]?.status).toBe('aborted');
+        expect(message.notice).toBe('Verbindung unterbrochen. Bitte stellen Sie die Frage erneut.');
+        expect(message.error).toBeUndefined();
+    });
+
+    it('marks running steps as aborted and shows a notice when the user cancels', async () => {
+        const stream = controlledFetch();
+
+        vi.stubGlobal('fetch', stream.fetch);
+
+        const chat = useAssistantChat();
+        const pending = chat.send('Frage');
+
+        stream.push(runningStep);
+        await vi.waitFor(() => expect(chat.messages.value[1].steps).toHaveLength(1));
+        chat.abort();
+        await pending;
+
+        const message = chat.messages.value[1];
+
+        expect(message.steps[0]?.status).toBe('aborted');
+        expect(message.notice).toBe('Abgebrochen.');
+    });
+
+    it('adds no notice when the answer arrived', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(eventsResponse([answer(1)])));
+
+        const chat = useAssistantChat();
+
+        await chat.send('Frage');
+
+        expect(chat.messages.value[1].notice).toBeUndefined();
+    });
+
+    it('refreshes the card of an earlier turn when its query is re-emitted', async () => {
+        const fetchMock = vi.fn()
+            .mockResolvedValueOnce(eventsResponse([
+                { type: 'conversation', conversationId: 'conversation-1' },
+                { type: 'query', card: queryCard(2) },
+                answer(1),
+            ]))
+            .mockResolvedValueOnce(eventsResponse([
+                { type: 'query', card: { ...queryCard(2), expiresAt: '2031-01-01T00:00:00.000Z' } },
+                { type: 'result', card: resultCard() },
+                {
+                    type: 'query',
+                    card: {
+                        ...queryCard(5), 
+                        handle: 'q2', 
+                        queryId: 'query-2', 
+                    }, 
+                },
+                answer(2),
+            ]));
+
+        vi.stubGlobal('fetch', fetchMock);
+
+        const chat = useAssistantChat();
+
+        await chat.send('Wie viele?');
+        await chat.send('Und die Altersverteilung?');
+
+        const [, first, , second] = chat.messages.value;
+
+        expect(first.cards).toEqual([{ ...queryCard(2), expiresAt: '2031-01-01T00:00:00.000Z' }]);
+        expect(second.cards.map((card) => card.handle)).toEqual(['q1', 'q2']);
+        expect(second.cards[0]).toMatchObject({ kind: 'distribution' });
+    });
+
+    it('keeps an earlier card when a new conversation reuses its handle for another query', async () => {
+        const fetchMock = vi.fn()
+            .mockResolvedValueOnce(eventsResponse([{ type: 'query', card: queryCard(2) }, answer(1)]))
+            .mockResolvedValueOnce(eventsResponse([{ type: 'query', card: { ...queryCard(7), queryId: 'query-9' } }, answer(1)]));
+
+        vi.stubGlobal('fetch', fetchMock);
+
+        const chat = useAssistantChat();
+
+        await chat.send('Erste Frage');
+        await chat.send('Zweite Frage');
+
+        expect(chat.messages.value[1].cards).toEqual([queryCard(2)]);
+        expect(chat.messages.value[3].cards).toEqual([{ ...queryCard(7), queryId: 'query-9' }]);
+    });
+
+    it('replaces a repeated result card instead of stacking it', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(eventsResponse([
+            { type: 'result', card: resultCard({ part: 'age', total: 2 }) },
+            { type: 'result', card: resultCard({ part: 'gender', title: 'Geschlechterverteilung' }) },
+            { type: 'result', card: resultCard({ part: 'age', total: 3 }) },
+            answer(1),
+        ])));
+
+        const chat = useAssistantChat();
+
+        await chat.send('Frage');
+
+        expect(chat.messages.value[1].cards).toEqual([
+            resultCard({ part: 'age', total: 3 }),
+            resultCard({ part: 'gender', title: 'Geschlechterverteilung' }),
+        ]);
     });
 
     it('resets the conversation and keeps the selected use case', async () => {

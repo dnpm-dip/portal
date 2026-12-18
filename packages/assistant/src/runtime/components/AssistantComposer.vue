@@ -25,12 +25,12 @@ export default defineComponent({
         },
     },
     emits: ['submit', 'abort', 'reset'],
-    setup(_props, { emit }) {
+    setup(props, { emit }) {
         const text = ref('');
         const submit = () => {
             const value = text.value.trim();
 
-            if (!value) {
+            if (!value || props.busy || props.disabled) {
                 return;
             }
 
