@@ -111,6 +111,8 @@ export function createOpenAIProvider(config: IAssistantConfig, fetchImpl?: typeo
                         authorization: `Bearer ${config.apiKey}`,
                     },
                     body: JSON.stringify(body),
+                    // A redirect could carry the prompt to a host outside allowedHosts.
+                    redirect: 'error',
                     signal,
                 });
             } catch (e) {
@@ -156,6 +158,14 @@ export function createOpenAIProvider(config: IAssistantConfig, fetchImpl?: typeo
             try {
                 data = await response.json();
             } catch {
+                if (timeout.aborted) {
+                    throw new ModelError('timeout', `Model response body timed out after ${config.stepTimeoutMs} ms.`);
+                }
+
+                if (request.signal?.aborted) {
+                    throw new ModelError('timeout', 'The request was aborted.');
+                }
+
                 throw new ModelError('invalid_output', 'Response body is not JSON.');
             }
 
@@ -199,7 +209,7 @@ export function createOpenAIProvider(config: IAssistantConfig, fetchImpl?: typeo
                 };
             }
 
-            if (typeof message.content === 'string' && message.content.length > 0) {
+            if (typeof message.content === 'string' && message.content.trim().length > 0) {
                 return {
                     type: 'answer', 
                     text: message.content, 
