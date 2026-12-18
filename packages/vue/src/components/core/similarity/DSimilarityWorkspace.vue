@@ -233,6 +233,26 @@ const weightSummary = computed(() => {
         };
     }).filter((weight) => weight.index > 0);
 });
+// Selectable similarity measure (library parameter "measure"); one sentence per value for the legend.
+const measureTexts : Record<string, string> = {
+    STANDARD: 'abgestufte Bewertung je Kriterium (etwa gleiche Variante vor gleichem Gen vor gleichem Signalweg; Phänotyp nach ' +
+        'Informationsgehalt der HPO-Begriffe); fehlende Angaben zählen als keine Übereinstimmung.',
+    JACCARD: 'Anteil der gemeinsamen Merkmale an allen Merkmalen beider Patienten; zusätzliche Befunde beim Vergleichsfall senken den Wert.',
+    COSINE: 'gemeinsame Merkmale im Verhältnis zur Merkmalszahl beider Patienten; ein Unterschied in der Zahl der Befunde wiegt ' +
+        'weniger als bei Jaccard.',
+    GOWER: 'Kriterien, zu denen einem der beiden Patienten Angaben fehlen, zählen nicht mit; spärlich dokumentierte Fälle rücken nach oben.',
+    EUCLIDEAN: 'je Kriterium wie Standard, aber ein stark abweichendes Kriterium senkt den Gesamtwert deutlicher.',
+};
+const measure = computed(() => {
+    const spec = store.descriptor?.parameters.find((p) => p.id === 'measure' && p.kind === 'ENUM' && p.visibility !== 'HIDDEN');
+    const value = spec ? store.profile?.parameters[spec.id] ?? spec.default : undefined;
+    const option = spec?.options?.find((o) => o.value === value);
+
+    return option ? {
+        label: option.label,
+        text: measureTexts[String(value)] ?? '',
+    } : null;
+});
 const hasControls = computed(() => store.descriptor?.parameters.some((p) => p.visibility !== 'HIDDEN') ||
     store.config?.filters.some((p) => p.visibility !== 'HIDDEN'));
 const missingLabels = computed(() => indexGapText(
@@ -291,6 +311,13 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                                 aria-hidden="true"
                             />{{ weight.label }} <span class="font-semibold">{{ weight.text }}</span>
                         </span>
+                    </p>
+                    <p
+                        v-if="measure"
+                        class="mb-0 min-w-0 whitespace-nowrap"
+                        data-testid="similarity-measure"
+                    >
+                        <span class="text-fg-muted">Maß:</span> <span class="font-semibold">{{ measure.label }}</span>
                     </p>
                     <p
                         v-if="restriction"
@@ -564,6 +591,13 @@ const features = computed(() => store.result?.queryFeatures ?? store.view?.query
                             die Mindestübereinstimmung legt nur fest, welche Fälle angezeigt werden.
                         </p>
                         <p>{{ sortSentence }}</p>
+                        <p
+                            v-if="measure"
+                            data-testid="similarity-measure-legend"
+                        >
+                            <span class="font-semibold text-fg">Ähnlichkeitsmaß {{ measure.label }}:</span> {{ measure.text }}
+                            Die Einstufung hängt nicht vom Maß ab.
+                        </p>
                         <p v-if="store.descriptor.modalityScale.kind !== 'NONE'">
                             Balken: Übereinstimmung je Kriterium{{ store.descriptor.modalityScale.kind === 'UNIT_INTERVAL' ? ' (0 bis 1)' : '' }} ·
                             grau: nicht gewichtet · <span

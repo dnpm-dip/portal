@@ -1447,6 +1447,25 @@ describe('DSimilarityWorkspace review round 2026-12-10', () => {
         expect(wrapper.emitted('update:preset')).toEqual([[rd.view.defaultPreset]]);
     });
 
+    it('should name the similarity measure in the profile summary and explain it in the legend', async () => {
+        const { api } = apiFor(rd);
+        const { wrapper } = mountComponent(DSimilarityWorkspace, {
+            api,
+            useCase: 'RD',
+            patientId: rd.view.patientId,
+        });
+
+        await flushPromises();
+        await flushPromises();
+        expect(wrapper.get('[data-testid=similarity-measure]').text().replace(/\s+/g, ' ')).toBe('Maß: Standard (DIP)');
+        expect(wrapper.get('[data-testid=similarity-measure-legend]').text()).toContain('Die Einstufung hängt nicht vom Maß ab.');
+
+        await wrapper.getComponent(DSimilarityParameterPanel).vm.$emit('update:parameter', 'measure', 'GOWER');
+        await flushPromises();
+        expect(wrapper.get('[data-testid=similarity-measure]').text().replace(/\s+/g, ' ')).toBe('Maß: Gower');
+        expect(wrapper.get('[data-testid=similarity-measure-legend]').text()).toContain('Angaben fehlen, zählen nicht mit');
+    });
+
     it('should say in one line what Matchmaking restricts the search to', async () => {
         const { api } = apiFor(rd);
         const { wrapper } = mountComponent(DSimilarityWorkspace, {
