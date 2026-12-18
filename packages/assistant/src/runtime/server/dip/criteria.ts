@@ -1,19 +1,20 @@
 import type { ICriterionChip, IQueryCard } from '../../shared/types';
 import { ToolError } from '../errors';
 import type { IQueryRecord, IToolContext } from '../types';
-import { 
-    CATALOG_URIS, 
-    RD_DIAGNOSIS_URIS, 
-    getCatalogEntry, 
-    hasCode, 
-} from '../catalog';
+import { CATALOG_URIS, RD_DIAGNOSIS_URIS, getCatalogEntry } from '../catalog';
+import type { CatalogSystem } from '../catalog';
 import type {
     ICoding,
     IDisplayCoding,
     IMTBCriteria,
+    IMTBGeneCriterion,
     IRDCriteria,
+    IRDDiagnosisCriterion,
+    IRDVariantCriterion,
     SimplifiedCriteria,
 } from './types';
+
+type CatalogContext = Pick<IToolContext, 'dip' | 'useCase'>;
 
 const RECIST_LABELS: Record<string, string> = {
     CR: 'Complete Response',
@@ -39,9 +40,38 @@ function nonEmpty(criteria: SimplifiedCriteria): boolean {
     return Boolean(rd.diagnoses?.length || rd.hpo?.length || rd.variants?.length);
 }
 
+/** Alteration details and the type DIP requires for them; other combinations are silently dropped by DIP. */
+const GENE_DETAILS = [
+    {
+        type: 'SNV', 
+        fields: 'proteinChange/dnaChange', 
+        present: (item: IMTBGeneCriterion) => Boolean(item.proteinChange || item.dnaChange), 
+    },
+    {
+        type: 'CNV', 
+        fields: 'copyNumber', 
+        present: (item: IMTBGeneCriterion) => Boolean(item.copyNumber?.length), 
+    },
+    {
+        type: 'Fusion', 
+        fields: 'partner', 
+        present: (item: IMTBGeneCriterion) => Boolean(item.partner), 
+    },
+] as const;
+
 export function validateCriteriaShape(useCase: 'mtb' | 'rd', criteria: SimplifiedCriteria): void {
     if (!nonEmpty(criteria)) {
         throw new ToolError(`At least one non-empty ${useCase.toUpperCase()} criterion is required. Add a diagnosis, ${useCase === 'mtb' ? 'morphology, gene alteration, medication, or response' : 'HPO term, or variant'}.`);
+    }
+
+    if (useCase === 'mtb') {
+        for (const [index, item] of ((criteria as IMTBCriteria).genes?.items ?? []).entries()) {
+            const detail = GENE_DETAILS.find((candidate) => candidate.present(item) && item.type !== candidate.type);
+
+            if (detail) {
+                throw new ToolError(`Gene item ${index + 1} (${item.gene}) has ${detail.fields}, which DIP only applies with type "${detail.type}" and otherwise drops. Set type "${detail.type}" or remove ${detail.fields}.`);
+            }
+        }
     }
 
     if (useCase === 'rd') {
@@ -53,54 +83,162 @@ export function validateCriteriaShape(useCase: 'mtb' | 'rd', criteria: Simplifie
     }
 }
 
-async function checkCode(ctx: IToolContext, system: Parameters<typeof hasCode>[1], code: string): Promise<void> {
-    if (!await hasCode(ctx.dip, system, code)) {
-        throw new ToolError(`Unknown ${system} code "${code}". Call lookup_code with system "${system}" and choose a listed code.`);
+const AMINO_ACIDS: Record<string, string> = {
+    A: 'Ala',
+    R: 'Arg',
+    N: 'Asn',
+    D: 'Asp',
+    C: 'Cys',
+    Q: 'Gln',
+    E: 'Glu',
+    G: 'Gly',
+    H: 'His',
+    I: 'Ile',
+    L: 'Leu',
+    K: 'Lys',
+    M: 'Met',
+    F: 'Phe',
+    P: 'Pro',
+    S: 'Ser',
+    T: 'Thr',
+    W: 'Trp',
+    Y: 'Tyr',
+    V: 'Val',
+    U: 'Sec',
+    O: 'Pyl',
+};
+const THREE_LETTER = new Map([...Object.values(AMINO_ACIDS), 'Ter'].map((code) => [code.toLowerCase(), code]));
+const HGVS_TOKEN = /delins|del|ins|dup|fs|ext|[a-z]{3}|[a-z]|\d+|[_*=?()[\];]/iy;
+
+/**
+ * Rewrites an HGVS protein change to the form both DIP use cases find by substring:
+ * three-letter amino acids, no reference sequence, no `p.` and no outer parentheses
+ * (`p.g12c`, `p.(G12C)` -> `Gly12Cys`; stored values look like `NP_000129.3:p.(Cys587Tyr)`).
+ */
+export function normaliseProteinChange(value: string): string | undefined {
+    let rest = value.trim().replace(/^[a-z]{2}_\d+(?:\.\d+)?:/i, '').replace(/^p\./i, '');
+
+    if (rest.startsWith('(') && rest.endsWith(')')) {
+        rest = rest.slice(1, -1);
     }
+
+    const parts: string[] = [];
+
+    HGVS_TOKEN.lastIndex = 0;
+
+    while (HGVS_TOKEN.lastIndex < rest.length) {
+        const token = HGVS_TOKEN.exec(rest)?.[0];
+
+        if (token === undefined) {
+            return undefined;
+        }
+
+        const lower = token.toLowerCase();
+
+        if (/^(?:delins|del|ins|dup|fs|ext)$/.test(lower) || /^[\d_*=?()[\];]+$/.test(token)) {
+            parts.push(lower);
+        } else if (THREE_LETTER.has(lower)) {
+            parts.push(THREE_LETTER.get(lower)!);
+        } else if (token.length === 3) {
+            HGVS_TOKEN.lastIndex -= 2;
+
+            const one = AMINO_ACIDS[token[0]!.toUpperCase()];
+
+            if (!one) {
+                return undefined;
+            }
+
+            parts.push(one);
+        } else if (AMINO_ACIDS[token.toUpperCase()]) {
+            parts.push(AMINO_ACIDS[token.toUpperCase()]!);
+        } else {
+            return undefined;
+        }
+    }
+
+    return parts.length > 0 && /\d/.test(rest) ? parts.join('') : undefined;
 }
 
-export async function validateCriteriaCodes(ctx: IToolContext, criteria: SimplifiedCriteria): Promise<void> {
+function proteinChange(value: string): string {
+    const normalised = normaliseProteinChange(value);
+
+    if (!normalised) {
+        throw new ToolError(`proteinChange "${value}" is not an HGVS protein change. Use one- or three-letter amino acids such as p.G12C, p.Gly12Cys or p.E746_A750del; write stop codons as * or Ter.`);
+    }
+
+    return normalised;
+}
+
+async function canonicalCode(ctx: CatalogContext, system: CatalogSystem, code: string): Promise<string> {
+    const entry = await getCatalogEntry(ctx.dip, system, code);
+
+    if (!entry) {
+        throw new ToolError(`Unknown ${system} code "${code}". Call lookup_code with system "${system}" and choose a listed code.`);
+    }
+
+    return entry.code;
+}
+
+async function canonicalCodes(ctx: CatalogContext, system: CatalogSystem, codes: string[]): Promise<string[]> {
+    const result: string[] = [];
+
+    for (const code of codes) {
+        result.push(await canonicalCode(ctx, system, code));
+    }
+
+    return result;
+}
+
+/**
+ * Validates every code against its catalog and returns the criteria to submit:
+ * codes replaced by their catalog spelling (`c34` -> `C34`, `558` -> `ORPHA:558`)
+ * and protein changes normalised. Cards and statements are built from the result.
+ */
+export async function canonicaliseCriteria(ctx: CatalogContext, criteria: SimplifiedCriteria): Promise<SimplifiedCriteria> {
     if (ctx.useCase === 'mtb') {
         const mtb = criteria as IMTBCriteria;
-
-        for (const code of mtb.diagnoses ?? []) {
-            await checkCode(ctx, 'icd10gm', code);
-        }
-
-        for (const code of mtb.morphologies ?? []) {
-            await checkCode(ctx, 'icdo3m', code);
-        }
+        const items: IMTBGeneCriterion[] = [];
 
         for (const item of mtb.genes?.items ?? []) {
-            await checkCode(ctx, 'hgnc', item.gene);
-
-            if (item.partner) {
-                await checkCode(ctx, 'hgnc', item.partner);
-            }
+            items.push({
+                ...item,
+                gene: await canonicalCode(ctx, 'hgnc', item.gene),
+                ...(item.partner ? { partner: await canonicalCode(ctx, 'hgnc', item.partner) } : {}),
+                ...(item.proteinChange ? { proteinChange: proteinChange(item.proteinChange) } : {}),
+            });
         }
 
-        for (const code of mtb.drugs?.items ?? []) {
-            await checkCode(ctx, 'atc', code);
-        }
-
-        return;
+        return {
+            ...mtb,
+            ...(mtb.diagnoses ? { diagnoses: await canonicalCodes(ctx, 'icd10gm', mtb.diagnoses) } : {}),
+            ...(mtb.morphologies ? { morphologies: await canonicalCodes(ctx, 'icdo3m', mtb.morphologies) } : {}),
+            ...(mtb.genes ? { genes: { ...mtb.genes, items } } : {}),
+            ...(mtb.drugs ? { drugs: { ...mtb.drugs, items: await canonicalCodes(ctx, 'atc', mtb.drugs.items) } } : {}),
+        };
     }
 
     const rd = criteria as IRDCriteria;
+    const diagnoses: IRDDiagnosisCriterion[] = [];
+    const variants: IRDVariantCriterion[] = [];
 
     for (const diagnosis of rd.diagnoses ?? []) {
-        await checkCode(ctx, diagnosis.system, diagnosis.code);
-    }
-
-    for (const code of rd.hpo ?? []) {
-        await checkCode(ctx, 'hpo', code);
+        diagnoses.push({ ...diagnosis, code: await canonicalCode(ctx, diagnosis.system, diagnosis.code) });
     }
 
     for (const variant of rd.variants ?? []) {
-        if (variant.gene) {
-            await checkCode(ctx, 'hgnc', variant.gene);
-        }
+        variants.push({
+            ...variant,
+            ...(variant.gene ? { gene: await canonicalCode(ctx, 'hgnc', variant.gene) } : {}),
+            ...(variant.proteinChange ? { proteinChange: proteinChange(variant.proteinChange) } : {}),
+        });
     }
+
+    return {
+        ...rd,
+        ...(rd.diagnoses ? { diagnoses } : {}),
+        ...(rd.hpo ? { hpo: await canonicalCodes(ctx, 'hpo', rd.hpo) } : {}),
+        ...(rd.variants ? { variants } : {}),
+    };
 }
 
 export function translateCriteria(useCase: 'mtb' | 'rd', criteria: SimplifiedCriteria): Record<string, unknown> {
@@ -220,7 +358,7 @@ function echoDisplays(criteria: Record<string, unknown> | undefined): Map<string
     return result;
 }
 
-async function display(ctx: IToolContext, system: Parameters<typeof hasCode>[1], code: string, echoed: Map<string, string>): Promise<IDisplayCoding> {
+async function display(ctx: IToolContext, system: CatalogSystem, code: string, echoed: Map<string, string>): Promise<IDisplayCoding> {
     const known = echoed.get(code) ?? (await getCatalogEntry(ctx.dip, system, code))?.display ?? code;
 
     return { code, display: known };
@@ -350,6 +488,27 @@ function chipsForRD(criteria: any): ICriterionChip[] {
     return chips;
 }
 
+const OPERATOR_TEXT = { and: ' UND ', or: ' ODER ' } as const;
+const USAGE_TEXT = { recommended: 'empfohlen', used: 'verabreicht' } as const;
+const RD_DIAGNOSIS_SCOPE: Record<string, string> = {
+    orpha: ' (inkl. Unterbegriffe und zugeordneter ICD-10-GM-Kodes)',
+    icd10gm: ' (inkl. Unterkodes und zugeordneter Orphanet-Begriffe)',
+};
+
+/** Joins alternatives or conjuncts; more than one is parenthesised because the parts themselves are joined with UND. */
+function group(items: string[], operator: 'and' | 'or'): string {
+    const joined = items.join(OPERATOR_TEXT[operator]);
+
+    return items.length > 1 ? `(${joined})` : joined;
+}
+
+function geneStatement(item: any): string {
+    const details = [item.proteinChange, item.dnaChange, item.copyNumber?.join('/'), item.partner?.display].filter(Boolean).join(' ');
+    const supporting = item.supporting ? ' (als stützende Variante einer Therapieempfehlung)' : '';
+
+    return `${item.type ? `${item.type} in` : 'Genveränderung in'} ${item.gene.display}${details ? ` ${details}` : ''}${supporting}`;
+}
+
 function statementPrefix(useCase: 'mtb' | 'rd', criteria: any): string {
     const parts: string[] = [];
 
@@ -362,14 +521,16 @@ function statementPrefix(useCase: 'mtb' | 'rd', criteria: any): string {
             parts.push(`Morphologie ${criteria.morphologies.map((item: IDisplayCoding) => item.code).join(' ODER ')}`);
         }
 
-        for (const item of criteria.genes?.items ?? []) {
-            const details = [item.proteinChange, item.dnaChange, item.copyNumber?.join('/'), item.partner?.display].filter(Boolean).join(' ');
-
-            parts.push(`${item.type ? `${item.type} in` : 'Genveränderung in'} ${item.gene.display}${details ? ` ${details}` : ''}`);
+        if (criteria.genes?.items.length) {
+            parts.push(group(criteria.genes.items.map(geneStatement), criteria.genes.operator));
         }
 
         if (criteria.drugs?.items.length) {
-            parts.push(`Medikation ${criteria.drugs.items.map((item: IDisplayCoding) => item.display).join(criteria.drugs.operator === 'and' ? ' UND ' : ' ODER ')}`);
+            const usage = criteria.drugs.usage?.length ?
+                ` (${criteria.drugs.usage.map((code: keyof typeof USAGE_TEXT) => USAGE_TEXT[code]).join(' und ')})` :
+                '';
+
+            parts.push(`Medikation ${criteria.drugs.items.map((item: IDisplayCoding) => item.display).join(OPERATOR_TEXT[criteria.drugs.operator as 'and' | 'or'])}${usage}`);
         }
 
         if (criteria.responses?.length) {
@@ -377,19 +538,30 @@ function statementPrefix(useCase: 'mtb' | 'rd', criteria: any): string {
         }
     } else {
         if (criteria.diagnoses?.length) {
-            parts.push(`Diagnose ${criteria.diagnoses.map((item: IDisplayCoding) => item.code).join(' ODER ')}`);
+            parts.push(`Diagnose ${criteria.diagnoses.map((item: IRDDiagnosisCriterion) => `${item.code}${RD_DIAGNOSIS_SCOPE[item.system] ?? ''}`).join(' ODER ')}`);
         }
 
         if (criteria.hpo?.length) {
             parts.push(`HPO-Merkmal ${criteria.hpo.map((item: IDisplayCoding) => item.code).join(' ODER ')}`);
         }
 
-        for (const variant of criteria.variants ?? []) {
-            parts.push(`Variante ${[variant.gene?.display, variant.cDNAChange, variant.gDNAChange, variant.proteinChange].filter(Boolean).join(' ')}`);
+        if (criteria.variants?.length) {
+            parts.push(group(
+                criteria.variants.map((variant: any) => `Variante ${[variant.gene?.display, variant.cDNAChange, variant.gDNAChange, variant.proteinChange].filter(Boolean).join(' ')}`),
+                'or',
+            ));
         }
     }
 
     return parts.join(' UND ');
+}
+
+function hasVariantText(useCase: 'mtb' | 'rd', criteria: any): boolean {
+    if (useCase === 'mtb') {
+        return (criteria.genes?.items ?? []).some((item: any) => item.proteinChange || item.dnaChange);
+    }
+
+    return (criteria.variants ?? []).some((variant: any) => variant.cDNAChange || variant.gDNAChange || variant.proteinChange);
 }
 
 const numberFormat = new Intl.NumberFormat('de-DE');
@@ -398,8 +570,11 @@ export function populationStatement(useCase: 'mtb' | 'rd', criteria: any, count:
     const prefix = statementPrefix(useCase, criteria);
     const unit = useCase === 'mtb' ? 'Patienten' : 'Fälle';
     const numbers = total === undefined ? numberFormat.format(count) : `${numberFormat.format(count)} von ${numberFormat.format(total)} ${unit}`;
+    const spelling = count === 0 && hasVariantText(useCase, criteria) ?
+        ' (keine Treffer können auch an einer anderen Schreibweise der Variante liegen)' :
+        '';
 
-    return `${prefix}: ${numbers}${total === undefined ? ` ${unit} (Standortgesamtzahl unbekannt)` : ''}`;
+    return `${prefix}: ${numbers}${total === undefined ? ` ${unit} (Standortgesamtzahl unbekannt)` : ''}${spelling}`;
 }
 
 export function createQueryCard(record: IQueryRecord, criteria: any, expiresAfter: number): IQueryCard {

@@ -5,7 +5,12 @@ import {
     expect, 
     it, 
 } from 'vitest';
-import { hasCode, lookupCatalog, resetCatalogCache } from '../../../../src/runtime/server/catalog';
+import {
+    getCatalogEntry,
+    hasCode,
+    lookupCatalog,
+    resetCatalogCache,
+} from '../../../../src/runtime/server/catalog';
 import { CATALOG_URIS } from '../../../../src/runtime/server/catalog/constants';
 import { catalogFixture } from '../tools/catalog-fixtures';
 import { createFakeDip } from '../tools/fake';
@@ -51,6 +56,30 @@ describe('catalog index', () => {
         expect(result[0].candidates[0].code).toBe('8140/3');
         await expect(hasCode(dip, 'icd10gm', 'M07.00')).resolves.toBe(true);
         await expect(hasCode(dip, 'icd10gm', 'M07.99')).resolves.toBe(false);
+    });
+
+    it('accepts an ICD-10-GM modifier only when the parent lists it as valid', async () => {
+        const { dip } = fake();
+
+        await expect(getCatalogEntry(dip, 'icd10gm', 'm07.07')).resolves.toMatchObject({ code: 'M07.07', parent: 'M07.0' });
+        await expect(hasCode(dip, 'icd10gm', 'M07.01')).resolves.toBe(false);
+        await expect(hasCode(dip, 'icd10gm', 'C34X')).resolves.toBe(false);
+        await expect(hasCode(dip, 'icd10gm', 'C34.10')).resolves.toBe(false);
+        await expect(hasCode(dip, 'icd10gm', 'C349')).resolves.toBe(false);
+    });
+
+    it('resolves loose spellings to the canonical catalog code', async () => {
+        const { dip } = fake();
+        const code = async (system: Parameters<typeof getCatalogEntry>[1], value: string) => (await getCatalogEntry(dip, system, value))?.code;
+
+        await expect(code('icd10gm', ' c 34 ')).resolves.toBe('C34');
+        await expect(code('orpha', '558')).resolves.toBe('ORPHA:558');
+        await expect(code('orpha', 'orpha:558')).resolves.toBe('ORPHA:558');
+        await expect(code('hpo', 'hp:0001166')).resolves.toBe('HP:0001166');
+        await expect(code('hgnc', 'hgnc:6407')).resolves.toBe('HGNC:6407');
+        await expect(code('atc', 'l01xx73')).resolves.toBe('L01XX73');
+        await expect(code('alphaid', 'i19094')).resolves.toBe('I19094');
+        await expect(code('icdo3m', ' 8140/3 ')).resolves.toBe('8140/3');
     });
 
     it('loads one catalog once under concurrent calls and versions ATC', async () => {

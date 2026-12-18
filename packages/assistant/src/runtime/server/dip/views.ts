@@ -242,10 +242,14 @@ async function geneAlterations(ctx: QueryToolContext, record: IQueryRecord, opti
         view: options.view,
         part: options.part,
         unit: 'Varianten',
-        total: data.size,
+        distinctCombinations: data.size,
         columns,
         rows,
-        note: 'Rows are the 20 most frequent entity/alteration combinations; counts are variant occurrences. No percentages are calculated.',
+        note: [
+            'Rows are the 20 most frequent tumour-entity/alteration combinations; the Varianten column counts variant occurrences per row.',
+            'distinctCombinations is the number of different entity/alteration combinations, not a number of variants or patients.',
+            'The total number of variant occurrences is not available, and no percentages are calculated.',
+        ].join(' '),
     };
     const card: ITableCard = {
         kind: 'table',
@@ -285,16 +289,24 @@ async function therapyResponses(ctx: QueryToolContext, record: IQueryRecord, opt
         elements: [...counts].map(([key, count]) => ({ key, value: { count, percent: percent(count, total) } })),
     };
 
-    return distributionResult(
+    const reduction = distributionResult(
         ctx,
         record,
         options,
         distribution,
         'Therapieansprechen',
         'RECIST',
-        'Patienten',
-        `Percentages use all ${total} recorded therapy-response assessments as denominator.`,
+        'Ansprechbewertungen',
+        `Percentages use all ${total} counted response assessments as denominator.`,
     );
+
+    reduction.result.note = [
+        'Counts are response assessments, not patients.',
+        'DIP counts the latest response of a therapy once per supporting alteration of its recommendation, so one therapy can be counted several times (for example once per gene of a CNV or fusion).',
+        'Therapies without supporting variants are missing.',
+    ].join(' ');
+
+    return reduction;
 }
 
 async function survival(ctx: QueryToolContext, record: IQueryRecord, options: IViewOptions): Promise<IViewReduction> {

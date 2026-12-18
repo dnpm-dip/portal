@@ -29,6 +29,8 @@ export interface ICatalogEntry {
     aliases: string[];
     alphaIcd?: string;
     alphaOrpha?: string;
+    /** ICD-10-GM: characters that may be appended to this code as a modifier (`ValidModifierClasses`). */
+    modifiers?: string[];
 }
 
 export interface ICatalogIndex {

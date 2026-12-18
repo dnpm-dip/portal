@@ -7,7 +7,7 @@ import {
 } from 'vitest';
 import { z } from 'zod';
 import { createTools } from '../../../../src/runtime/server/tools';
-import { getViewSchema } from '../../../../src/runtime/server/tools/schemas';
+import { getViewSchema, rdCriteriaSchema, runQuerySchema } from '../../../../src/runtime/server/tools/schemas';
 import { createToolContext } from './context';
 
 describe('tool contracts', () => {
@@ -51,5 +51,29 @@ describe('tool contracts', () => {
         await expect(tool.run(ctx, { reason: 'Single patient requested', suggestion: 'Ask for an aggregate' })).resolves.toEqual({ acknowledged: true });
         expect(ctx.dip.get).not.toHaveBeenCalled();
         expect(ctx.dip.post).not.toHaveBeenCalled();
+    });
+
+    it('explains that RD ORPHA and ICD-10-GM diagnoses expand while Alpha-ID-SE is exact', async () => {
+        const tool = createTools().find((item) => item.name === 'describe_data')!;
+        const { ctx } = createToolContext({
+            get: vi.fn(),
+            post: vi.fn(),
+            put: vi.fn(),
+            delete: vi.fn(),
+        }, 'rd');
+        const result = await tool.run(ctx, {}) as { criteria: string };
+
+        for (const text of [result.criteria, rdCriteriaSchema.shape.diagnoses.description!]) {
+            expect(text).toContain('expand to all descendants');
+            expect(text).toContain('not an exact prevalence');
+            expect(text).toContain('Alpha-ID-SE codes match exactly');
+        }
+    });
+
+    it('still describes both criteria shapes to the model', () => {
+        const schema = z.toJSONSchema(runQuerySchema) as any;
+
+        expect(schema.properties.criteria.anyOf).toHaveLength(2);
+        expect(schema.properties.criteria).not.toHaveProperty('default');
     });
 });

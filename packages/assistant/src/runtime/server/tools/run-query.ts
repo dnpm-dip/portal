@@ -20,7 +20,12 @@ export function createRunQueryTool(): ITool {
             const parsed = (ctx.useCase === 'mtb' ? mtbCriteriaSchema : rdCriteriaSchema).safeParse(cleaned);
 
             if (!parsed.success) {
-                throw new ToolError(`The criteria do not match the ${ctx.useCase.toUpperCase()} schema. Use describe_data and correct the fields before retrying.`);
+                const issues = parsed.error.issues
+                    .slice(0, 3)
+                    .map((issue) => `${['criteria', ...issue.path].join('.')}: ${issue.message}`)
+                    .join('; ');
+
+                throw new ToolError(`The criteria do not match the ${ctx.useCase.toUpperCase()} schema (${issues}). Correct these fields and retry.`);
             }
 
             return executeQuery(ctx, parsed.data as SimplifiedCriteria);
