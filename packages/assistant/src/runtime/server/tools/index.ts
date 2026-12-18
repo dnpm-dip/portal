@@ -1,9 +1,16 @@
 import type { ITool } from '../types';
+import { createCannotAnswerTool } from './cannot-answer';
+import { createDescribeDataTool } from './describe-data';
+import { createGetViewTool } from './get-view';
+import { createLookupCodeTool } from './lookup-code';
+import { createRunQueryTool } from './run-query';
 
-/**
- * The tools offered to the model: describe_data, lookup_code, run_query, get_view, cannot_answer.
- * WP1 replaces this placeholder.
- */
 export function createTools(): ITool[] {
-    return [];
+    return [
+        createDescribeDataTool(),
+        createLookupCodeTool(),
+        createRunQueryTool(),
+        createGetViewTool(),
+        createCannotAnswerTool(),
+    ];
 }
