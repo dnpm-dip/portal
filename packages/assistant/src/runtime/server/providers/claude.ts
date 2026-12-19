@@ -25,6 +25,7 @@ import {
 /**
  * Lock-down arguments for `claude -p`: no built-in tools, no MCP servers, no settings files,
  * no CLAUDE.md, skills, plugins or hooks (`--safe-mode`), no slash commands, no session on disk.
+ * `--restricted` confines file access to the empty work directory (second guard for `@path`, see AT_SIGN).
  * `--bare` is not used because it ignores the subscription login.
  */
 const LOCK_ARGS = [
@@ -39,7 +40,14 @@ const LOCK_ARGS = [
     '--safe-mode',
     '--disable-slash-commands',
     '--no-session-persistence',
+    '--restricted',
 ];
+
+/**
+ * The CLI attaches the file or directory behind every `@path` in the prompt, whatever the tool flags say.
+ * The transcript carries user text and DIP data, so every ASCII `@` becomes a fullwidth one (U+FF20).
+ */
+const AT_SIGN = /@/g;
 
 /**
  * Passed through when set. USER and LOGNAME let the CLI find a keychain login on macOS;
@@ -50,6 +58,7 @@ const ENV_PASS = ['USER', 'LOGNAME', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_OAUTH_TOK
 
 interface IClaudeResult {
     is_error?: boolean;
+    api_error_status?: number;
     subtype?: string;
     result?: string;
     structured_output?: unknown;
@@ -61,21 +70,25 @@ interface IClaudeResult {
     };
 }
 
-/** Classifies a failure message into a ModelErrorKind. */
-function classify(message: string): 'auth' | 'rate_limit' | 'network' | 'config' | 'unknown' {
-    if (/Not logged in|\/login|Invalid API key|OAuth|authentication|unauthorized|\b401\b/i.test(message)) {
+/** Classifies a failure into a ModelErrorKind: the API status first, then the message text. */
+function classify(message: string, status?: number): 'auth' | 'rate_limit' | 'network' | 'config' | 'unknown' {
+    if (status === 401 || status === 403 ||
+        /Not logged in|\/login|Invalid API key|OAuth|authenticat|unauthorized|\b401\b/i.test(message)) {
         return 'auth';
     }
 
-    if (/usage limit|hit your limit|rate limit|quota|\b429\b/i.test(message)) {
+    if (status === 429 ||
+        /usage limit|hit your (session |weekly )?limit|session limit|weekly limit|out of extra usage|rate limit|quota|\b429\b/i.test(message)) {
         return 'rate_limit';
     }
 
-    if (/Connection error|fetch failed|ECONNRESET|ETIMEDOUT|ENOTFOUND|overloaded|\b529\b/i.test(message)) {
+    if (status === 408 || (status !== undefined && status >= 500) ||
+        /Connection error|fetch failed|timed out|ECONNRESET|ETIMEDOUT|ENOTFOUND|overloaded|\b529\b/i.test(message)) {
         return 'network';
     }
 
-    if (/unknown option|invalid model|model .*not (found|available)|Invalid schema/i.test(message)) {
+    if (status === 400 || status === 404 ||
+        /unknown option|issue with the selected model|unrecognized_model|invalid model|Invalid schema/i.test(message)) {
         return 'config';
     }
 
@@ -133,7 +146,7 @@ export function createClaudeProvider(config: IAssistantConfig): IModelProvider {
                     args,
                     cwd: work,
                     env,
-                    input: renderTranscript(request.messages),
+                    input: renderTranscript(request.messages).replace(AT_SIGN, '\uFF20'),
                     timeoutMs: config.stepTimeoutMs,
                     signal: request.signal,
                 });
@@ -151,7 +164,10 @@ export function createClaudeProvider(config: IAssistantConfig): IModelProvider {
                         stderr.trim() ||
                         `Claude CLI exited with code ${code}${exitSignal ? `, signal ${exitSignal}` : ''}.`;
 
-                    throw new ModelError(result || code !== 0 ? classify(message) : 'invalid_output', message);
+                    throw new ModelError(
+                        result || code !== 0 ? classify(`${message}\n${stderr}`, result?.api_error_status) : 'invalid_output',
+                        message,
+                    );
                 }
 
                 let value = result.structured_output;

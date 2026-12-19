@@ -440,6 +440,8 @@ export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
 
                     const mapped = mapModelError(e.kind);
 
+                    // Server log only, never SSE or audit: the operator's one clue (expired login, limit, wrong model).
+                    console.warn(`[assistant] model error (${e.kind}) from ${provider.id}: ${e.message.slice(0, 500)}`);
                     emitError(mapped.code);
 
                     break;

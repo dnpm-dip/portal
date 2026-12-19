@@ -15,7 +15,7 @@ export interface IAssistantConfig {
     enabled: boolean;
     profile: AssistantProfile;
     provider: ProviderId;
-    /** e.g. `gpt-6.3-astra` (codex-cli), `sonnet` (claude-cli) or `openai/gpt-oss-120b` (openai). */
+    /** e.g. `gpt-6.3-astra` (codex-cli), `claude-opus-5-5` (claude-cli) or `openai/gpt-oss-120b` (openai). */
     model: string;
     /** codex-cli and claude-cli: `low` | `medium` | `high`. */
     effort: string;

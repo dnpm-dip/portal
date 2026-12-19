@@ -2,7 +2,7 @@ import type { AssistantProfile, IAssistantConfig, ProviderId } from './types';
 
 const DEFAULT_MODEL: Record<ProviderId, string> = {
     'codex-cli': 'gpt-6.3-astra',
-    'claude-cli': 'sonnet',
+    'claude-cli': 'claude-opus-5-5',
     openai: 'openai/gpt-oss-120b',
     fake: 'fake',
 };
