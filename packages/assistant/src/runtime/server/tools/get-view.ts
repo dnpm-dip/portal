@@ -11,7 +11,7 @@ export function createGetViewTool(): ITool {
         description: [
             'Return an aggregate distribution or table for a q handle from run_query. Use part to select a distribution.',
             'Results contain at most 20 rows and never patient-level entries. Survival requires a valid type/grouping pair.',
-            'MTB view cohorts counts patients per cohort (part memberships) or per source cohort (part source).',
+            'View cohorts (MTB and RD) counts patients or cases per cohort (part memberships) or per source cohort (part source).',
             'A query\'s cohort filter applies to every view.',
         ].join(' '),
         schema: getViewSchema,

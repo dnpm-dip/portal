@@ -48,15 +48,19 @@ const RESEARCH_FORMAT = [
     '  share of the total, notable gaps) and stop.',
 ];
 
-/** MTB only: RD records have no cohorts. */
-const COHORT_RULES = [
-    '- Cohorts: a cohort is one published study or data collection (e.g. MSK-CHORD) whose patients are in the data.',
-    '  For a question about a study or cohort, pass its code in the `cohorts` argument of run_query; take the code',
-    '  from the cohort list of describe_data, never from memory or lookup_code. With criteria {} the query counts all',
-    '  patients of the cohort. A patient can belong to several cohorts, so cohort counts can add up to more than the',
-    '  total. The source cohort is the study whose data built the record. get_view with view "cohorts" shows how many',
-    '  patients of a query belong to each cohort.',
-];
+/** Cohort rules for both use cases; RD counts cases, MTB patients. */
+function cohortRules(useCase: UseCase): string[] {
+    const [unit, one, example] = useCase === 'mtb' ? ['patients', 'patient', 'MSK-CHORD'] : ['cases', 'case', 'LIRICAL'];
+
+    return [
+        `- Cohorts: a cohort is one published study or data collection (e.g. ${example}) whose ${unit} are in the data.`,
+        '  For a question about a study or cohort, pass its code in the `cohorts` argument of run_query; take the code',
+        '  from the cohort list of describe_data, never from memory or lookup_code. With criteria {} the query counts all',
+        `  ${unit} of the cohort. A ${one} can belong to several cohorts, so cohort counts can add up to more than the`,
+        '  total. The source cohort is the study whose data built the record. get_view with view "cohorts" shows how many',
+        `  ${unit} of a query belong to each cohort.`,
+    ];
+}
 
 const CARE_FORMAT = [
     '- Answer in German, as plain text with short paragraphs, `- ` lists and `**bold**` only.',
@@ -76,7 +80,7 @@ export function buildSystemPrompt(useCase: UseCase, state: IConversationState, m
         ...(mode === 'care' ? CARE_ROLE : RESEARCH_ROLE),
         '',
         'Rules:',
-        `- Obtain every code through the lookup_code tool${useCase === 'mtb' ? ' (cohort codes: describe_data)' : ''}. Never use a code from memory.`,
+        '- Obtain every code through the lookup_code tool (cohort codes: describe_data). Never use a code from memory.',
         '- Take every number from tool results. Never invent or estimate numbers.',
         ...(mode === 'care' ? CARE_FORMAT : RESEARCH_FORMAT),
         '- For the share of the total, use the `percent` value of the run_query result (or of the',
@@ -84,7 +88,7 @@ export function buildSystemPrompt(useCase: UseCase, state: IConversationState, m
         '- When you mention a code, give its display name with it, e.g. "Lungenkarzinom (C34)".',
         '- Use the cannot_answer tool when the data cannot answer the question.',
         '- Refer to queries by their statement as shown on the cards, not by their handle.',
-        ...(useCase === 'mtb' ? COHORT_RULES : []),
+        ...cohortRules(useCase),
         '',
         `Current use case: ${USE_CASE_LABEL[useCase]}`,
     ];

@@ -182,6 +182,29 @@ describe('summarizeRecord', () => {
         expect(findUnverifiedNumbers('Quell-Kohorte MSK-IMPACT 2017 (Zehir et al. 2017), auch in MSK-CHORD (Jee et al. 2024).', [summary])).toEqual([]);
     });
 
+    it('names the cohorts of an RD record by display, after the demographics, and leaves records without cohorts unchanged', () => {
+        const cohort = (code: string, display: string) => ({
+            code, 
+            display, 
+            system: 'dnpm-dip/cohort', 
+        });
+        const summary = summarizeRecord('rd', {
+            ...rdRecord,
+            cohorts: {
+                source: cohort('phenopacket-store-2024', 'Phenopacket Store'),
+                memberships: [cohort('phenopacket-store-2024', 'Phenopacket Store'), cohort('lirical-2020', 'LIRICAL (Robinson et al. 2020)')],
+            },
+        });
+
+        expect(Object.keys(summary).slice(0, 2)).toEqual(['demographics', 'cohorts']);
+        expect(summary.cohorts).toEqual({
+            source: 'Phenopacket Store',
+            memberships: ['Phenopacket Store', 'LIRICAL (Robinson et al. 2020)'],
+        });
+        expect(JSON.stringify(summary)).not.toContain('dnpm-dip/cohort');
+        expect(summarizeRecord('rd', rdRecord)).not.toHaveProperty('cohorts');
+    });
+
     it('caps the cohort memberships within the byte budget and counts the rest', () => {
         const memberships = Array.from({ length: 60 }, (_, i) => ({ code: `study-${i}`, display: `Studie ${i} (${'Autor et al. '.repeat(4)}2026)` }));
         const large = largeRecord();

@@ -25,6 +25,7 @@ export const VIEW_PARTS = {
     rd: {
         demographics: ['gender', 'age', 'site'],
         diagnostics: ['diagnoses', 'hpo'],
+        cohorts: ['memberships', 'source'],
     },
 } as const;
 
@@ -41,6 +42,7 @@ export const DEFAULT_VIEW_PARTS = {
     rd: {
         demographics: 'gender',
         diagnostics: 'diagnoses',
+        cohorts: 'memberships',
     },
 } as const;
 
@@ -378,9 +380,14 @@ async function survival(ctx: QueryToolContext, record: IQueryRecord, options: IV
 }
 
 async function cohorts(ctx: QueryToolContext, record: IQueryRecord, options: IViewOptions): Promise<IViewReduction> {
-    const data = await ctx.dip.get<ICohortCounts>(`mtb/queries/${record.queryId}/cohorts`, viewRequest(ctx, record));
+    const data = await ctx.dip.get<ICohortCounts>(`${ctx.useCase}/queries/${record.queryId}/cohorts`, viewRequest(ctx, record));
     const source = options.part === 'source';
     const distribution = source ? data.sourceCohortDistribution : data.cohortDistribution;
+    // MTB counts patients, RD cases (one record each), as in the other views of the use case.
+    const mtb = ctx.useCase === 'mtb';
+    const unit = mtb ? 'Patienten' : 'Fälle';
+    const units = mtb ? 'patients' : 'cases';
+    const one = mtb ? 'patient' : 'case';
     const reduction = distributionResult(
         ctx,
         record,
@@ -388,26 +395,26 @@ async function cohorts(ctx: QueryToolContext, record: IQueryRecord, options: IVi
         distribution,
         source ? 'Quell-Kohorte' : 'Kohorten-Zugehörigkeit',
         'Kohorte',
-        'Patienten',
-        `Percentages use all ${distribution.total} matching patients as denominator.`,
+        unit,
+        `Percentages use all ${distribution.total} matching ${units} as denominator.`,
         { overlapping: !source },
     );
     const omitted = reduction.result.omittedRows ?? 0;
 
     reduction.result.note = [
         source ?
-            'Each patient has at most one source cohort: the study whose data built the record.' :
-            'A patient can belong to several cohorts, so the rows can add up to more than the total and the percentages to more than 100 %.',
-        `Every percentage refers to all ${distribution.total} matching patients; patients without cohort information count in this total but appear in no row.`,
+            `Each ${one} has at most one source cohort: the study whose data built the record.` :
+            `A ${one} can belong to several cohorts, so the rows can add up to more than the total and the percentages to more than 100 %.`,
+        `Every percentage refers to all ${distribution.total} matching ${units}; ${units} without cohort information count in this total but appear in no row.`,
         ...(omitted > 0 ? [
-            `${omitted} further cohorts are not listed (none has more patients than the last row).`,
-            'Their patients cannot be added up, because a patient can belong to several of them.',
+            `${omitted} further cohorts are not listed (none has more ${units} than the last row).`,
+            `Their ${units} cannot be added up, because a ${one} can belong to several of them.`,
         ] : []),
     ].join(' ');
     reduction.card.note = [
         source ?
-            `Eine Quell-Kohorte je Patient (die Studie, aus deren Daten der Datensatz stammt); Anteile bezogen auf alle ${distribution.total} Patienten.` :
-            `Ein Patient kann mehreren Kohorten angehören; Anteile bezogen auf alle ${distribution.total} Patienten, Summe über 100 % möglich.`,
+            `Eine Quell-Kohorte je ${mtb ? 'Patient' : 'Fall'} (die Studie, aus deren Daten der Datensatz stammt); Anteile bezogen auf alle ${distribution.total} ${unit}.` :
+            `${mtb ? 'Ein Patient' : 'Ein Fall'} kann mehreren Kohorten angehören; Anteile bezogen auf alle ${distribution.total} ${unit}, Summe über 100 % möglich.`,
         ...(omitted > 0 ? [`${omitted} weitere Kohorten sind nicht aufgeführt.`] : []),
     ].join(' ');
 
@@ -439,6 +446,10 @@ export async function reduceView(ctx: QueryToolContext, record: IQueryRecord, op
         return demographics(ctx, record, options);
     }
 
+    if (options.view === 'cohorts') {
+        return cohorts(ctx, record, options);
+    }
+
     if (ctx.useCase === 'rd') {
         return rdDiagnostics(ctx, record, options);
     }
@@ -457,10 +468,6 @@ export async function reduceView(ctx: QueryToolContext, record: IQueryRecord, op
 
     if (options.view === 'therapy-responses') {
         return therapyResponses(ctx, record, options);
-    }
-
-    if (options.view === 'cohorts') {
-        return cohorts(ctx, record, options);
     }
 
     return survival(ctx, record, options);

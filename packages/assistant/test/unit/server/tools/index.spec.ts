@@ -172,7 +172,50 @@ describe('describe_data cohorts', () => {
         expect(calls).toHaveLength(3);
     });
 
-    it('says when the cohorts cannot be listed, and asks nothing for RD', async () => {
+    it('lists the RD cohorts of the site from an RD query without criteria, counted in cases', async () => {
+        resetQueryCaches();
+
+        const { dip, calls } = createFakeDip((call) => {
+            if (call.method === 'POST') {
+                return { id: 'all' };
+            }
+
+            return call.method === 'GET' ?
+                {
+                    code: [
+                        {
+                            code: 'phenopacket-store-2024',
+                            display: 'Phenopacket Store',
+                            system: 'dnpm-dip/cohort',
+                        },
+                        {
+                            code: 'lirical-2020',
+                            display: 'LIRICAL (Robinson et al. 2020)',
+                            system: 'dnpm-dip/cohort',
+                        },
+                    ],
+                } :
+                undefined;
+        });
+        const result = await describeData().run(createToolContext(dip, 'rd').ctx, {}) as Record<string, any>;
+
+        expect(calls.map((call) => [call.method, call.path, call.body])).toEqual([
+            ['POST', 'rd/queries', { mode: { code: 'local' }, criteria: {} }],
+            ['GET', 'rd/queries/all/filters/cohort', undefined],
+            ['DELETE', 'rd/queries/all', undefined],
+        ]);
+        expect(result.useCase).toBe('rd');
+        expect(result.cohorts).toEqual([
+            { code: 'lirical-2020', display: 'LIRICAL (Robinson et al. 2020)' },
+            { code: 'phenopacket-store-2024', display: 'Phenopacket Store' },
+        ]);
+        expect(result.cohortFilter).toContain('only cases in at least one of these cohorts');
+        expect(result.cohortFilter).toContain('"LIRICAL"');
+        expect(result.views).toContain('cohorts counts cases per cohort');
+        expect(result.limitations).not.toContain('RD records have no cohorts');
+    });
+
+    it('says when the cohorts cannot be listed, in MTB and RD', async () => {
         resetQueryCaches();
 
         const { dip, calls } = createFakeDip((call) => {
@@ -195,8 +238,11 @@ describe('describe_data cohorts', () => {
 
         const rd = await describeData().run(createToolContext(dip, 'rd').ctx, {}) as Record<string, any>;
 
-        expect(calls).toHaveLength(0);
-        expect(rd).not.toHaveProperty('cohorts');
-        expect(rd.limitations).toContain('RD records have no cohorts');
+        expect(rd.cohorts).toMatch(/^unavailable/);
+        expect(calls.map((call) => [call.method, call.path])).toEqual([
+            ['POST', 'rd/queries'],
+            ['GET', 'rd/queries/all/filters/cohort'],
+            ['DELETE', 'rd/queries/all'],
+        ]);
     });
 });

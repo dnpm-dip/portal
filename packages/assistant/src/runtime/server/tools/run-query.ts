@@ -15,9 +15,9 @@ export function createRunQueryTool(): ITool {
         label: 'Abfrage ausführen',
         description: [
             'Validate simplified criteria, run a local aggregate DIP query, and return a conversation-local q handle with counts.',
-            'Every proposed code must come from lookup_code. At least one criterion is required, except in MTB with cohorts:',
-            'cohorts (codes from describe_data) filter the query and all its views to patients of those cohorts, and with',
-            'criteria {} the query counts all patients of the cohorts. Never use this for single patients.',
+            'Every proposed code must come from lookup_code. At least one criterion is required, except with cohorts:',
+            'cohorts (codes from describe_data) filter the query and all its views to patients (RD: cases) of those cohorts,',
+            'and with criteria {} the query counts all patients (cases) of the cohorts. Never use this for single patients.',
         ].join(' '),
         schema: runQuerySchema,
         async run(ctx, args) {

@@ -69,9 +69,9 @@ export const runQuerySchema = z.object({
     // of the use case's own schema. `ctx` is undefined while zod renders the JSON schema.
     criteria: z.union([mtbCriteriaSchema, rdCriteriaSchema]).catch((ctx) => ctx?.input as z.infer<typeof mtbCriteriaSchema>),
     cohorts: z.array(z.string().regex(COHORT_CODE, 'Expected a cohort code as listed by describe_data, such as msk-chord-2024')).max(MAX_ITEMS).nullish().describe([
-        'MTB only. Cohort codes from describe_data (one cohort = one published study or data collection).',
-        'A result filter: counts and every view of the query cover only patients in at least one of these cohorts.',
-        'With cohorts, criteria may be {} to count all patients of the cohorts.',
+        'Cohort codes from describe_data (one cohort = one published study or data collection), MTB and RD.',
+        'A result filter: counts and every view of the query cover only patients (RD: cases) in at least one of these cohorts.',
+        'With cohorts, criteria may be {} to count all patients (cases) of the cohorts.',
     ].join(' ')),
 }).strict();
 
@@ -91,7 +91,7 @@ export const getViewSchema = z.object({
         'Distribution within the view. Defaults: demographics=gender (gender, age, site);',
         'tumor-diagnostics=entities (entities, morphologies); medication=recommendations (recommendations, therapies);',
         'gene-alterations=alterations; therapy-responses=responses; survival-statistics=median;',
-        'MTB cohorts=memberships (memberships: patients per cohort; source: patients per source cohort); RD diagnostics=diagnoses (diagnoses, hpo).',
+        'cohorts=memberships (memberships: patients or cases per cohort; source: per source cohort); RD diagnostics=diagnoses (diagnoses, hpo).',
     ].join(' ')),
     survival: z.union([osSurvival, pfsSurvival]).nullish().describe('Only for survival-statistics. Valid pairs: os+none/tumor-entity/treatment-obtained, pfs+therapy.'),
 }).strict();

@@ -172,7 +172,7 @@ export function label(value: Json | string | undefined | null): string | undefin
 }
 
 /**
- * An MTB record's cohorts (`{ source, memberships }` codings; memberships include the source) as display names,
+ * A record's cohorts (MTB or RD; `{ source, memberships }` codings; memberships include the source) as display names,
  * memberships capped at `max`; undefined without cohorts.
  */
 export function cohortNames(value: unknown, max = 20): { source?: string; memberships?: string[] } | undefined {
@@ -783,8 +783,11 @@ function rdCarePlan(scope: IScope, c: Json) {
 function rdSummary(record: Json, scope: IScope) {
     const { limits } = scope;
 
+    count(scope.omitted, 'cohorts', asArray(record.cohorts?.memberships).length - limits.items);
+
     return {
         demographics: patientFacts(record.patient),
+        cohorts: cohortNames(record.cohorts, limits.items),
         diagnoses: take(scope, 'diagnoses', newestFirst(record.diagnoses, (d) => d.recordedOn), limits.items, (d) => {
             const local: Counts = {};
 

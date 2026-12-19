@@ -506,13 +506,110 @@ describe('get_view', () => {
         expect(emitted[0]).toMatchObject({ type: 'query', card: { queryId: 'all-1', note: expect.stringContaining('ohne Kohortenfilter') } });
     });
 
-    it('offers the cohorts view only for MTB', async () => {
-        const { dip } = viewFake();
-        const { ctx } = seedContext(dip);
+    it('counts RD cases per cohort from the RD endpoint, with the query\'s cohort filter', async () => {
+        const phenopacket = {
+            code: 'phenopacket-store-2024',
+            display: 'Phenopacket Store',
+            system: 'dnpm-dip/cohort',
+        };
+        const lirical = {
+            code: 'lirical-2020',
+            display: 'LIRICAL (Robinson et al. 2020)',
+            system: 'dnpm-dip/cohort',
+        };
+        const { dip, calls } = createFakeDip((call) => {
+            if (call.method === 'GET' && call.path === 'rd/queries/query-old') {
+                return {
+                    id: 'query-old', 
+                    expiresAfter: 600, 
+                    criteria: {}, 
+                };
+            }
+
+            if (call.method === 'POST' && call.path === 'rd/queries') {
+                return {
+                    id: 'site', 
+                    expiresAfter: 600, 
+                    criteria: {}, 
+                };
+            }
+
+            if (call.method === 'GET' && call.path === 'rd/queries/site/filters/cohort') {
+                return { code: [phenopacket, lirical] };
+            }
+
+            if (call.method === 'GET' && call.path === 'rd/queries/query-old/cohorts') {
+                return {
+                    patientCount: 40,
+                    sourceCohortDistribution: {
+                        total: 40,
+                        elements: [
+                            { key: phenopacket, value: { count: 30, percent: 75 } },
+                            { key: lirical, value: { count: 10, percent: 25 } },
+                        ],
+                    },
+                    cohortDistribution: {
+                        total: 40,
+                        elements: [
+                            { key: lirical, value: { count: 25, percent: 62.5 } },
+                            { key: phenopacket, value: { count: 30, percent: 75 } },
+                        ],
+                    },
+                };
+            }
+
+            if (call.method === 'DELETE') {
+                return {};
+            }
+
+            throw new Error(`Unexpected ${call.method} ${call.path}`);
+        });
+        const { ctx, emitted } = seedContext(dip);
 
         ctx.useCase = 'rd';
-        ctx.state.queries.q1!.useCase = 'rd';
+        Object.assign(ctx.state.queries.q1!, {
+            useCase: 'rd',
+            criteria: {},
+            cohorts: ['lirical-2020', 'phenopacket-store-2024'],
+            count: 40,
+            total: 9078,
+        });
 
-        await expect(createGetViewTool().run(ctx, { handle: 'q1', view: 'cohorts' })).rejects.toThrow('View "cohorts" is unavailable for RD');
+        const result = await createGetViewTool().run(ctx, { handle: 'q1', view: 'cohorts' }) as any;
+
+        expect(calls.some((call) => call.path.startsWith('mtb/'))).toBe(false);
+        expect(calls.find((call) => call.path === 'rd/queries/query-old/cohorts')?.options.query)
+            .toEqual({ 'cohort[code]': 'lirical-2020,phenopacket-store-2024' });
+        expect(result).toMatchObject({
+            kind: 'distribution',
+            view: 'cohorts',
+            part: 'memberships',
+            unit: 'Fälle',
+            total: 40,
+        });
+        expect(result.rows.map((row: any) => [row.key, row.count])).toEqual([
+            ['phenopacket-store-2024', 30],
+            ['lirical-2020', 25],
+        ]);
+        expect(result.note).toContain('A case can belong to several cohorts');
+        expect(result.note).toContain('Every percentage refers to all 40 matching cases');
+        expect(emitted.find((event) => event.type === 'result')).toMatchObject({
+            card: {
+                useCase: 'rd',
+                title: 'Kohorten-Zugehörigkeit',
+                unit: 'Fälle',
+                note: 'Ein Fall kann mehreren Kohorten angehören; Anteile bezogen auf alle 40 Fälle, Summe über 100 % möglich.',
+            },
+        });
+
+        const source = await createGetViewTool().run(ctx, {
+            handle: 'q1',
+            view: 'cohorts',
+            part: 'source',
+        }) as any;
+
+        expect(source.note).toContain('Each case has at most one source cohort');
+        expect(source.rows.map((row: any) => row.count)).toEqual([30, 10]);
+        await expect(createGetViewTool().run(ctx, { handle: 'q1', view: 'survival-statistics' })).rejects.toThrow('View "survival-statistics" is unavailable for RD');
     });
 });

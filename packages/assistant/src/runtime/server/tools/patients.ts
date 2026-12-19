@@ -237,7 +237,7 @@ function cohortCell(cohorts: { source?: string; memberships?: string[] } | undef
     return [cohorts.source ? `${cohorts.source} (Quelle)` : undefined, ...others].filter(Boolean).join(', ');
 }
 
-/** Adds a Kohorten column when any row's patient has cohorts (MTB records can; RD records never do). */
+/** Adds a Kohorten column when any row's patient has cohorts (demo records of MTB or RD; clinic records have none). */
 function withCohortColumn(columns: string[], rows: (string | number)[][], cohorts: (Json | undefined)[]) {
     const shown = cohorts.some(Boolean);
 

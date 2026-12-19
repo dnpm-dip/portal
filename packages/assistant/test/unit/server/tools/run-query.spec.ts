@@ -510,7 +510,7 @@ describe('run_query with cohorts', () => {
         expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.path)).toEqual(['mtb/queries/all-1', 'mtb/queries/all-3']);
     });
 
-    it('still needs a criterion without cohorts, and rejects cohorts in RD', async () => {
+    it('still needs a criterion without cohorts, in MTB and RD', async () => {
         const { dip, calls } = cohortFake();
         const { ctx } = createToolContext(dip);
 
@@ -519,8 +519,8 @@ describe('run_query with cohorts', () => {
 
         const rd = createToolContext(dip, 'rd');
 
-        await expect(createRunQueryTool().run(rd.ctx, { criteria: { hpo: ['HP:0001166'] }, cohorts: ['msk-chord-2024'] })).rejects.toThrow('Cohorts exist only in MTB data');
-        await expect(createRunQueryTool().run(rd.ctx, { criteria: {}, cohorts: ['msk-chord-2024'] })).rejects.toThrow(ToolError);
+        await expect(createRunQueryTool().run(rd.ctx, { criteria: {}, cohorts: [] })).rejects.toThrow('or give cohorts to count all cases of a cohort');
+        await expect(createRunQueryTool().run(rd.ctx, { criteria: {}, cohorts: null })).rejects.toThrow(ToolError);
         expect(calls).toHaveLength(0);
     });
 
@@ -552,5 +552,149 @@ describe('run_query with cohorts', () => {
 
         expect(calls.filter((call) => call.path.endsWith('/filters/cohort'))).toHaveLength(1);
         expect(ctx.state.queries.q2?.statement).toBe('Diagnose C34 (inkl. Unterkodes), gefiltert nach Kohorte: MSK-CHORD (Jee et al. 2024): 18 von 120 Patienten dieser Kohorte');
+    });
+});
+
+const RD_COHORTS = {
+    code: [
+        {
+            code: 'phenopacket-store-2024',
+            display: 'Phenopacket Store',
+            system: 'dnpm-dip/cohort',
+        },
+        {
+            code: 'lirical-2020',
+            display: 'LIRICAL (Robinson et al. 2020)',
+            system: 'dnpm-dip/cohort',
+        },
+    ],
+};
+/** RD cases per `cohort[code]` filter: all cases of the site (`all-N`) and Marfan cases (`marfan-N`). */
+const RD_ALL_SIZES: Record<string, number> = {
+    '': 9078,
+    'lirical-2020': 347,
+    'phenopacket-store-2024': 9078,
+};
+const RD_MARFAN_SIZES: Record<string, number> = {
+    '': 52,
+    'lirical-2020': 6,
+    'phenopacket-store-2024': 52,
+};
+
+/** RD queries without criteria (body `criteria: {}`) are `all-N`, with criteria `marfan-N`; counts follow `cohort[code]`. */
+function rdCohortFake() {
+    let submitted = 0;
+
+    return createFakeDip((call) => {
+        if (call.path === 'coding/codesystems') {
+            return catalogFixture(call.path, call.options.query?.uri as string | undefined);
+        }
+
+        if (call.method === 'POST' && call.path === 'rd/queries') {
+            submitted += 1;
+
+            return Object.keys((call.body as { criteria: object }).criteria).length === 0 ?
+                {
+                    id: `all-${submitted}`, 
+                    expiresAfter: 600, 
+                    criteria: {}, 
+                } :
+                { ...rdDiagnosis.submit.response.body, id: `marfan-${submitted}` };
+        }
+
+        if (call.method === 'GET' && call.path.endsWith('/filters/cohort')) {
+            return RD_COHORTS;
+        }
+
+        if (call.method === 'GET' && call.path.endsWith('/patient-matches')) {
+            const filter = String(call.options.query?.['cohort[code]'] ?? '');
+
+            return { size: (call.path.includes('/marfan-') ? RD_MARFAN_SIZES : RD_ALL_SIZES)[filter], entries: [] };
+        }
+
+        if (call.method === 'DELETE') {
+            return {};
+        }
+
+        throw new Error(`Unexpected ${call.method} ${call.path}`);
+    });
+}
+
+describe('run_query with RD cohorts', () => {
+    beforeEach(() => {
+        resetCatalogCache();
+        resetQueryCaches();
+    });
+
+    it('filters RD cases by cohort and puts them in relation to all cases of the cohort', async () => {
+        const { dip, calls } = rdCohortFake();
+        const { ctx, emitted } = createToolContext(dip, 'rd');
+        const result = await createRunQueryTool().run(ctx, {
+            criteria: { diagnoses: [{ system: 'orpha', code: '558' }] },
+            cohorts: ['lirical-2020'],
+        }) as any;
+        const counts = calls.filter((call) => call.path.endsWith('/patient-matches'));
+
+        expect(calls.find((call) => call.path.endsWith('/filters/cohort'))?.path).toMatch(/^rd\/queries\/all-\d+\/filters\/cohort$/);
+        expect(counts.map((call) => call.options.query)).toEqual([
+            { limit: 0, 'cohort[code]': 'lirical-2020' },
+            { limit: 0, 'cohort[code]': 'lirical-2020' },
+        ]);
+        expect(result).toMatchObject({
+            count: 6,
+            total: 347,
+            cohorts: [{ code: 'lirical-2020', display: 'LIRICAL (Robinson et al. 2020)' }],
+        });
+        expect(result.percent).toBeCloseTo(6 / 347 * 100);
+        expect(result.note).toContain('total is the number of cases in these cohorts');
+        expect(result.statement).toMatch(/^Diagnose ORPHA:558.*, gefiltert nach Kohorte: LIRICAL \(Robinson et al\. 2020\): 6 von 347 Fälle dieser Kohorte$/);
+        expect(emitted[0]).toMatchObject({
+            type: 'query',
+            card: {
+                useCase: 'rd',
+                count: 6,
+                total: 347,
+                totalLabel: 'Fälle dieser Kohorte',
+                note: expect.stringContaining('ohne Kohortenfilter'),
+                url: expect.stringMatching(/^\/rd\/query\/marfan-\d+$/),
+            },
+        });
+        expect((emitted[0] as any).card.criteria).toContainEqual({
+            label: 'Kohortenfilter',
+            operator: 'or',
+            values: ['LIRICAL (Robinson et al. 2020)'],
+        });
+        expect(ctx.state.queries.q1).toMatchObject({ useCase: 'rd', cohorts: ['lirical-2020'] });
+        expect(getCachedSiteTotal('rd', ['lirical-2020'])).toBe(347);
+    });
+
+    it('counts all RD cases of a cohort without criteria, against the site total', async () => {
+        const { dip, calls } = rdCohortFake();
+        const { ctx, emitted } = createToolContext(dip, 'rd');
+        const result = await createRunQueryTool().run(ctx, { criteria: {}, cohorts: ['lirical-2020'] }) as any;
+
+        expect(calls.filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([
+            { mode: { code: 'local' }, criteria: {} },
+            { mode: { code: 'local' }, criteria: {} },
+            { mode: { code: 'local' }, criteria: {} },
+        ]);
+        expect(result).toMatchObject({
+            count: 347,
+            total: 9078,
+            statement: 'Alle Fälle des Standorts, gefiltert nach Kohorte: LIRICAL (Robinson et al. 2020): 347 von 9.078 Fälle',
+        });
+        expect(result.note).toContain('total and percent refer to all cases of the site');
+        expect((emitted[0] as any).card).not.toHaveProperty('totalLabel');
+        expect(ctx.state.queries.q1).toMatchObject({ criteria: {}, cohorts: ['lirical-2020'] });
+    });
+
+    it('rejects an RD cohort code the site does not have and lists the RD cohorts', async () => {
+        const { dip, calls } = rdCohortFake();
+        const { ctx } = createToolContext(dip, 'rd');
+
+        await expect(createRunQueryTool().run(ctx, { criteria: {}, cohorts: ['msk-chord-2024'] }))
+            .rejects.toThrow('Unknown cohort code "msk-chord-2024". Cohorts at this site: lirical-2020 (LIRICAL (Robinson et al. 2020)), phenopacket-store-2024 (Phenopacket Store).');
+        expect(calls.some((call) => call.path.startsWith('mtb/'))).toBe(false);
+        expect(ctx.state.queries).toEqual({});
     });
 });

@@ -93,7 +93,7 @@ describe('buildSystemPrompt', () => {
             'single patients, and you never give treatment recommendations.',
             '',
             'Rules:',
-            '- Obtain every code through the lookup_code tool. Never use a code from memory.',
+            '- Obtain every code through the lookup_code tool (cohort codes: describe_data). Never use a code from memory.',
             '- Take every number from tool results. Never invent or estimate numbers.',
             '- Answer in German, as plain text with short paragraphs, `- ` lists and `**bold**` only.',
             '  No links, no tables (the interface shows cards).',
@@ -105,6 +105,12 @@ describe('buildSystemPrompt', () => {
             '- When you mention a code, give its display name with it, e.g. "Lungenkarzinom (C34)".',
             '- Use the cannot_answer tool when the data cannot answer the question.',
             '- Refer to queries by their statement as shown on the cards, not by their handle.',
+            '- Cohorts: a cohort is one published study or data collection (e.g. LIRICAL) whose cases are in the data.',
+            '  For a question about a study or cohort, pass its code in the `cohorts` argument of run_query; take the code',
+            '  from the cohort list of describe_data, never from memory or lookup_code. With criteria {} the query counts all',
+            '  cases of the cohort. A case can belong to several cohorts, so cohort counts can add up to more than the',
+            '  total. The source cohort is the study whose data built the record. get_view with view "cohorts" shows how many',
+            '  cases of a query belong to each cohort.',
             '',
             'Current use case: RD (Rare Diseases)',
         ].join('\n'));
@@ -119,20 +125,28 @@ describe('buildSystemPrompt', () => {
         }
     });
 
-    it('explains cohorts in MTB only: the run_query filter, several memberships and the source cohort', () => {
+    it('explains cohorts in MTB and RD: the run_query filter, several memberships and the source cohort', () => {
         const state = { queries: {}, nextHandle: 1 };
         const mtb = buildSystemPrompt('mtb', state);
         const care = buildSystemPrompt('mtb', state, 'care');
         const rd = buildSystemPrompt('rd', state);
+        const rdCare = buildSystemPrompt('rd', state, 'care');
 
-        for (const prompt of [mtb, care]) {
+        for (const prompt of [mtb, care, rd, rdCare]) {
             expect(prompt).toMatch(/pass its code in the `cohorts` argument of run_query/);
             expect(prompt).toMatch(/from the cohort list of describe_data, never from memory or lookup_code/);
-            expect(prompt).toMatch(/A patient can\s+belong to several cohorts/);
             expect(prompt).toMatch(/The source cohort is the study whose data built the record/);
             expect(prompt).toContain('lookup_code tool (cohort codes: describe_data)');
         }
 
-        expect(rd).not.toMatch(/cohort/i);
+        for (const prompt of [mtb, care]) {
+            expect(prompt).toMatch(/A patient can\s+belong to several cohorts/);
+        }
+
+        // RD counts cases, as its run_query statements and views do.
+        for (const prompt of [rd, rdCare]) {
+            expect(prompt).toMatch(/A case can\s+belong to several cohorts/);
+            expect(prompt).not.toMatch(/MSK-CHORD/);
+        }
     });
 });

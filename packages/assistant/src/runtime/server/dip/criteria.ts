@@ -60,12 +60,12 @@ const GENE_DETAILS = [
     },
 ] as const;
 
-/** `cohortFilter`: an MTB query with a cohort filter may have no criteria (all patients of those cohorts). */
+/** `cohortFilter`: a query with a cohort filter may have no criteria (all patients or cases of those cohorts). */
 export function validateCriteriaShape(useCase: 'mtb' | 'rd', criteria: SimplifiedCriteria, cohortFilter = false): void {
-    if (!hasCriteria(criteria) && !(useCase === 'mtb' && cohortFilter)) {
+    if (!hasCriteria(criteria) && !cohortFilter) {
         throw new ToolError(useCase === 'mtb' ?
             'At least one non-empty MTB criterion is required. Add a diagnosis, morphology, gene alteration, medication, or response, or give cohorts to count all patients of a cohort.' :
-            'At least one non-empty RD criterion is required. Add a diagnosis, HPO term, or variant.');
+            'At least one non-empty RD criterion is required. Add a diagnosis, HPO term, or variant, or give cohorts to count all cases of a cohort.');
     }
 
     if (useCase === 'mtb') {
@@ -583,14 +583,14 @@ function cohortsWord(cohorts: IDisplayCoding[]): string {
     return cohorts.length > 1 ? 'dieser Kohorten' : 'dieser Kohorte';
 }
 
-/** A query with criteria and a cohort filter is put in relation to the patients of those cohorts, not to the site. */
+/** A query with criteria and a cohort filter is put in relation to the patients (cases) of those cohorts, not to the site. */
 function hasCohortTotal(useCase: 'mtb' | 'rd', criteria: any, cohorts: IDisplayCoding[]): boolean {
     return cohorts.length > 0 && statementPrefix(useCase, criteria) !== '';
 }
 
 /**
- * `cohorts`: display names of the MTB cohort filter. With criteria, `total` is the number of patients in those
- * cohorts; without criteria, the query covers all patients of the cohorts and `total` is the site total.
+ * `cohorts`: display names of the cohort filter. With criteria, `total` is the number of patients (RD: cases) in
+ * those cohorts; without criteria, the query covers all patients of the cohorts and `total` is the site total.
  */
 export function populationStatement(useCase: 'mtb' | 'rd', criteria: any, count: number, total?: number, cohorts: IDisplayCoding[] = []): string {
     const prefix = statementPrefix(useCase, criteria);
@@ -635,7 +635,7 @@ export function createQueryCard(record: IQueryRecord, criteria: any, expiresAfte
         criteria: chips,
         count: record.count,
         total: record.total,
-        ...(hasCohortTotal(record.useCase, criteria, cohorts) ? { totalLabel: `Patienten ${cohortsWord(cohorts)}` } : {}),
+        ...(hasCohortTotal(record.useCase, criteria, cohorts) ? { totalLabel: `${record.useCase === 'mtb' ? 'Patienten' : 'Fälle'} ${cohortsWord(cohorts)}` } : {}),
         url,
         ...(url && cohorts.length > 0 ? { note: 'Der Abfragebereich öffnet die Abfrage ohne Kohortenfilter; wählen Sie die Kohorte dort im Filter aus.' } : {}),
         expiresAt: new Date(Date.now() + expiresAfter * 1000).toISOString(),

@@ -33,7 +33,7 @@ interface ISiteLoad<T> {
 
 /** Site totals by use case and cohort filter (see totalKey). */
 const totalLoads = new Map<string, ISiteLoad<number>>();
-/** MTB cohorts of the site, by use case. */
+/** Cohorts of the site (MTB or RD), by use case. */
 const cohortLoads = new Map<string, ISiteLoad<IDisplayCoding[]>>();
 
 function isStatus(error: unknown, status: number): boolean {
@@ -101,7 +101,7 @@ async function submit(ctx: QueryToolContext, criteria?: Record<string, unknown>)
     }
 }
 
-/** The body criteria of a query; MTB without criteria (cohort filter only) submits none, like the denominator query. */
+/** The body criteria of a query; without criteria (cohort filter only) MTB submits none and RD `{}`, like the denominator query. */
 function submittedCriteria(useCase: UseCase, criteria: SimplifiedCriteria): Record<string, unknown> | undefined {
     if (hasCriteria(criteria)) {
         return translateCriteria(useCase, criteria);
@@ -164,7 +164,7 @@ export function getCachedSiteTotal(useCase: UseCase, cohorts?: string[]): number
     return cachedValue(totalLoads, totalKey(useCase, cohorts));
 }
 
-/** The MTB cohorts present at this site (DIP's cohort filter of a query without criteria), sorted by code. */
+/** The cohorts of the use case present at this site (DIP's cohort filter of a query without criteria), sorted by code. */
 export async function getSiteCohorts(ctx: QueryToolContext): Promise<IDisplayCoding[]> {
     return shared(cohortLoads, ctx.useCase, () => withSiteQuery(ctx, async (detached, queryId) => {
         const filter = await detached.dip.get<{ code?: ICoding[] }>(`${ctx.useCase}/queries/${queryId}/filters/cohort`, { signal: detached.signal });
@@ -246,23 +246,22 @@ async function emitCard(ctx: QueryToolContext, record: IQueryRecord, query?: IDi
 }
 
 /** What count and total mean under a cohort filter, for the model. */
-function cohortNote(criteria: SimplifiedCriteria, cohorts: IDisplayCoding[]): string | undefined {
+function cohortNote(useCase: UseCase, criteria: SimplifiedCriteria, cohorts: IDisplayCoding[]): string | undefined {
     if (cohorts.length === 0) {
         return undefined;
     }
 
+    const unit = useCase === 'mtb' ? 'patients' : 'cases';
+    const one = useCase === 'mtb' ? 'a patient' : 'a case';
+
     return hasCriteria(criteria) ?
-        'count and total cover only patients of the cohort filter: total is the number of patients in these cohorts at this site, and percent refers to it.' :
-        'count is the number of patients in these cohorts (a patient in several of them counts once); total and percent refer to all patients of the site.';
+        `count and total cover only ${unit} of the cohort filter: total is the number of ${unit} in these cohorts at this site, and percent refers to it.` :
+        `count is the number of ${unit} in these cohorts (${one} in several of them counts once); total and percent refer to all ${unit} of the site.`;
 }
 
-/** `cohortCodes`: MTB cohort result filter, sent with the count, the total and every view; criteria may then be empty. */
+/** `cohortCodes`: cohort result filter (MTB and RD), sent with the count, the total and every view; criteria may then be empty. */
 export async function executeQuery(ctx: QueryToolContext, input: SimplifiedCriteria, cohortCodes: string[] = []): Promise<IRunQueryResult> {
     const codes = [...new Set(cohortCodes)];
-
-    if (codes.length > 0 && ctx.useCase !== 'mtb') {
-        throw new ToolError('Cohorts exist only in MTB data; RD records have no cohort. Remove cohorts and retry, or call cannot_answer.');
-    }
 
     validateCriteriaShape(ctx.useCase, input, codes.length > 0);
 
@@ -270,7 +269,7 @@ export async function executeQuery(ctx: QueryToolContext, input: SimplifiedCrite
     const criteria = await canonicaliseCriteria(ctx, input);
     const query = await submit(ctx, submittedCriteria(ctx.useCase, criteria));
     const handle = `q${ctx.state.nextHandle++}`;
-    const note = cohortNote(criteria, cohorts);
+    const note = cohortNote(ctx.useCase, criteria, cohorts);
 
     if (!query) {
         const total = await totalOf(ctx, criteria, codes);

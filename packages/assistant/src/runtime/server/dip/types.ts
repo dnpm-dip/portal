@@ -82,7 +82,7 @@ export interface IDisplayCoding {
     display: string;
 }
 
-/** `GET /mtb/queries/{id}/cohorts`: each cohort counted at most once per patient; both totals are `patientCount`. */
+/** `GET /{mtb,rd}/queries/{id}/cohorts`: each cohort counted at most once per patient; both totals are `patientCount`. */
 export interface ICohortCounts {
     patientCount: number;
     sourceCohortDistribution: IDistribution;
@@ -96,7 +96,7 @@ export interface IRunQueryResult {
     /** Share of the total; absent when the total is unknown. */
     percent?: number;
     criteria: unknown;
-    /** MTB: the cohort result filter with display names. */
+    /** The cohort result filter with display names. */
     cohorts?: IDisplayCoding[];
     statement: string;
     /** What count and total refer to when a cohort filter is set. */
