@@ -51,6 +51,62 @@ const summary : QuerySummaryCohorts = {
     },
 };
 
+const monies = {
+    code: 'monies-2017',
+    display: 'Monies 2017',
+    system: 'dnpm-dip/cohort',
+};
+const moniesEsm = {
+    code: 'monies-2017-esm',
+    display: 'Monies 2017 (ESM)',
+    system: 'dnpm-dip/cohort',
+};
+const denovo = {
+    code: 'denovo-db',
+    display: 'denovo-db',
+    system: 'dnpm-dip/cohort-group',
+};
+const phenopacketGroup = { ...phenopacket, system: 'dnpm-dip/cohort-group' };
+
+// Two of the four denovo-db patients are in both Monies cohorts, so the group counts them once.
+const grouped : QuerySummaryCohorts = {
+    patientCount: 10,
+    sourceCohortDistribution: {
+        total: 10,
+        elements: [
+            { key: monies, value: { count: 3, percent: 30 } },
+            { key: moniesEsm, value: { count: 1, percent: 10 } },
+            { key: phenopacket, value: { count: 6, percent: 60 } },
+        ],
+    },
+    cohortDistribution: {
+        total: 10,
+        elements: [
+            { key: monies, value: { count: 3, percent: 30 } },
+            { key: moniesEsm, value: { count: 3, percent: 30 } },
+            { key: phenopacket, value: { count: 6, percent: 60 } },
+        ],
+    },
+    sourceGroupDistribution: {
+        total: 10,
+        elements: [
+            { key: denovo, value: { count: 4, percent: 40 } },
+            { key: phenopacketGroup, value: { count: 6, percent: 60 } },
+        ],
+    },
+    groupDistribution: {
+        total: 10,
+        elements: [
+            { key: denovo, value: { count: 4, percent: 40 } },
+            { key: phenopacketGroup, value: { count: 6, percent: 60 } },
+        ],
+    },
+    groups: [
+        { group: denovo, cohorts: [monies, moniesEsm] },
+        { group: phenopacketGroup, cohorts: [phenopacket] },
+    ],
+};
+
 const empty : QuerySummaryCohorts = {
     patientCount: 2,
     sourceCohortDistribution: { total: 2, elements: [] },
@@ -273,6 +329,193 @@ describe('RQuerySummaryCohorts', () => {
         await flushPromises();
 
         expect(wrapper.findAll('[data-cohort-bar]')).toHaveLength(5);
+    });
+
+    it('should render one bar per cohort without toggles for a gateway without cohort groups', async () => {
+        const { wrapper } = await mountSummary();
+
+        expect(wrapper.findAll('[data-cohort-group]')).toHaveLength(0);
+        expect(wrapper.findAll('[data-cohort-group-toggle]')).toHaveLength(0);
+        expect(wrapper.text()).not.toContain('Sammlung');
+    });
+
+    describe('with cohort groups', () => {
+        const groupBar = (wrapper: Awaited<ReturnType<typeof mountSummary>>['wrapper'], id: string) => section(wrapper, id)
+            .get('[data-cohort-group="denovo-db"]');
+
+        it('should show one bar per group, a group with one cohort as that cohort', async () => {
+            const { wrapper } = await mountSummary(() => grouped);
+
+            const memberships = section(wrapper, 'memberships');
+            const bars = memberships.findAll('[data-cohort-bar]');
+
+            expect(memberships.text()).toContain('Kohorten-Zugehörigkeit (N = 10)');
+            expect(bars.map((bar) => bar.get('span').text())).toEqual(['Phenopacket Store', 'denovo-db']);
+            expect(bars.map((bar) => (bar.get('[data-cohort-bar-fill]').element as HTMLElement).style.width)).toEqual(['60%', '40%']);
+            expect(bars[1]!.text()).toContain('4 (40,0 %)');
+            expect(bars[0]!.attributes('data-cohort-group')).toBeUndefined();
+            expect(bars[0]!.find('[data-cohort-group-toggle]').exists()).toBe(false);
+            expect(bars[0]!.get('button').attributes('title')).toContain('Klicken, um nach dieser Kohorte zu filtern.');
+
+            const toggle = groupBar(wrapper, 'memberships').get('[data-cohort-group-toggle]');
+
+            expect(toggle.attributes('aria-expanded')).toBe('false');
+            expect(toggle.attributes('aria-label')).toBe('denovo-db: 2 Kohorten anzeigen');
+            expect(groupBar(wrapper, 'memberships').get('button').attributes('title'))
+                .toContain('Klicken, um nach allen Kohorten dieser Sammlung zu filtern.');
+            expect(memberships.findAll('[data-cohort-child]')).toHaveLength(0);
+            expect(section(wrapper, 'source').text()).toContain('Quell-Kohorte (N = 10)');
+            expect(wrapper.text()).toContain('Eine Sammlung zählt jeden Patienten einmal, auch wenn er mehreren ihrer Kohorten angehört.');
+        });
+
+        it('should expand a group to its cohorts and collapse it again', async () => {
+            const { wrapper, client } = await mountSummary(() => grouped);
+
+            await groupBar(wrapper, 'memberships').get('[data-cohort-group-toggle]').trigger('click');
+
+            const toggle = groupBar(wrapper, 'memberships').get('[data-cohort-group-toggle]');
+            const children = section(wrapper, 'memberships').findAll('[data-cohort-child]');
+
+            expect(toggle.attributes('aria-expanded')).toBe('true');
+            expect(toggle.attributes('aria-label')).toBe('denovo-db: 2 Kohorten ausblenden');
+            expect(children.map((child) => child.get('span').text())).toEqual(['Monies 2017', 'Monies 2017 (ESM)']);
+            expect(children.map((child) => child.text())).toEqual([
+                expect.stringContaining('3 (30,0 %)'),
+                expect.stringContaining('3 (30,0 %)'),
+            ]);
+            expect(section(wrapper, 'source').findAll('[data-cohort-child]')).toHaveLength(0);
+
+            await toggle.trigger('click');
+
+            expect(section(wrapper, 'memberships').findAll('[data-cohort-child]')).toHaveLength(0);
+            expect(client.requests).toHaveLength(1);
+        });
+
+        it('should filter by all cohorts of a clicked group and clear the filter on a second click', async () => {
+            const {
+                wrapper,
+                client,
+                store,
+            } = await mountSummary(() => grouped);
+
+            await groupBar(wrapper, 'memberships').get('button').trigger('click');
+            await flushPromises();
+
+            expect(store.getItems(QueryURLFilterKey.COHORT_CODE)).toEqual([monies, moniesEsm]);
+            expect(store.dirty).toBe(false);
+            expect(client.requests).toHaveLength(2);
+            expect(decodeURIComponent(client.requests[1]?.url ?? '')).toContain('cohort[code]=monies-2017|dnpm-dip/cohort,monies-2017-esm|dnpm-dip/cohort');
+            expect(groupBar(wrapper, 'memberships').get('button').attributes('aria-pressed')).toBe('true');
+
+            // a fully selected group stays collapsed
+            expect(section(wrapper, 'memberships').findAll('[data-cohort-child]')).toHaveLength(0);
+
+            await groupBar(wrapper, 'memberships').get('button').trigger('click');
+            await flushPromises();
+
+            expect(store.getItems(QueryURLFilterKey.COHORT_CODE)).toEqual([]);
+            expect(client.requests[2]?.url).not.toContain('?');
+        });
+
+        it('should keep a fully selected group collapsed in a broader selection and narrow the filter to a clicked group', async () => {
+            const {
+                wrapper,
+                client,
+                store,
+            } = await mountSummary(() => grouped);
+
+            store.setItems(QueryURLFilterKey.COHORT_CODE, [{ code: 'monies-2017' }, { code: 'monies-2017-esm' }, { code: 'phenopacket-store-2024' }]);
+            await flushPromises();
+
+            expect(groupBar(wrapper, 'memberships').get('button').attributes('aria-pressed')).toBe('true');
+            expect(groupBar(wrapper, 'memberships').get('[data-cohort-group-toggle]').attributes('aria-expanded')).toBe('false');
+            expect(section(wrapper, 'memberships').findAll('[data-cohort-child]')).toHaveLength(0);
+
+            await groupBar(wrapper, 'memberships').get('button').trigger('click');
+            await flushPromises();
+
+            expect(store.getItems(QueryURLFilterKey.COHORT_CODE)).toEqual([monies, moniesEsm]);
+            expect(client.requests).toHaveLength(2);
+
+            await groupBar(wrapper, 'memberships').get('button').trigger('click');
+            await flushPromises();
+
+            expect(store.getItems(QueryURLFilterKey.COHORT_CODE)).toEqual([]);
+        });
+
+        it('should mark a partly selected group as mixed and filter by one cohort from a child bar', async () => {
+            const {
+                wrapper,
+                client,
+                store,
+            } = await mountSummary(() => grouped);
+
+            store.setItems(QueryURLFilterKey.COHORT_CODE, [{ code: 'monies-2017' }]);
+            await flushPromises();
+
+            expect(groupBar(wrapper, 'memberships').get('button').attributes('aria-pressed')).toBe('mixed');
+            expect(groupBar(wrapper, 'memberships').get('button').classes()).not.toContain('font-semibold');
+            expect(groupBar(wrapper, 'memberships').get('[data-cohort-group-toggle]').attributes('aria-expanded')).toBe('true');
+
+            const childButton = (label: string) => section(wrapper, 'memberships').findAll('[data-cohort-child] button')
+                .find((button) => button.get('span').text() === label)!;
+
+            expect(childButton('Monies 2017').attributes('aria-pressed')).toBe('true');
+            expect(childButton('Monies 2017 (ESM)').attributes('aria-pressed')).toBe('false');
+            expect(childButton('Monies 2017 (ESM)').attributes('title')).toContain('Klicken, um nach dieser Kohorte zu filtern.');
+
+            await childButton('Monies 2017 (ESM)').trigger('click');
+            await flushPromises();
+
+            expect(store.getItems(QueryURLFilterKey.COHORT_CODE)).toEqual([moniesEsm]);
+            expect(client.requests).toHaveLength(2);
+            expect(decodeURIComponent(client.requests[1]?.url ?? '')).toContain('cohort[code]=monies-2017-esm|dnpm-dip/cohort');
+            expect(childButton('Monies 2017 (ESM)').attributes('aria-pressed')).toBe('true');
+            expect(groupBar(wrapper, 'memberships').get('button').attributes('aria-pressed')).toBe('mixed');
+
+            // collapsed by the user, a group with a selected cohort stays collapsed
+            await groupBar(wrapper, 'memberships').get('[data-cohort-group-toggle]').trigger('click');
+
+            expect(section(wrapper, 'memberships').findAll('[data-cohort-child]')).toHaveLength(0);
+        });
+
+        it('should expand the source groups without making them filter', async () => {
+            const {
+                wrapper,
+                client,
+                store,
+            } = await mountSummary(() => grouped);
+
+            store.setItems(QueryURLFilterKey.COHORT_CODE, [{ code: 'monies-2017' }]);
+            await flushPromises();
+
+            const source = section(wrapper, 'source');
+
+            expect(source.findAll('[aria-pressed]')).toHaveLength(0);
+            expect(source.findAll('[data-cohort-child]')).toHaveLength(0);
+            expect(groupBar(wrapper, 'source').get('div').attributes('title')).toContain('Quell-Kohorte aus dieser Sammlung bei 4 der 10 Patienten');
+
+            await groupBar(wrapper, 'source').get('[data-cohort-group-toggle]').trigger('click');
+
+            const children = section(wrapper, 'source').findAll('[data-cohort-child]');
+
+            expect(children.map((child) => child.get('span').text())).toEqual(['Monies 2017', 'Monies 2017 (ESM)']);
+            expect(children.map((child) => child.text())).toEqual([
+                expect.stringContaining('3 (30,0 %)'),
+                expect.stringContaining('1 (10,0 %)'),
+            ]);
+            expect(section(wrapper, 'source').findAll('[aria-pressed]')).toHaveLength(0);
+            expect(section(wrapper, 'source').findAll('.font-semibold')).toHaveLength(0);
+
+            for (const bar of section(wrapper, 'source').findAll('[data-cohort-bar] div')) {
+                await bar.trigger('click');
+            }
+
+            await flushPromises();
+
+            expect(store.getItems(QueryURLFilterKey.COHORT_CODE)).toEqual([{ code: 'monies-2017' }]);
+            expect(client.requests).toHaveLength(1);
+        });
     });
 
     it('should render nothing for a gateway without the cohorts endpoint', async () => {

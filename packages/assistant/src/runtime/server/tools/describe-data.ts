@@ -1,10 +1,15 @@
 import type { ITool, IToolContext } from '../types';
-import type { IDisplayCoding } from '../dip/types';
-import { getCachedSiteTotal, getSiteCohorts } from '../dip/queries';
+import type { ICohortGroup, IDisplayCoding, ISiteCohorts } from '../dip/types';
+import { getCachedSiteTotal, getSiteCohortCatalog } from '../dip/queries';
 import { describeDataSchema } from './schemas';
 
 /** Cohorts listed for the model; a site with more is told to ask for the code. */
 const MAX_COHORTS = 50;
+/**
+ * Bytes of the grouped cohort list, so that describe_data stays below the agent loop's limit for a tool
+ * result (8 KB, of which the rest of the result takes about 2.3 KB).
+ */
+const MAX_GROUPED_LIST_BYTES = 5000;
 
 /** Without care mode at the site, research users must not be pointed to it. */
 function singlePatients(careAvailable: boolean): string {
@@ -22,13 +27,86 @@ function cohortFilter(unit: 'patient' | 'case', example: string): string {
     ].join(' ');
 }
 
+/** How cohort groups are listed and used, for a use case counting `unit`s. */
+function cohortGroupNote(unit: 'patient' | 'case'): string {
+    return [
+        'The cohorts are listed in groups (a group is a collection such as all sub-studies of one database): an entry with cohorts is a group with its member cohorts, an entry without is a single cohort.',
+        'For space, the cohorts of the largest groups may be listed by code only, without name.',
+        'Filtering by a whole group means passing all its cohort codes; the group code alone does the same, run_query expands it to all cohorts of the group.',
+        `A ${unit} in several cohorts of a group counts once.`,
+    ].join(' ');
+}
+
 /** The cohorts of the site, or undefined when DIP cannot list them (no cohort support, no permission, unreachable). */
-async function siteCohorts(ctx: IToolContext): Promise<IDisplayCoding[] | undefined> {
+async function siteCohorts(ctx: IToolContext): Promise<ISiteCohorts | undefined> {
     try {
-        return await getSiteCohorts(ctx);
+        return await getSiteCohortCatalog(ctx);
     } catch {
         return undefined;
     }
+}
+
+type ListedGroup = IDisplayCoding | ICohortGroup | (IDisplayCoding & { cohorts: string[] });
+
+function jsonBytes(value: unknown): number {
+    return Buffer.byteLength(JSON.stringify(value), 'utf8');
+}
+
+/** A group with its cohorts (`named`: with their names, else codes only); a cohort without group (group code = cohort code) as the cohort only. */
+function listedGroup(group: ICohortGroup, named: boolean): ListedGroup {
+    const [first] = group.cohorts;
+
+    if (group.cohorts.length === 1 && first?.code === group.code) {
+        return first;
+    }
+
+    return named ? group : {
+        code: group.code,
+        display: group.display,
+        cohorts: group.cohorts.map((cohort) => cohort.code),
+    };
+}
+
+/**
+ * The groups of the site in at most MAX_GROUPED_LIST_BYTES: every group with the codes of its cohorts, and
+ * with their names for as many groups as fit, smallest groups first. Groups that do not fit even with codes
+ * only (the last ones) are counted as omitted cohorts.
+ */
+function listedGroups(groups: ICohortGroup[]): { cohorts: ListedGroup[], cohortsOmitted?: number } {
+    const listed = groups.map((group) => listedGroup(group, false));
+    let omitted = 0;
+
+    while (listed.length > 0 && jsonBytes(listed) > MAX_GROUPED_LIST_BYTES) {
+        listed.pop();
+        omitted += groups[listed.length]!.cohorts.length;
+    }
+
+    let bytes = jsonBytes(listed);
+    const bySize = listed.map((_, index) => index).sort((a, b) => groups[a]!.cohorts.length - groups[b]!.cohorts.length);
+
+    for (const index of bySize) {
+        const named = listedGroup(groups[index]!, true);
+        const extra = jsonBytes(named) - jsonBytes(listed[index]);
+
+        if (bytes + extra <= MAX_GROUPED_LIST_BYTES) {
+            listed[index] = named;
+            bytes += extra;
+        }
+    }
+
+    return omitted > 0 ? { cohorts: listed, cohortsOmitted: omitted } : { cohorts: listed };
+}
+
+/** The cohort list for the model: grouped when DIP sends groups, else flat. */
+function cohortList(site: ISiteCohorts) {
+    if (site.groups) {
+        return listedGroups(site.groups);
+    }
+
+    return {
+        cohorts: site.cohorts.slice(0, MAX_COHORTS),
+        ...(site.cohorts.length > MAX_COHORTS ? { cohortsOmitted: site.cohorts.length - MAX_COHORTS } : {}),
+    };
 }
 
 export function createDescribeDataTool(careAvailable = false): ITool {
@@ -38,15 +116,14 @@ export function createDescribeDataTool(careAvailable = false): ITool {
         description: 'Describe the criteria, aggregate views, count units, and limitations of the selected MTB or RD data model, and the cohorts (studies) at this site with their codes. Call this before constructing an unfamiliar query or a question about a study or cohort.',
         schema: describeDataSchema,
         async run(ctx) {
-            const cohorts = await siteCohorts(ctx);
+            const site = await siteCohorts(ctx);
             const total = getCachedSiteTotal(ctx.useCase);
+            const unit = ctx.useCase === 'mtb' ? 'patient' : 'case';
             const cohortInfo = {
-                cohortFilter: cohortFilter(ctx.useCase === 'mtb' ? 'patient' : 'case', ctx.useCase === 'mtb' ? 'MSK-CHORD' : 'LIRICAL'),
-                ...(cohorts ?
-                    {
-                        cohorts: cohorts.slice(0, MAX_COHORTS),
-                        ...(cohorts.length > MAX_COHORTS ? { cohortsOmitted: cohorts.length - MAX_COHORTS } : {}),
-                    } :
+                cohortFilter: cohortFilter(unit, ctx.useCase === 'mtb' ? 'MSK-CHORD' : 'LIRICAL'),
+                ...(site?.groups ? { cohortGroups: cohortGroupNote(unit) } : {}),
+                ...(site ?
+                    cohortList(site) :
                     { cohorts: 'unavailable: DIP did not list the cohorts of this site, so cohort filters cannot be used' }),
             };
 

@@ -1,6 +1,7 @@
 import type {
     CodeRecord,
     Coding,
+    CohortGroup,
     Distribution,
     DistributionConceptsCount,
     KeyValueRecords,
@@ -52,7 +53,9 @@ export type QueryHpoFilter = {
 };
 
 export type QueryCohortFilter = {
-    code?: Coding[]
+    code?: Coding[],
+    /** The groups of the listed cohorts; absent with a gateway without cohort groups. */
+    groups?: CohortGroup[]
 };
 
 export type QuerySession = QueryBase<QueryCriteria>;
@@ -71,11 +74,18 @@ export type QuerySummaryDiagnostics = {
 /**
  * Each cohort is counted at most once per patient and every distribution's total is the patient count,
  * so the percentages of `cohortDistribution` can add up to more than 100.
+ * The group fields are absent with a gateway without cohort groups.
  */
 export type QuerySummaryCohorts = {
     patientCount: number,
     sourceCohortDistribution: DistributionConceptsCount<Coding>,
-    cohortDistribution: DistributionConceptsCount<Coding>
+    cohortDistribution: DistributionConceptsCount<Coding>,
+    /** Patients by the group of their source cohort. */
+    sourceGroupDistribution?: DistributionConceptsCount<Coding>,
+    /** Patients per group, counted once per group even when in several of its cohorts. */
+    groupDistribution?: DistributionConceptsCount<Coding>,
+    /** The groups of the cohorts in the query's records. */
+    groups?: CohortGroup[]
 };
 
 export type QuerySummary = QuerySummaryBase & {

@@ -38,6 +38,30 @@ const filter : QueryCohortFilter = {
     ],
 };
 
+const monies = {
+    code: 'monies-2017',
+    display: 'Monies 2017',
+    system: 'dnpm-dip/cohort',
+};
+const moniesEsm = {
+    code: 'monies-2017-esm',
+    display: 'Monies 2017 (ESM)',
+    system: 'dnpm-dip/cohort',
+};
+const denovo = {
+    code: 'denovo-db',
+    display: 'denovo-db',
+    system: 'dnpm-dip/cohort-group',
+};
+
+const groupedFilter : QueryCohortFilter = {
+    code: [filter.code![0]!, monies, moniesEsm],
+    groups: [
+        { group: denovo, cohorts: [monies, moniesEsm] },
+        { group: { ...filter.code![0]!, system: 'dnpm-dip/cohort-group' }, cohorts: [filter.code![0]!] },
+    ],
+};
+
 const cohorts : QuerySummaryCohorts = {
     patientCount: 0,
     sourceCohortDistribution: { total: 0, elements: [] },
@@ -172,6 +196,114 @@ describe('RQueryCohortFilter', () => {
 
         expect(instance.vm.items).toHaveLength(3);
         expect(store.getItems(QueryURLFilterKey.COHORT_CODE)).toEqual([]);
+    });
+
+    describe('with cohort groups', () => {
+        const groupCheckbox = (wrapper: Awaited<ReturnType<typeof mountFilter>>['wrapper']) => wrapper
+            .get('[data-cohort-group="denovo-db"] [role="checkbox"]');
+        const groupToggle = (wrapper: Awaited<ReturnType<typeof mountFilter>>['wrapper']) => wrapper
+            .get('[data-cohort-group="denovo-db"] [data-cohort-group-toggle]');
+        const visibleCohorts = (wrapper: Awaited<ReturnType<typeof mountFilter>>['wrapper']) => wrapper.findAll('.form-check')
+            .map((node) => node.attributes('title'));
+
+        it('should list the groups, a group with one cohort as that cohort, and preselect every cohort', async () => {
+            const {
+                wrapper, 
+                instance, 
+                store, 
+            } = await mountFilter(() => groupedFilter);
+
+            expect(wrapper.findAll('[data-cohort-group]').map((node) => node.attributes('title'))).toEqual(['denovo-db']);
+            expect(wrapper.get('[data-cohort-group="denovo-db"]').text()).toContain('denovo-db');
+            expect(visibleCohorts(wrapper)).toEqual(['phenopacket-store-2024']);
+            expect(groupCheckbox(wrapper).attributes('aria-checked')).toBe('true');
+            expect(groupToggle(wrapper).attributes('aria-expanded')).toBe('false');
+            expect(groupToggle(wrapper).attributes('aria-label')).toBe('denovo-db: 2 Kohorten anzeigen');
+            expect(instance.vm.total).toBe(2);
+            expect(instance.vm.items).toEqual(['monies-2017', 'monies-2017-esm', 'phenopacket-store-2024']);
+            expect(store.getItems(QueryURLFilterKey.COHORT_CODE)).toEqual([]);
+        });
+
+        it('should expand a group to the checkboxes of its cohorts', async () => {
+            const { wrapper } = await mountFilter(() => groupedFilter);
+
+            await groupToggle(wrapper).trigger('click');
+
+            expect(groupToggle(wrapper).attributes('aria-expanded')).toBe('true');
+            expect(groupToggle(wrapper).attributes('aria-label')).toBe('denovo-db: 2 Kohorten ausblenden');
+            expect(visibleCohorts(wrapper)).toEqual(['monies-2017', 'monies-2017-esm', 'phenopacket-store-2024']);
+            expect(wrapper.text()).toContain('Monies 2017 (ESM)');
+
+            await groupToggle(wrapper).trigger('click');
+
+            expect(visibleCohorts(wrapper)).toEqual(['phenopacket-store-2024']);
+        });
+
+        it('should deselect and select all cohorts of a group with its checkbox and show a partial selection', async () => {
+            const {
+                wrapper, 
+                instance, 
+                store, 
+            } = await mountFilter(() => groupedFilter);
+
+            await groupCheckbox(wrapper).trigger('click');
+
+            expect(instance.vm.items).toEqual(['phenopacket-store-2024']);
+            expect(store.getItems(QueryURLFilterKey.COHORT_CODE)).toEqual([{ code: 'phenopacket-store-2024' }]);
+            expect(groupCheckbox(wrapper).attributes('aria-checked')).toBe('false');
+
+            await groupCheckbox(wrapper).trigger('click');
+
+            expect(instance.vm.items).toEqual(['phenopacket-store-2024', 'monies-2017', 'monies-2017-esm']);
+            expect(store.getItems(QueryURLFilterKey.COHORT_CODE)).toEqual([]);
+            expect(groupCheckbox(wrapper).attributes('aria-checked')).toBe('true');
+
+            await groupToggle(wrapper).trigger('click');
+            await wrapper.get('.form-check[title="monies-2017"] [role="checkbox"]').trigger('click');
+
+            expect(store.getItems(QueryURLFilterKey.COHORT_CODE)).toEqual([
+                { code: 'phenopacket-store-2024' },
+                { code: 'monies-2017-esm' },
+            ]);
+            expect(groupCheckbox(wrapper).attributes('aria-checked')).toBe('mixed');
+
+            await groupCheckbox(wrapper).trigger('click');
+
+            expect(store.getItems(QueryURLFilterKey.COHORT_CODE)).toEqual([]);
+            expect(groupCheckbox(wrapper).attributes('aria-checked')).toBe('true');
+        });
+
+        it('should adopt a store selection of part of a group and start the group expanded', async () => {
+            const { wrapper, instance } = await mountFilter(
+                () => groupedFilter,
+                (store) => store.setItems(QueryURLFilterKey.COHORT_CODE, [monies]),
+            );
+
+            expect(instance.vm.items).toEqual(['monies-2017']);
+            expect(groupCheckbox(wrapper).attributes('aria-checked')).toBe('mixed');
+            expect(groupToggle(wrapper).attributes('aria-expanded')).toBe('true');
+            expect(visibleCohorts(wrapper)).toEqual(['monies-2017', 'monies-2017-esm', 'phenopacket-store-2024']);
+            expect(wrapper.get('.form-check[title="monies-2017"] [role="checkbox"]').attributes('aria-checked')).toBe('true');
+            expect(wrapper.get('.form-check[title="phenopacket-store-2024"] [role="checkbox"]').attributes('aria-checked')).toBe('false');
+        });
+
+        it('should keep an adopted partly selected group expanded while the user checks and unchecks its cohorts', async () => {
+            const { wrapper } = await mountFilter(
+                () => groupedFilter,
+                (store) => store.setItems(QueryURLFilterKey.COHORT_CODE, [monies]),
+            );
+
+            await wrapper.get('.form-check[title="monies-2017-esm"] [role="checkbox"]').trigger('click');
+
+            expect(groupCheckbox(wrapper).attributes('aria-checked')).toBe('true');
+            expect(groupToggle(wrapper).attributes('aria-expanded')).toBe('true');
+
+            await wrapper.get('.form-check[title="monies-2017"] [role="checkbox"]').trigger('click');
+            await wrapper.get('.form-check[title="monies-2017-esm"] [role="checkbox"]').trigger('click');
+
+            expect(groupCheckbox(wrapper).attributes('aria-checked')).toBe('false');
+            expect(groupToggle(wrapper).attributes('aria-expanded')).toBe('true');
+        });
     });
 
     it.each([

@@ -10,6 +10,8 @@ import {
 } from 'vue';
 import {
     type Coding,
+    type CohortGroup,
+    buildCohortGroups,
     isCoding,
     toCoding,
 } from '@dnpm-dip/http-kit';
@@ -44,6 +46,7 @@ export default defineComponent({
         const items = ref<string[]>([]);
         const itemsAvailable = ref<Coding[]>([]);
         const itemsAvailableInitialized = ref<boolean>(false);
+        const groups = ref<CohortGroup[]>([]);
 
         const load = async () => {
             try {
@@ -55,9 +58,11 @@ export default defineComponent({
                 ) {
                     itemsAvailable.value = [...response.code]
                         .sort((a, b) => a.code.localeCompare(b.code));
+                    groups.value = buildCohortGroups(itemsAvailable.value, response.groups);
                 }
             } catch {
                 itemsAvailable.value = [];
+                groups.value = [];
             } finally {
                 itemsAvailableInitialized.value = true;
             }
@@ -65,18 +70,40 @@ export default defineComponent({
 
         const offset = ref(0);
         const limit = ref(10);
-        const total = computed<number>(() => itemsAvailable.value.length);
+        const total = computed<number>(() => groups.value.length);
 
         const availableSubset = computed(() => {
-            if (itemsAvailable.value.length === 0) {
+            if (groups.value.length === 0) {
                 return [];
             }
 
             const startIndex = offset.value > 0 ? offset.value - 1 : offset.value;
 
-            return itemsAvailable.value
+            return groups.value
                 .slice(startIndex, startIndex + limit.value);
         });
+
+        const codesOf = (group: CohortGroup) => group.cohorts.map((cohort) => cohort.code);
+
+        const partlySelected = (group: CohortGroup) => {
+            const count = group.cohorts.filter((cohort) => items.value.includes(cohort.code)).length;
+
+            return count > 0 && count < group.cohorts.length;
+        };
+
+        // Expanded or collapsed by the user; otherwise a group is expanded when some, but not all, of its cohorts
+        // are selected as the filter is adopted. A checkbox click does not expand or collapse its group, which
+        // would unmount the checkbox in use.
+        const expanded = ref<Record<string, boolean>>({});
+        const autoExpanded = ref<string[]>([]);
+
+        const isExpanded = (group: CohortGroup) => expanded.value[group.group.code] ?? autoExpanded.value.includes(group.group.code);
+
+        const toggleGroup = (group: CohortGroup) => {
+            expanded.value = { ...expanded.value, [group.group.code]: !isExpanded(group) };
+        };
+
+        const toggleLabel = (group: CohortGroup) => `${group.group.display || group.group.code}: ${group.cohorts.length} Kohorten ${isExpanded(group) ? 'ausblenden' : 'anzeigen'}`;
 
         const loadPage = (pagination: { limit: number; offset: number }) => {
             limit.value = pagination.limit;
@@ -92,13 +119,17 @@ export default defineComponent({
 
             if (storeItems.length === 0) {
                 items.value = availableCodes;
+                autoExpanded.value = [];
 
                 return;
             }
 
             items.value = storeItems;
+            autoExpanded.value = groups.value
+                .filter((group) => partlySelected(group))
+                .map((group) => group.group.code);
 
-            const index = itemsAvailable.value.findIndex((el) => el.code === storeItems[0]);
+            const index = groups.value.findIndex((group) => codesOf(group).includes(storeItems[0]!));
 
             if (index === -1) {
                 return;
@@ -158,6 +189,12 @@ export default defineComponent({
             items,
             itemsAvailable,
             itemsAvailableInitialized,
+            groups,
+
+            codesOf,
+            isExpanded,
+            toggleGroup,
+            toggleLabel,
 
             active,
 
@@ -186,14 +223,45 @@ export default defineComponent({
         <template #default>
             <div class="flex flex-col gap-2">
                 <VCFormCheckboxGroup
+                    v-for="group in availableSubset"
+                    :key="group.group.code"
                     v-model="items"
+                    :all-values="codesOf(group)"
                     @update:model-value="handleChanged"
                 >
-                    <template
-                        v-for="item in availableSubset"
-                        :key="item.code"
+                    <div
+                        v-if="group.cohorts.length > 1"
+                        class="flex items-center gap-1"
+                        :title="group.group.code"
+                        :data-cohort-group="group.group.code"
+                    >
+                        <VCFormCheckbox
+                            :parent="true"
+                            :label="true"
+                            :label-content="group.group.display || group.group.code"
+                        />
+                        <button
+                            type="button"
+                            class="ms-auto flex shrink-0 cursor-pointer items-center gap-1 rounded-sm px-1
+                                   text-xs tabular-nums text-fg-muted hover:bg-bg-muted"
+                            :aria-expanded="isExpanded(group) ? 'true' : 'false'"
+                            :aria-label="toggleLabel(group)"
+                            :title="toggleLabel(group)"
+                            data-cohort-group-toggle
+                            @click="toggleGroup(group)"
+                        >
+                            <VCIcon :name="isExpanded(group) ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'" />
+                            {{ group.cohorts.length }}
+                        </button>
+                    </div>
+                    <div
+                        v-if="group.cohorts.length === 1 || isExpanded(group)"
+                        class="flex flex-col gap-2"
+                        :class="{ 'ms-5': group.cohorts.length > 1 }"
                     >
                         <div
+                            v-for="item in group.cohorts"
+                            :key="item.code"
                             class="form-check"
                             :title="item.code"
                         >
@@ -203,7 +271,7 @@ export default defineComponent({
                                 :value="item.code"
                             />
                         </div>
-                    </template>
+                    </div>
                 </VCFormCheckboxGroup>
 
                 <div

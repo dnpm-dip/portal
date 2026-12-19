@@ -13,10 +13,13 @@ import {
 } from './criteria';
 import type {
     ICoding,
+    ICohortGroup,
+    ICohortLabel,
     IDipQuery,
     IDisplayCoding,
     IPatientMatchCollection,
     IRunQueryResult,
+    ISiteCohorts,
     QueryToolContext,
     SimplifiedCriteria,
 } from './types';
@@ -34,7 +37,7 @@ interface ISiteLoad<T> {
 /** Site totals by use case and cohort filter (see totalKey). */
 const totalLoads = new Map<string, ISiteLoad<number>>();
 /** Cohorts of the site (MTB or RD), by use case. */
-const cohortLoads = new Map<string, ISiteLoad<IDisplayCoding[]>>();
+const cohortLoads = new Map<string, ISiteLoad<ISiteCohorts>>();
 
 function isStatus(error: unknown, status: number): boolean {
     return error instanceof DipError && error.status === status;
@@ -164,24 +167,91 @@ export function getCachedSiteTotal(useCase: UseCase, cohorts?: string[]): number
     return cachedValue(totalLoads, totalKey(useCase, cohorts));
 }
 
-/** The cohorts of the use case present at this site (DIP's cohort filter of a query without criteria), sorted by code. */
-export async function getSiteCohorts(ctx: QueryToolContext): Promise<IDisplayCoding[]> {
-    return shared(cohortLoads, ctx.useCase, () => withSiteQuery(ctx, async (detached, queryId) => {
-        const filter = await detached.dip.get<{ code?: ICoding[] }>(`${ctx.useCase}/queries/${queryId}/filters/cohort`, { signal: detached.signal });
+function toDisplayCoding(coding: ICoding): IDisplayCoding {
+    return { code: coding.code, display: coding.display || coding.code };
+}
 
-        return (Array.isArray(filter?.code) ? filter.code : [])
+/**
+ * The cohorts grouped by DIP's group mapping (`groups` of the cohort filter), sorted by group code;
+ * a cohort the mapping does not list is a group of its own. Undefined when DIP sends no mapping or
+ * the mapping groups nothing (every cohort a group of its own, as with an empty catalogue).
+ */
+function groupCohorts(cohorts: IDisplayCoding[], mapping: unknown): ICohortGroup[] | undefined {
+    if (!Array.isArray(mapping)) {
+        return undefined;
+    }
+
+    const groupOf = new Map<string, IDisplayCoding>();
+
+    for (const item of mapping as { group?: unknown, cohorts?: unknown }[]) {
+        if (!isCoding(item?.group) || !Array.isArray(item.cohorts)) {
+            continue;
+        }
+
+        for (const cohort of item.cohorts) {
+            if (isCoding(cohort) && !groupOf.has(cohort.code)) {
+                groupOf.set(cohort.code, toDisplayCoding(item.group));
+            }
+        }
+    }
+
+    const groups = new Map<string, ICohortGroup>();
+
+    for (const cohort of cohorts) {
+        const group = groupOf.get(cohort.code) ?? cohort;
+        const entry = groups.get(group.code) ?? { ...group, cohorts: [] };
+
+        entry.cohorts.push(cohort);
+        groups.set(group.code, entry);
+    }
+
+    const grouped = groups.values().toArray().sort((a, b) => a.code.localeCompare(b.code));
+    const ownGroups = grouped.every((group) => group.cohorts.length === 1 && group.cohorts[0]?.code === group.code);
+
+    return ownGroups ? undefined : grouped;
+}
+
+/** The cohorts of the use case present at this site (DIP's cohort filter of a query without criteria) sorted by code, and their groups. */
+export async function getSiteCohortCatalog(ctx: QueryToolContext): Promise<ISiteCohorts> {
+    return shared(cohortLoads, ctx.useCase, () => withSiteQuery(ctx, async (detached, queryId) => {
+        const filter = await detached.dip.get<{ code?: ICoding[], groups?: unknown }>(
+            `${ctx.useCase}/queries/${queryId}/filters/cohort`,
+            { signal: detached.signal },
+        );
+        const cohorts = (Array.isArray(filter?.code) ? filter.code : [])
             .filter(isCoding)
-            .map((coding) => ({ code: coding.code, display: coding.display || coding.code }))
+            .map(toDisplayCoding)
             .sort((a, b) => a.code.localeCompare(b.code));
+        const groups = groupCohorts(cohorts, filter?.groups);
+
+        return groups ? { cohorts, groups } : { cohorts };
     }));
 }
 
-/** Checks the codes against the cohorts of the site and returns them with display names. */
-async function resolveCohorts(ctx: QueryToolContext, codes: string[]): Promise<IDisplayCoding[]> {
-    let site: IDisplayCoding[];
+/** The cohorts of the use case present at this site, sorted by code. */
+export async function getSiteCohorts(ctx: QueryToolContext): Promise<IDisplayCoding[]> {
+    return (await getSiteCohortCatalog(ctx)).cohorts;
+}
+
+/** A group in an error message: `code (display)` for a cohort, `code (group display, n cohorts)` for a group. */
+function describeGroup(group: ICohortGroup): string {
+    const [first] = group.cohorts;
+
+    return group.cohorts.length === 1 && first?.code === group.code ?
+        `${first.code} (${first.display})` :
+        `${group.code} (group ${group.display}, ${group.cohorts.length} cohort${group.cohorts.length > 1 ? 's' : ''})`;
+}
+
+/**
+ * Checks the codes against the cohorts of the site and returns the cohorts with display names, and a label per
+ * code for the card. A group code (DIP sends cohort groups) stands for all cohorts of the group and keeps one
+ * label; a cohort code wins over a group code.
+ */
+async function resolveCohorts(ctx: QueryToolContext, codes: string[]): Promise<{ cohorts: IDisplayCoding[], labels: ICohortLabel[] }> {
+    let site: ISiteCohorts;
 
     try {
-        site = await getSiteCohorts(ctx);
+        site = await getSiteCohortCatalog(ctx);
     } catch (error) {
         if (error instanceof DipError && (error.status === 404 || error.status >= 500)) {
             throw new ToolError(`The cohorts of this site could not be loaded (HTTP ${error.status}); this DIP backend may not support cohort filters. Answer without cohorts or call cannot_answer.`);
@@ -190,16 +260,39 @@ async function resolveCohorts(ctx: QueryToolContext, codes: string[]): Promise<I
         throw error;
     }
 
-    const known = new Map(site.map((cohort) => [cohort.code, cohort]));
-    const unknown = codes.filter((code) => !known.has(code));
+    const known = new Map(site.cohorts.map((cohort) => [cohort.code, cohort]));
+    const groups = new Map((site.groups ?? []).map((group) => [group.code, group]));
+    const unknown = codes.filter((code) => !known.has(code) && !groups.has(code));
 
     if (unknown.length > 0) {
-        const listed = site.slice(0, MAX_LISTED_COHORTS).map((cohort) => `${cohort.code} (${cohort.display})`).join(', ');
+        const quoted = unknown.map((code) => `"${code}"`).join(', ');
+        const listed = site.groups ?
+            `Cohorts and cohort groups at this site: ${site.groups.slice(0, MAX_LISTED_COHORTS).map(describeGroup).join(', ')}.` :
+            `Cohorts at this site: ${site.cohorts.slice(0, MAX_LISTED_COHORTS).map((cohort) => `${cohort.code} (${cohort.display})`).join(', ')}.`;
+        const hint = site.groups ? 'Use these codes; a group code stands for all cohorts of the group (describe_data lists them).' : 'Use these codes.';
 
-        throw new ToolError(`Unknown cohort code${unknown.length > 1 ? 's' : ''} ${unknown.map((code) => `"${code}"`).join(', ')}. ${site.length > 0 ? `Cohorts at this site: ${listed}.` : 'This site has no cohorts.'} Use these codes.`);
+        throw new ToolError(`Unknown cohort code${unknown.length > 1 ? 's' : ''} ${quoted}. ${site.cohorts.length > 0 ? listed : 'This site has no cohorts.'} ${hint}`);
     }
 
-    return codes.map((code) => known.get(code)!);
+    const resolved = new Map<string, IDisplayCoding>();
+    const labels: ICohortLabel[] = [];
+
+    for (const code of codes) {
+        const group = known.has(code) ? undefined : groups.get(code)!;
+        const cohorts = group ? group.cohorts : [known.get(code)!];
+
+        labels.push(group && cohorts.length > 1 ? {
+            code,
+            display: group.display,
+            size: cohorts.length,
+        } : cohorts[0]!);
+
+        for (const cohort of cohorts) {
+            resolved.set(cohort.code, cohort);
+        }
+    }
+
+    return { cohorts: resolved.values().toArray(), labels };
 }
 
 /** Display names for a stored cohort filter; a code stands for itself when the site list cannot be loaded. */
@@ -235,9 +328,9 @@ function percentOf(count: number, total: number | undefined): { percent?: number
 }
 
 /** Sends the record's latest card and keeps its statement for later turns' prompts. */
-async function emitCard(ctx: QueryToolContext, record: IQueryRecord, query?: IDipQuery, cohorts?: IDisplayCoding[]) {
+async function emitCard(ctx: QueryToolContext, record: IQueryRecord, query?: IDipQuery) {
     const displayed = await criteriaWithDisplays(ctx as any, record.criteria as SimplifiedCriteria, query?.criteria);
-    const card = createQueryCard(record, displayed, query?.expiresAfter ?? 600, cohorts ?? await cohortDisplays(ctx, record.cohorts));
+    const card = createQueryCard(record, displayed, query?.expiresAfter ?? 600, record.cohortLabels ?? await cohortDisplays(ctx, record.cohorts));
 
     record.statement = card.statement;
     ctx.emit({ type: 'query', card });
@@ -261,11 +354,14 @@ function cohortNote(useCase: UseCase, criteria: SimplifiedCriteria, cohorts: IDi
 
 /** `cohortCodes`: cohort result filter (MTB and RD), sent with the count, the total and every view; criteria may then be empty. */
 export async function executeQuery(ctx: QueryToolContext, input: SimplifiedCriteria, cohortCodes: string[] = []): Promise<IRunQueryResult> {
-    const codes = [...new Set(cohortCodes)];
+    const requested = [...new Set(cohortCodes)];
 
-    validateCriteriaShape(ctx.useCase, input, codes.length > 0);
+    validateCriteriaShape(ctx.useCase, input, requested.length > 0);
 
-    const cohorts = codes.length > 0 ? await resolveCohorts(ctx, codes) : [];
+    // Group codes are expanded to the codes of their cohorts; the card keeps the group.
+    const { cohorts, labels } = requested.length > 0 ? await resolveCohorts(ctx, requested) : { cohorts: [], labels: [] };
+    const codes = cohorts.map((cohort) => cohort.code);
+    const filter = codes.length > 0 ? { cohorts: codes, cohortLabels: labels } : {};
     const criteria = await canonicaliseCriteria(ctx, input);
     const query = await submit(ctx, submittedCriteria(ctx.useCase, criteria));
     const handle = `q${ctx.state.nextHandle++}`;
@@ -277,7 +373,7 @@ export async function executeQuery(ctx: QueryToolContext, input: SimplifiedCrite
             handle,
             useCase: ctx.useCase,
             criteria,
-            ...(codes.length > 0 ? { cohorts: codes } : {}),
+            ...filter,
             queryId: '',
             count: 0,
             total,
@@ -286,7 +382,7 @@ export async function executeQuery(ctx: QueryToolContext, input: SimplifiedCrite
 
         ctx.state.queries[handle] = record;
 
-        const { card, displayed } = await emitCard(ctx, record, undefined, cohorts);
+        const { card, displayed } = await emitCard(ctx, record);
 
         return {
             handle,
@@ -317,7 +413,7 @@ export async function executeQuery(ctx: QueryToolContext, input: SimplifiedCrite
         handle,
         useCase: ctx.useCase,
         criteria,
-        ...(codes.length > 0 ? { cohorts: codes } : {}),
+        ...filter,
         queryId: query.id,
         count: matchCount,
         total,
@@ -326,7 +422,7 @@ export async function executeQuery(ctx: QueryToolContext, input: SimplifiedCrite
 
     ctx.state.queries[handle] = record;
 
-    const { card, displayed } = await emitCard(ctx, record, query, cohorts);
+    const { card, displayed } = await emitCard(ctx, record, query);
 
     return {
         handle,

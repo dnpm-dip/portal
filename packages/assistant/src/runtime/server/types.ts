@@ -3,6 +3,7 @@
  */
 import type { ZodType } from 'zod';
 import type { AssistantEvent, UseCase } from '../shared/types';
+import type { ICohortLabel } from './dip/types';
 
 // ---------------------------------------------------------------- settings
 
@@ -97,6 +98,8 @@ export interface IQueryRecord {
      * `cohort[code]`; DIP keeps no filter in the session, so they are kept here for the re-submit too.
      */
     cohorts?: string[];
+    /** The cohort filter as run_query got it, for card and statement: a group stays one entry. */
+    cohortLabels?: ICohortLabel[];
     /** Current DIP session id; changes when a tool re-submits after expiry. */
     queryId: string;
     count: number;

@@ -1,3 +1,4 @@
+export * from './cohort';
 export * from './connection-peer';
 export * from './codesystem';
 export * from './coding';

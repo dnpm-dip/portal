@@ -698,3 +698,135 @@ describe('run_query with RD cohorts', () => {
         expect(ctx.state.queries).toEqual({});
     });
 });
+
+const RD_GROUPED_COHORTS = {
+    code: [
+        ...RD_COHORTS.code,
+        {
+            code: 'monies-2017',
+            display: 'Monies 2017',
+            system: 'dnpm-dip/cohort',
+        },
+        {
+            code: 'monies-2017-esm',
+            display: 'Monies 2017 (ESM)',
+            system: 'dnpm-dip/cohort',
+        },
+    ],
+    groups: [
+        {
+            group: {
+                code: 'denovo-db',
+                display: 'denovo-db',
+                system: 'dnpm-dip/cohort-group',
+            },
+            cohorts: [
+                { code: 'monies-2017', system: 'dnpm-dip/cohort' },
+                { code: 'monies-2017-esm', system: 'dnpm-dip/cohort' },
+            ],
+        },
+        {
+            group: {
+                code: 'lirical-2020',
+                display: 'LIRICAL (Robinson et al. 2020)',
+                system: 'dnpm-dip/cohort-group',
+            },
+            cohorts: [{ code: 'lirical-2020', system: 'dnpm-dip/cohort' }],
+        },
+    ],
+};
+
+/** RD queries as in rdCohortFake, with cohort groups in the cohort filter; counts are the cases per `cohort[code]` filter. */
+function rdGroupedCohortFake() {
+    let submitted = 0;
+
+    return createFakeDip((call) => {
+        if (call.method === 'POST' && call.path === 'rd/queries') {
+            submitted += 1;
+
+            return {
+                id: `all-${submitted}`,
+                expiresAfter: 600,
+                criteria: {},
+            };
+        }
+
+        if (call.method === 'GET' && call.path.endsWith('/filters/cohort')) {
+            return RD_GROUPED_COHORTS;
+        }
+
+        if (call.method === 'GET' && call.path.endsWith('/patient-matches')) {
+            const filter = String(call.options.query?.['cohort[code]'] ?? '');
+
+            return { size: filter === '' ? 9078 : filter.split(',').length * 10, entries: [] };
+        }
+
+        if (call.method === 'DELETE') {
+            return {};
+        }
+
+        throw new Error(`Unexpected ${call.method} ${call.path}`);
+    });
+}
+
+describe('run_query with cohort groups', () => {
+    beforeEach(() => {
+        resetCatalogCache();
+        resetQueryCaches();
+    });
+
+    it('expands a group code to the codes of its cohorts, but shows the group on the card', async () => {
+        const { dip, calls } = rdGroupedCohortFake();
+        const { ctx, emitted } = createToolContext(dip, 'rd');
+        const result = await createRunQueryTool().run(ctx, { criteria: {}, cohorts: ['denovo-db'] }) as any;
+
+        expect(calls.find((call) => call.path === 'rd/queries/all-2/patient-matches')?.options.query)
+            .toEqual({ limit: 0, 'cohort[code]': 'monies-2017,monies-2017-esm' });
+        expect(result).toMatchObject({
+            count: 20,
+            total: 9078,
+            cohorts: [
+                { code: 'monies-2017', display: 'Monies 2017' },
+                { code: 'monies-2017-esm', display: 'Monies 2017 (ESM)' },
+            ],
+            statement: 'Alle Fälle des Standorts, gefiltert nach Kohorten: Sammlung denovo-db mit 2 Kohorten: 20 von 9.078 Fälle',
+        });
+        expect(ctx.state.queries.q1).toMatchObject({
+            cohorts: ['monies-2017', 'monies-2017-esm'],
+            cohortLabels: [{
+                code: 'denovo-db',
+                display: 'denovo-db',
+                size: 2,
+            }],
+            statement: result.statement,
+        });
+        expect((emitted[0] as any).card.criteria).toEqual([{
+            label: 'Kohortenfilter',
+            operator: 'or',
+            values: ['Sammlung denovo-db mit 2 Kohorten'],
+        }]);
+    });
+
+    it('takes a cohort code over a group code of the same name and lists each cohort once', async () => {
+        const { dip, calls } = rdGroupedCohortFake();
+        const { ctx } = createToolContext(dip, 'rd');
+        const result = await createRunQueryTool().run(ctx, { criteria: {}, cohorts: ['monies-2017-esm', 'denovo-db', 'lirical-2020'] }) as any;
+
+        expect(calls.find((call) => call.path === 'rd/queries/all-2/patient-matches')?.options.query)
+            .toEqual({ limit: 0, 'cohort[code]': 'monies-2017-esm,monies-2017,lirical-2020' });
+        expect(result.cohorts.map((cohort: { code: string }) => cohort.code)).toEqual(['monies-2017-esm', 'monies-2017', 'lirical-2020']);
+    });
+
+    it('lists the groups compactly for an unknown code', async () => {
+        const { dip } = rdGroupedCohortFake();
+        const { ctx } = createToolContext(dip, 'rd');
+
+        await expect(createRunQueryTool().run(ctx, { criteria: {}, cohorts: ['denovo'] })).rejects.toThrow([
+            'Unknown cohort code "denovo".',
+            'Cohorts and cohort groups at this site: denovo-db (group denovo-db, 2 cohorts), lirical-2020 (LIRICAL (Robinson et al. 2020)),',
+            'phenopacket-store-2024 (Phenopacket Store).',
+            'Use these codes; a group code stands for all cohorts of the group (describe_data lists them).',
+        ].join(' '));
+        expect(ctx.state.queries).toEqual({});
+    });
+});

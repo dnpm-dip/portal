@@ -82,6 +82,22 @@ export interface IDisplayCoding {
     display: string;
 }
 
+/** A group of cohorts (e.g. all sub-studies of one database); a cohort without group is a group of its own with its code. */
+export interface ICohortGroup extends IDisplayCoding {
+    cohorts: IDisplayCoding[];
+}
+
+/** A cohort of a query's cohort filter on the card; a group code given to run_query stays one entry with the number of its cohorts. */
+export interface ICohortLabel extends IDisplayCoding {
+    size?: number;
+}
+
+/** The cohorts of a site; `groups` only when DIP sends cohort groups. */
+export interface ISiteCohorts {
+    cohorts: IDisplayCoding[];
+    groups?: ICohortGroup[];
+}
+
 /** `GET /{mtb,rd}/queries/{id}/cohorts`: each cohort counted at most once per patient; both totals are `patientCount`. */
 export interface ICohortCounts {
     patientCount: number;

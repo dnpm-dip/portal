@@ -7,12 +7,20 @@ import {
 } from '@dnpm-dip/vue';
 import { VCAlert } from '@vuecs/elements';
 import { VCIcon } from '@vuecs/icon';
+import { countCohortGroups } from '@dnpm-dip/http-kit';
 import type { ClientError } from 'hapic';
 import { onMounted, ref } from 'vue';
 import { defineNuxtComponent, definePageMeta, navigateTo } from '#imports';
 import { injectHTTPClient } from '../core/http-client';
 import SearchForm from '../components/core/search/MSearchForm.vue';
 import { PermissionName, type QuerySession } from '../domains';
+
+type DatabaseStats = {
+    patients: string,
+    cohorts: string,
+    // Only with a gateway that sends cohort groups.
+    groups?: string
+};
 
 export default defineNuxtComponent({
     components: {
@@ -42,7 +50,7 @@ export default defineNuxtComponent({
 
         const { query } = injectHTTPClient();
         const directoryStore = usePatientDirectoryStore();
-        const stats = ref<{ patients: string, cohorts: string } | null>(null);
+        const stats = ref<DatabaseStats | null>(null);
 
         // Size of the local data set: the cohort summary of the unfiltered local query.
         onMounted(async () => {
@@ -51,10 +59,12 @@ export default defineNuxtComponent({
 
                 if (session) {
                     const data = await query.getCohorts(session.id);
+                    const groups = countCohortGroups(data);
 
                     stats.value = {
                         patients: data.patientCount.toLocaleString('de-DE'),
                         cohorts: data.cohortDistribution.elements.length.toLocaleString('de-DE'),
+                        ...(groups === undefined ? {} : { groups: groups.toLocaleString('de-DE') }),
                     };
                 }
             } catch {
@@ -92,13 +102,18 @@ export default defineNuxtComponent({
                 v-if="stats"
                 class="mb-0 ms-auto text-sm text-fg-muted"
                 data-testid="database-stats"
-                title="Fälle und Kohorten/Studien im lokalen Datenbestand"
+                :title="stats.groups ?
+                    'Fälle, Sammlungen und Kohorten/Studien im lokalen Datenbestand' :
+                    'Fälle und Kohorten/Studien im lokalen Datenbestand'"
             >
                 <VCIcon
                     name="fa6-solid:database"
                     class="me-1"
                 />
                 <strong class="text-fg">{{ stats.patients }}</strong> Fälle aus
+                <template v-if="stats.groups">
+                    <strong class="text-fg">{{ stats.groups }}</strong> Sammlungen mit
+                </template>
                 <strong class="text-fg">{{ stats.cohorts }}</strong> Kohorten/Studien
             </p>
         </header>

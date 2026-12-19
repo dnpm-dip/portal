@@ -70,6 +70,7 @@ export const runQuerySchema = z.object({
     criteria: z.union([mtbCriteriaSchema, rdCriteriaSchema]).catch((ctx) => ctx?.input as z.infer<typeof mtbCriteriaSchema>),
     cohorts: z.array(z.string().regex(COHORT_CODE, 'Expected a cohort code as listed by describe_data, such as msk-chord-2024')).max(MAX_ITEMS).nullish().describe([
         'Cohort codes from describe_data (one cohort = one published study or data collection), MTB and RD.',
+        'A cohort group code from describe_data stands for all cohorts of the group.',
         'A result filter: counts and every view of the query cover only patients (RD: cases) in at least one of these cohorts.',
         'With cohorts, criteria may be {} to count all patients (cases) of the cohorts.',
     ].join(' ')),

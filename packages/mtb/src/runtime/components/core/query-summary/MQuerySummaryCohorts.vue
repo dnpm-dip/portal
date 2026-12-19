@@ -1,5 +1,10 @@
 <script lang="ts">
-import { type Coding, type DistributionConceptsCount, isCoding } from '@dnpm-dip/http-kit';
+import {
+    type Coding,
+    type CohortGroupRow,
+    buildCohortGroupRows,
+    isCoding,
+} from '@dnpm-dip/http-kit';
 import {
     QueryEventBusEventName,
     injectQueryEventBus,
@@ -21,12 +26,20 @@ import { injectHTTPClient } from '../../../core/http-client';
 import type { QuerySummaryCohorts } from '../../../domains';
 
 type CohortBar = {
+    key: string,
+    // A group with one cohort in the distribution is shown as that cohort.
+    kind: 'cohort' | 'group' | 'child',
     coding: Coding,
+    // The cohorts a click filters by: the cohort, or every cohort of the group.
+    members: Coding[],
     label: string,
     count: number,
     percent: number,
     width: string,
-    selected: boolean
+    pressed: 'true' | 'false' | 'mixed',
+    // Number of cohorts a group shows when expanded.
+    size: number,
+    expanded: boolean
 };
 
 type CohortSection = {
@@ -35,6 +48,9 @@ type CohortSection = {
     // Only membership bars filter: the gateway's cohort[code] filter matches memberships,
     // so a click on a source bar would select more patients than the bar counts.
     interactive: boolean,
+    // Some bar is a group with several cohorts, so every bar gets a column for the toggle.
+    expandable: boolean,
+    // The visible bars: the cohorts of an expanded group follow the group.
     bars: CohortBar[]
 };
 
@@ -122,19 +138,85 @@ export default defineComponent({
             .filter((item) => isCoding(item))
             .map((item) => item.code));
 
-        const toBars = (
-            distribution: DistributionConceptsCount<Coding>,
+        // Expanded or collapsed by the user; otherwise a group is expanded when some, but not all, of its cohorts are selected.
+        const expanded = ref<Record<string, boolean>>({});
+
+        const pressedOf = (members: Coding[]) : CohortBar['pressed'] => {
+            const count = members.filter((member) => selected.value.includes(member.code)).length;
+
+            if (count === 0) {
+                return 'false';
+            }
+
+            return count === members.length ? 'true' : 'mixed';
+        };
+
+        const toBar = (
+            key: string,
+            kind: CohortBar['kind'],
+            item: {
+                coding: Coding, 
+                count: number, 
+                percent: number 
+            },
+            members: Coding[],
             interactive: boolean,
-        ) : CohortBar[] => distribution.elements
-            .map((element) => ({
-                coding: element.key,
-                label: element.key.display || element.key.code,
-                count: element.value.count,
-                percent: element.value.percent,
-                width: `${Math.min(100, Math.max(0, element.value.percent))}%`,
-                selected: interactive && selected.value.includes(element.key.code),
-            }))
-            .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'de'));
+        ) : CohortBar => ({
+            key,
+            kind,
+            coding: item.coding,
+            members,
+            label: item.coding.display || item.coding.code,
+            count: item.count,
+            percent: item.percent,
+            width: `${Math.min(100, Math.max(0, item.percent))}%`,
+            pressed: interactive ? pressedOf(members) : 'false',
+            size: 0,
+            expanded: false,
+        });
+
+        const toBars = (
+            id: CohortSection['id'],
+            rows: CohortGroupRow[],
+            interactive: boolean,
+        ) : CohortBar[] => rows.flatMap((row) => {
+            const [cohort] = row.children;
+
+            if (cohort && row.children.length === 1) {
+                return [toBar(`${id}:${row.coding.code}`, 'cohort', cohort, [cohort.coding], interactive)];
+            }
+
+            const group = toBar(`${id}:${row.coding.code}`, 'group', row, row.members, interactive);
+
+            group.size = row.children.length;
+            group.expanded = group.size > 1 && (expanded.value[group.key] ?? group.pressed === 'mixed');
+
+            if (!group.expanded) {
+                return [group];
+            }
+
+            return [
+                group,
+                ...row.children.map((child) => toBar(`${group.key}/${child.coding.code}`, 'child', child, [child.coding], interactive)),
+            ];
+        });
+
+        const toSection = (
+            id: CohortSection['id'],
+            title: string,
+            rows: CohortGroupRow[],
+            interactive: boolean,
+        ) : CohortSection => {
+            const bars = toBars(id, rows, interactive);
+
+            return {
+                id,
+                title,
+                interactive,
+                expandable: bars.some((bar) => bar.size > 1),
+                bars,
+            };
+        };
 
         const sections = computed<CohortSection[]>(() => {
             if (!data.value) {
@@ -142,20 +224,22 @@ export default defineComponent({
             }
 
             return [
-                {
-                    id: 'source',
-                    title: 'Quell-Kohorte',
-                    interactive: false,
-                    bars: toBars(data.value.sourceCohortDistribution, false),
-                },
-                {
-                    id: 'memberships',
-                    title: 'Kohorten-Zugehörigkeit',
-                    interactive: true,
-                    bars: toBars(data.value.cohortDistribution, true),
-                },
+                toSection(
+                    'source',
+                    'Quell-Kohorte',
+                    buildCohortGroupRows(data.value.sourceGroupDistribution, data.value.sourceCohortDistribution, data.value.groups),
+                    false,
+                ),
+                toSection(
+                    'memberships',
+                    'Kohorten-Zugehörigkeit',
+                    buildCohortGroupRows(data.value.groupDistribution, data.value.cohortDistribution, data.value.groups),
+                    true,
+                ),
             ];
         });
+
+        const grouped = computed(() => sections.value.some((section) => section.expandable));
 
         const empty = computed(() => !!data.value && (
             data.value.patientCount === 0 ||
@@ -167,16 +251,41 @@ export default defineComponent({
             maximumFractionDigits: 1,
         })} %`;
 
-        const barTitle = (bar: CohortBar, patientCount: number, interactive: boolean) => (interactive ?
-            `${bar.label}: ${bar.count} von ${patientCount} Patienten (${formatPercent(bar.percent)}). ` +
-            'Klicken, um nach dieser Kohorte zu filtern.' :
-            `${bar.label}: Quell-Kohorte von ${bar.count} der ${patientCount} Patienten (${formatPercent(bar.percent)}).`);
+        const barTitle = (bar: CohortBar, patientCount: number, interactive: boolean) => {
+            if (bar.kind === 'group') {
+                return interactive ?
+                    `${bar.label}: ${bar.count} von ${patientCount} Patienten in mindestens einer Kohorte dieser Sammlung ` +
+                    `(${formatPercent(bar.percent)}). Klicken, um nach allen Kohorten dieser Sammlung zu filtern.` :
+                    `${bar.label}: Quell-Kohorte aus dieser Sammlung bei ${bar.count} der ${patientCount} Patienten (${formatPercent(bar.percent)}).`;
+            }
 
-        const handleClick = (coding: Coding) => {
-            if (queryFilterStore.hasItem(QueryFilterURLKey.COHORT_CODE, coding)) {
+            return interactive ?
+                `${bar.label}: ${bar.count} von ${patientCount} Patienten (${formatPercent(bar.percent)}). ` +
+                'Klicken, um nach dieser Kohorte zu filtern.' :
+                `${bar.label}: Quell-Kohorte von ${bar.count} der ${patientCount} Patienten (${formatPercent(bar.percent)}).`;
+        };
+
+        const barClass = (bar: CohortBar, section: CohortSection) => [
+            section.interactive ? ['cursor-pointer', 'hover:bg-bg-muted', { 'font-semibold': bar.pressed === 'true' }] : [],
+            { 'min-w-0 flex-1': section.expandable },
+        ];
+
+        const toggleLabel = (bar: CohortBar) => `${bar.label}: ${bar.size} Kohorten ${bar.expanded ? 'ausblenden' : 'anzeigen'}`;
+
+        const toggleGroup = (bar: CohortBar) => {
+            expanded.value = { ...expanded.value, [bar.key]: !bar.expanded };
+        };
+
+        // A bar whose cohorts are the whole selection clears the cohort filter, any other bar
+        // (also one inside a broader selection) replaces it with its cohorts.
+        const handleClick = (bar: CohortBar) => {
+            const codes = new Set(selected.value);
+            const allSelected = bar.members.every((member) => codes.has(member.code));
+
+            if (allSelected && codes.size === bar.members.length) {
                 queryFilterStore.setItems(QueryFilterURLKey.COHORT_CODE, []);
             } else {
-                queryFilterStore.setItems(QueryFilterURLKey.COHORT_CODE, [coding]);
+                queryFilterStore.setItems(QueryFilterURLKey.COHORT_CODE, bar.members);
             }
 
             queryFilterStore.setActive('cohort');
@@ -190,9 +299,13 @@ export default defineComponent({
             error,
             unsupported,
             sections,
+            grouped,
             load,
             formatPercent,
             barTitle,
+            barClass,
+            toggleLabel,
+            toggleGroup,
             handleClick,
         };
     },
@@ -230,19 +343,25 @@ export default defineComponent({
                         <ul class="mb-0 flex flex-col gap-1">
                             <li
                                 v-for="bar in section.bars"
-                                :key="bar.coding.code"
+                                :key="bar.key"
+                                :class="{ 'flex items-center gap-1': section.expandable }"
                                 data-cohort-bar
+                                :data-cohort-group="bar.kind === 'group' ? bar.coding.code : undefined"
+                                :data-cohort-child="bar.kind === 'child' ? '' : undefined"
                             >
                                 <component
                                     :is="section.interactive ? 'button' : 'div'"
-                                    v-bind="section.interactive ? { type: 'button', 'aria-pressed': bar.selected ? 'true' : 'false' } : {}"
+                                    v-bind="section.interactive ? { type: 'button', 'aria-pressed': bar.pressed } : {}"
                                     class="grid w-full grid-cols-[minmax(0,12rem)_minmax(3rem,1fr)_max-content]
                                            items-center gap-2 rounded-sm px-1 py-0.5 text-left text-sm"
-                                    :class="section.interactive ? ['cursor-pointer', 'hover:bg-bg-muted', { 'font-semibold': bar.selected }] : []"
+                                    :class="barClass(bar, section)"
                                     :title="barTitle(bar, data.patientCount, section.interactive)"
-                                    v-on="section.interactive ? { click: () => handleClick(bar.coding) } : {}"
+                                    v-on="section.interactive ? { click: () => handleClick(bar) } : {}"
                                 >
-                                    <span class="truncate">{{ bar.label }}</span>
+                                    <span
+                                        class="truncate"
+                                        :class="{ 'ps-4': bar.kind === 'child' }"
+                                    >{{ bar.label }}</span>
                                     <span
                                         class="block h-3 overflow-hidden rounded-full bg-bg-muted"
                                         aria-hidden="true"
@@ -258,12 +377,34 @@ export default defineComponent({
                                         {{ bar.count }} ({{ formatPercent(bar.percent) }})
                                     </span>
                                 </component>
+                                <button
+                                    v-if="bar.size > 1"
+                                    type="button"
+                                    class="flex w-12 shrink-0 cursor-pointer items-center justify-end gap-1 rounded-sm px-1 py-0.5
+                                           text-xs tabular-nums text-fg-muted hover:bg-bg-muted"
+                                    :aria-expanded="bar.expanded ? 'true' : 'false'"
+                                    :aria-label="toggleLabel(bar)"
+                                    :title="toggleLabel(bar)"
+                                    data-cohort-group-toggle
+                                    @click="toggleGroup(bar)"
+                                >
+                                    <VCIcon :name="bar.expanded ? 'fa6-solid:chevron-up' : 'fa6-solid:chevron-down'" />
+                                    {{ bar.size }}
+                                </button>
+                                <span
+                                    v-else-if="section.expandable"
+                                    class="w-12 shrink-0"
+                                    aria-hidden="true"
+                                />
                             </li>
                         </ul>
                     </div>
                 </div>
                 <p class="mb-3 mt-2 text-xs text-fg-muted">
                     Ein Patient kann mehreren Kohorten angehören; Prozentangaben beziehen sich auf alle N Patienten.
+                    <template v-if="grouped">
+                        Eine Sammlung zählt jeden Patienten einmal, auch wenn er mehreren ihrer Kohorten angehört.
+                    </template>
                 </p>
             </template>
         </template>

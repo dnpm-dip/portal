@@ -7,6 +7,7 @@ import {
 } from 'vitest';
 import { Suspense, defineComponent, h } from 'vue';
 import type { App } from 'vue';
+import type { Coding } from '@dnpm-dip/http-kit';
 import { fakeResponse } from '@dnpm-dip/http-kit/testing';
 import { useQueryFilterStore } from '@dnpm-dip/vue';
 import type { QueryFilterStore } from '@dnpm-dip/vue';
@@ -35,6 +36,21 @@ const filter : QueryCohortFilter = {
             display: 'MSK-CHORD (Jee et al. 2024)',
             system: 'dnpm-dip/cohort',
         },
+    ],
+};
+
+const [impact, genie, chord] = filter.code! as [Coding, Coding, Coding];
+const msk = {
+    code: 'msk',
+    display: 'MSK',
+    system: 'dnpm-dip/cohort-group',
+};
+
+const groupedFilter : QueryCohortFilter = {
+    code: [impact, genie, chord],
+    groups: [
+        { group: msk, cohorts: [impact, chord] },
+        { group: { ...genie, system: 'dnpm-dip/cohort-group' }, cohorts: [genie] },
     ],
 };
 
@@ -172,6 +188,114 @@ describe('MQueryCohortFilter', () => {
 
         expect(instance.vm.items).toHaveLength(3);
         expect(store.getItems(QueryFilterURLKey.COHORT_CODE)).toEqual([]);
+    });
+
+    describe('with cohort groups', () => {
+        const groupCheckbox = (wrapper: Awaited<ReturnType<typeof mountFilter>>['wrapper']) => wrapper
+            .get('[data-cohort-group="msk"] [role="checkbox"]');
+        const groupToggle = (wrapper: Awaited<ReturnType<typeof mountFilter>>['wrapper']) => wrapper
+            .get('[data-cohort-group="msk"] [data-cohort-group-toggle]');
+        const visibleCohorts = (wrapper: Awaited<ReturnType<typeof mountFilter>>['wrapper']) => wrapper.findAll('.form-check')
+            .map((node) => node.attributes('title'));
+
+        it('should list the groups, a group with one cohort as that cohort, and preselect every cohort', async () => {
+            const {
+                wrapper,
+                instance,
+                store,
+            } = await mountFilter(() => groupedFilter);
+
+            expect(wrapper.findAll('[data-cohort-group]').map((node) => node.attributes('title'))).toEqual(['msk']);
+            expect(wrapper.get('[data-cohort-group="msk"]').text()).toContain('MSK');
+            expect(visibleCohorts(wrapper)).toEqual(['genie-bpc-2024']);
+            expect(groupCheckbox(wrapper).attributes('aria-checked')).toBe('true');
+            expect(groupToggle(wrapper).attributes('aria-expanded')).toBe('false');
+            expect(groupToggle(wrapper).attributes('aria-label')).toBe('MSK: 2 Kohorten anzeigen');
+            expect(instance.vm.total).toBe(2);
+            expect(instance.vm.items).toEqual(['genie-bpc-2024', 'msk-chord-2024', 'msk-impact-2017']);
+            expect(store.getItems(QueryFilterURLKey.COHORT_CODE)).toEqual([]);
+        });
+
+        it('should expand a group to the checkboxes of its cohorts', async () => {
+            const { wrapper } = await mountFilter(() => groupedFilter);
+
+            await groupToggle(wrapper).trigger('click');
+
+            expect(groupToggle(wrapper).attributes('aria-expanded')).toBe('true');
+            expect(groupToggle(wrapper).attributes('aria-label')).toBe('MSK: 2 Kohorten ausblenden');
+            expect(visibleCohorts(wrapper)).toEqual(['genie-bpc-2024', 'msk-chord-2024', 'msk-impact-2017']);
+            expect(wrapper.text()).toContain('MSK-CHORD (Jee et al. 2024)');
+
+            await groupToggle(wrapper).trigger('click');
+
+            expect(visibleCohorts(wrapper)).toEqual(['genie-bpc-2024']);
+        });
+
+        it('should deselect and select all cohorts of a group with its checkbox and show a partial selection', async () => {
+            const {
+                wrapper,
+                instance,
+                store,
+            } = await mountFilter(() => groupedFilter);
+
+            await groupCheckbox(wrapper).trigger('click');
+
+            expect(instance.vm.items).toEqual(['genie-bpc-2024']);
+            expect(store.getItems(QueryFilterURLKey.COHORT_CODE)).toEqual([{ code: 'genie-bpc-2024' }]);
+            expect(groupCheckbox(wrapper).attributes('aria-checked')).toBe('false');
+
+            await groupCheckbox(wrapper).trigger('click');
+
+            expect(instance.vm.items).toEqual(['genie-bpc-2024', 'msk-chord-2024', 'msk-impact-2017']);
+            expect(store.getItems(QueryFilterURLKey.COHORT_CODE)).toEqual([]);
+            expect(groupCheckbox(wrapper).attributes('aria-checked')).toBe('true');
+
+            await groupToggle(wrapper).trigger('click');
+            await wrapper.get('.form-check[title="msk-chord-2024"] [role="checkbox"]').trigger('click');
+
+            expect(store.getItems(QueryFilterURLKey.COHORT_CODE)).toEqual([
+                { code: 'genie-bpc-2024' },
+                { code: 'msk-impact-2017' },
+            ]);
+            expect(groupCheckbox(wrapper).attributes('aria-checked')).toBe('mixed');
+
+            await groupCheckbox(wrapper).trigger('click');
+
+            expect(store.getItems(QueryFilterURLKey.COHORT_CODE)).toEqual([]);
+            expect(groupCheckbox(wrapper).attributes('aria-checked')).toBe('true');
+        });
+
+        it('should adopt a store selection of part of a group and start the group expanded', async () => {
+            const { wrapper, instance } = await mountFilter(
+                () => groupedFilter,
+                (store) => store.setItems(QueryFilterURLKey.COHORT_CODE, [impact]),
+            );
+
+            expect(instance.vm.items).toEqual(['msk-impact-2017']);
+            expect(groupCheckbox(wrapper).attributes('aria-checked')).toBe('mixed');
+            expect(groupToggle(wrapper).attributes('aria-expanded')).toBe('true');
+            expect(visibleCohorts(wrapper)).toEqual(['genie-bpc-2024', 'msk-chord-2024', 'msk-impact-2017']);
+            expect(wrapper.get('.form-check[title="msk-impact-2017"] [role="checkbox"]').attributes('aria-checked')).toBe('true');
+            expect(wrapper.get('.form-check[title="genie-bpc-2024"] [role="checkbox"]').attributes('aria-checked')).toBe('false');
+        });
+
+        it('should keep an adopted partly selected group expanded while the user checks and unchecks its cohorts', async () => {
+            const { wrapper } = await mountFilter(
+                () => groupedFilter,
+                (store) => store.setItems(QueryFilterURLKey.COHORT_CODE, [impact]),
+            );
+
+            await wrapper.get('.form-check[title="msk-chord-2024"] [role="checkbox"]').trigger('click');
+
+            expect(groupCheckbox(wrapper).attributes('aria-checked')).toBe('true');
+            expect(groupToggle(wrapper).attributes('aria-expanded')).toBe('true');
+
+            await wrapper.get('.form-check[title="msk-impact-2017"] [role="checkbox"]').trigger('click');
+            await wrapper.get('.form-check[title="msk-chord-2024"] [role="checkbox"]').trigger('click');
+
+            expect(groupCheckbox(wrapper).attributes('aria-checked')).toBe('false');
+            expect(groupToggle(wrapper).attributes('aria-expanded')).toBe('true');
+        });
     });
 
     it.each([

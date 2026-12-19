@@ -5,6 +5,7 @@ import { CATALOG_URIS, RD_DIAGNOSIS_URIS, getCatalogEntry } from '../catalog';
 import type { CatalogSystem } from '../catalog';
 import type {
     ICoding,
+    ICohortLabel,
     IDisplayCoding,
     IMTBCriteria,
     IMTBGeneCriterion,
@@ -579,12 +580,22 @@ function hasVariantText(useCase: 'mtb' | 'rd', criteria: any): boolean {
 
 const numberFormat = new Intl.NumberFormat('de-DE');
 
-function cohortsWord(cohorts: IDisplayCoding[]): string {
-    return cohorts.length > 1 ? 'dieser Kohorten' : 'dieser Kohorte';
+/** More than one cohort: several entries, or a group of cohorts. */
+function severalCohorts(cohorts: ICohortLabel[]): boolean {
+    return cohorts.length > 1 || (cohorts[0]?.size ?? 1) > 1;
+}
+
+function cohortsWord(cohorts: ICohortLabel[]): string {
+    return severalCohorts(cohorts) ? 'dieser Kohorten' : 'dieser Kohorte';
+}
+
+/** A cohort as shown on the card; a group with the number of its cohorts. */
+function cohortLabel(cohort: ICohortLabel): string {
+    return cohort.size ? `Sammlung ${cohort.display} mit ${cohort.size} Kohorten` : cohort.display;
 }
 
 /** A query with criteria and a cohort filter is put in relation to the patients (cases) of those cohorts, not to the site. */
-function hasCohortTotal(useCase: 'mtb' | 'rd', criteria: any, cohorts: IDisplayCoding[]): boolean {
+function hasCohortTotal(useCase: 'mtb' | 'rd', criteria: any, cohorts: ICohortLabel[]): boolean {
     return cohorts.length > 0 && statementPrefix(useCase, criteria) !== '';
 }
 
@@ -592,12 +603,12 @@ function hasCohortTotal(useCase: 'mtb' | 'rd', criteria: any, cohorts: IDisplayC
  * `cohorts`: display names of the cohort filter. With criteria, `total` is the number of patients (RD: cases) in
  * those cohorts; without criteria, the query covers all patients of the cohorts and `total` is the site total.
  */
-export function populationStatement(useCase: 'mtb' | 'rd', criteria: any, count: number, total?: number, cohorts: IDisplayCoding[] = []): string {
+export function populationStatement(useCase: 'mtb' | 'rd', criteria: any, count: number, total?: number, cohorts: ICohortLabel[] = []): string {
     const prefix = statementPrefix(useCase, criteria);
     const unit = useCase === 'mtb' ? 'Patienten' : 'Fälle';
     const cohortTotal = hasCohortTotal(useCase, criteria, cohorts);
     const filter = cohorts.length > 0 ?
-        `, gefiltert nach ${cohorts.length > 1 ? 'Kohorten' : 'Kohorte'}: ${cohorts.map((cohort) => cohort.display).join(' ODER ')}` :
+        `, gefiltert nach ${severalCohorts(cohorts) ? 'Kohorten' : 'Kohorte'}: ${cohorts.map(cohortLabel).join(' ODER ')}` :
         '';
     const population = `${prefix || `Alle ${unit} des Standorts`}${filter}`;
     const numbers = total === undefined ?
@@ -610,7 +621,7 @@ export function populationStatement(useCase: 'mtb' | 'rd', criteria: any, count:
     return `${population}: ${numbers}${spelling}`;
 }
 
-export function createQueryCard(record: IQueryRecord, criteria: any, expiresAfter: number, cohorts: IDisplayCoding[] = []): IQueryCard {
+export function createQueryCard(record: IQueryRecord, criteria: any, expiresAfter: number, cohorts: ICohortLabel[] = []): IQueryCard {
     let url = '';
 
     if (record.queryId) {
@@ -623,7 +634,7 @@ export function createQueryCard(record: IQueryRecord, criteria: any, expiresAfte
         chips.push({
             label: 'Kohortenfilter', 
             operator: 'or', 
-            values: cohorts.map((cohort) => cohort.display), 
+            values: cohorts.map(cohortLabel),
         });
     }
 

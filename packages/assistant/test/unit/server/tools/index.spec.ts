@@ -215,6 +215,180 @@ describe('describe_data cohorts', () => {
         expect(result.limitations).not.toContain('RD records have no cohorts');
     });
 
+    it('lists the cohorts in groups when DIP sends groups, and explains the group filter', async () => {
+        resetQueryCaches();
+
+        const cohort = (code: string, display: string) => ({
+            code, 
+            display, 
+            system: 'dnpm-dip/cohort', 
+        });
+        const { dip } = createFakeDip((call) => {
+            if (call.method === 'POST') {
+                return { id: 'all' };
+            }
+
+            return call.method === 'GET' ?
+                {
+                    code: [
+                        cohort('monies-2017-esm', 'Monies 2017 (ESM)'),
+                        cohort('lirical-2020', 'LIRICAL (Robinson et al. 2020)'),
+                        cohort('monies-2017', 'Monies 2017'),
+                        cohort('yuen-2017', 'Yuen 2017'),
+                    ],
+                    groups: [
+                        {
+                            group: {
+                                code: 'denovo-db', 
+                                display: 'denovo-db', 
+                                system: 'dnpm-dip/cohort-group', 
+                            },
+                            cohorts: [cohort('monies-2017', 'Monies 2017'), cohort('monies-2017-esm', 'Monies 2017 (ESM)')],
+                        },
+                        {
+                            group: {
+                                code: 'lirical-2020', 
+                                display: 'LIRICAL (Robinson et al. 2020)', 
+                                system: 'dnpm-dip/cohort-group', 
+                            },
+                            cohorts: [cohort('lirical-2020', 'LIRICAL (Robinson et al. 2020)')],
+                        },
+                    ],
+                } :
+                undefined;
+        });
+        const result = await describeData().run(createToolContext(dip, 'rd').ctx, {}) as Record<string, any>;
+
+        expect(result.cohorts).toEqual([
+            {
+                code: 'denovo-db',
+                display: 'denovo-db',
+                cohorts: [
+                    { code: 'monies-2017', display: 'Monies 2017' },
+                    { code: 'monies-2017-esm', display: 'Monies 2017 (ESM)' },
+                ],
+            },
+            { code: 'lirical-2020', display: 'LIRICAL (Robinson et al. 2020)' },
+            { code: 'yuen-2017', display: 'Yuen 2017' },
+        ]);
+        expect(result).not.toHaveProperty('cohortsOmitted');
+        expect(result.cohortGroups).toContain('Filtering by a whole group means passing all its cohort codes');
+        expect(result.cohortGroups).toContain('A case in several cohorts of a group counts once.');
+    });
+
+    it('lists all 83 cohorts of a site in groups, but caps a flat list at 50', async () => {
+        const cohorts = Array.from({ length: 83 }, (_, index) => ({
+            code: `cohort-${String(index).padStart(2, '0')}`,
+            display: `Kohorte ${index}`,
+            system: 'dnpm-dip/cohort',
+        }));
+        const groups = [{
+            group: {
+                code: 'denovo-db', 
+                display: 'denovo-db', 
+                system: 'dnpm-dip/cohort-group', 
+            },
+            cohorts: cohorts.slice(0, 29),
+        }];
+        const run = async (body: Record<string, unknown>) => {
+            resetQueryCaches();
+
+            const { dip } = createFakeDip((call) => {
+                if (call.method === 'POST') {
+                    return { id: 'all' };
+                }
+
+                return call.method === 'GET' ? body : undefined;
+            });
+
+            return await describeData().run(createToolContext(dip, 'rd').ctx, {}) as Record<string, any>;
+        };
+
+        const grouped = await run({ code: cohorts, groups });
+        const listed = grouped.cohorts.flatMap((entry: { code: string, cohorts?: unknown[] }) => entry.cohorts ?? [entry]);
+
+        expect(grouped.cohorts).toHaveLength(55);
+        expect(grouped.cohorts.find((entry: { code: string }) => entry.code === 'denovo-db').cohorts).toHaveLength(29);
+        expect(listed).toHaveLength(83);
+        expect(grouped).not.toHaveProperty('cohortsOmitted');
+
+        const flat = await run({ code: cohorts });
+
+        expect(flat.cohorts).toHaveLength(50);
+        expect(flat.cohortsOmitted).toBe(33);
+        expect(flat).not.toHaveProperty('cohortGroups');
+
+        // An empty catalogue: the gateway sends every cohort as a group of its own.
+        const ownGroups = await run({ code: cohorts, groups: cohorts.map((cohort) => ({ group: { ...cohort, system: 'dnpm-dip/cohort-group' }, cohorts: [cohort] })) });
+
+        expect(ownGroups).toEqual(flat);
+    });
+
+    it('keeps the grouped cohort list of real sizes within the 8 KB of a tool result, in RD and MTB', async () => {
+        // Group sizes of conf/cohort-groups.tsv of the gateway; cohort names of about 50 characters like the real ones.
+        const sizes = {
+            rd: {
+                benchmarks: 21,
+                'denovo-db': 29,
+                'diagnostics-germany': 3,
+                'diagnostics-middle-east': 3,
+                'diagnostics-other': 13,
+                'ga4gh-phenopacket-store': 1,
+                'llm-case-reports': 2,
+                mitophen: 1,
+                pavs: 6,
+                'solve-rd': 2,
+                'translate-namse': 3,
+            },
+            mtb: {
+                'cri-iatlas': 2,
+                drup: 13,
+                'dfci-broad': 3,
+                msk: 11,
+                most: 7,
+                'nct-dkfz': 5,
+                tcga: 1,
+                'other-precision-studies': 8,
+            },
+        };
+
+        for (const [useCase, groupSizes] of Object.entries(sizes) as ['rd' | 'mtb', Record<string, number>][]) {
+            resetQueryCaches();
+
+            const groups = Object.entries(groupSizes).map(([group, size]) => ({
+                group: {
+                    code: group,
+                    display: `Sammlung ${group} (Studien und Datensätze)`,
+                    system: 'dnpm-dip/cohort-group',
+                },
+                cohorts: Array.from({ length: size }, (_, index) => ({
+                    code: `${group}-cohort-${index}`,
+                    display: `Kohorte ${index} der Sammlung ${group} (Müller et al. 2024)`,
+                    system: 'dnpm-dip/cohort',
+                })),
+            }));
+            const cohorts = groups.flatMap((group) => group.cohorts);
+            const { dip } = createFakeDip((call) => {
+                if (call.method === 'POST') {
+                    return { id: 'all' };
+                }
+
+                return call.method === 'GET' ? { code: cohorts, groups } : undefined;
+            });
+            const tool = createTools({ careAvailable: true }).find((item) => item.name === 'describe_data')!;
+            const result = await tool.run(createToolContext(dip, useCase).ctx, {}) as Record<string, any>;
+            const listed = result.cohorts.flatMap((entry: { code: string, cohorts?: unknown[] }) => entry.cohorts ?? [entry]);
+            const named = result.cohorts.filter((entry: { cohorts?: unknown[] }) => typeof entry.cohorts?.[0] === 'object');
+
+            expect(Buffer.byteLength(JSON.stringify(result), 'utf8')).toBeLessThanOrEqual(8192);
+            expect(result.cohorts).toHaveLength(groups.length);
+            expect(listed).toHaveLength(cohorts.length);
+            expect(result).not.toHaveProperty('cohortsOmitted');
+            // The smallest groups keep the names of their cohorts.
+            expect(named.map((entry: { code: string }) => entry.code)).toContain(useCase === 'rd' ? 'llm-case-reports' : 'cri-iatlas');
+        }
+    });
+
     it('says when the cohorts cannot be listed, in MTB and RD', async () => {
         resetQueryCaches();
 
