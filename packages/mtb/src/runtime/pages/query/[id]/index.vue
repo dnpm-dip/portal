@@ -17,6 +17,7 @@ import type { NavigationItem } from '@vuecs/navigation';
 import { defineNuxtComponent, useRoute } from '#imports';
 import MQueryCriteriaModal from '../../../components/core/query-criteria/MQueryCriteriaModal.vue';
 import MQueryCriteriaSummary from '../../../components/core/query-criteria/MQueryCriteriaSummary.vue';
+import MQueryCohortFilter from '../../../components/core/query-filter/MQueryCohortFilter.vue';
 import MQueryDiagnosisFilter from '../../../components/core/query-filter/MQueryDiagnosisFilter.vue';
 import MQueryMedicationFilter from '../../../components/core/query-filter/MQueryMedicationFilter.vue';
 import type { QuerySession } from '../../../domains';
@@ -30,6 +31,7 @@ export default defineNuxtComponent({
         MQueryCriteriaModal,
         DQueryFilterContainer,
         MQueryMedicationFilter,
+        MQueryCohortFilter,
         MQueryDiagnosisFilter,
         MQueryCriteriaSummary,
         DQueryPatientFilters,
@@ -265,6 +267,10 @@ export default defineNuxtComponent({
                         />
 
                         <MQueryDiagnosisFilter
+                            :query-id="entity.id"
+                        />
+
+                        <MQueryCohortFilter
                             :query-id="entity.id"
                         />
 

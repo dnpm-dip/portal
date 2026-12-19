@@ -60,7 +60,12 @@ export type PatientDirectoryEntry = PatientMatchBase & {
     /** Another local patient has the same short code. */
     shortIdShared?: boolean,
     /** RD only: at least one diagnosis is confirmed. */
-    solved?: boolean
+    solved?: boolean,
+    /** MTB only: the source cohort and every cohort the record belongs to (memberships include the source). */
+    cohorts?: {
+        source: Coding,
+        memberships: Coding[]
+    }
 };
 
 export type QueryPatientDirectory = ResourceCollectionResponse<PatientDirectoryEntry>;

@@ -5,9 +5,12 @@ import {
     it,
 } from 'vitest';
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils';
+import type { DOMWrapper } from '@vue/test-utils';
 import { Suspense, defineComponent, h } from 'vue';
 import { fakeResponse } from '@dnpm-dip/http-kit/testing';
+import { DFact } from '@dnpm-dip/vue';
 import PatientPage from '../../../src/runtime/pages/query/[id]/patients/[patientId].vue';
+import type { PatientRecord } from '../../../src/runtime/domains';
 import { shortId } from '@dnpm-dip/kit';
 import { mountModuleComponent } from '../../utils';
 import config from '@similarity-fixtures/mtb-config.json';
@@ -21,16 +24,47 @@ const patient = {
     vitalStatus: { code: 'alive', display: 'Lebend' },
 };
 
-function mountEntry(managingSite?: { code: string, display: string } | null, status = 200) {
+function mountEntry(managingSite?: { code: string, display: string } | null, status = 200, record?: PatientRecord) {
     const entity = { ...patient, managingSite };
     const component = defineComponent({ setup: () => () => h(Suspense, null, { default: () => h(PatientPage, { entity: { id: 'query-1' } as never }) }) });
 
     return mountModuleComponent(component, {}, {
         'GET /mtb/similarity/config': () => (status === 200 ? config : fakeResponse(status)),
         'GET /mtb/sites': () => ({ local: { code: 'own', display: 'Eigener Standort' }, others: [] }),
-        'GET /mtb/queries/query-1/patient-record/MTB-Q1': () => ({ patient: entity }),
+        'GET /mtb/queries/query-1/patient-record/MTB-Q1': () => record ?? { patient: entity },
     });
 }
+
+const recordWithCohorts : PatientRecord = {
+    patient: {
+        id: 'MTB-Q1',
+        gender: { code: 'female', display: 'Weiblich' },
+        birthDate: '1964-03',
+    },
+    episodesOfCare: [],
+    guidelineTherapies: [],
+    guidelineProcedures: [],
+    performanceStatus: [],
+    cohorts: {
+        source: {
+            code: 'msk-impact-2017', 
+            display: 'MSK-IMPACT 2017 (Zehir et al. 2017)', 
+            system: 'dnpm-dip/cohort', 
+        },
+        memberships: [
+            {
+                code: 'msk-impact-2017', 
+                display: 'MSK-IMPACT 2017 (Zehir et al. 2017)', 
+                system: 'dnpm-dip/cohort', 
+            },
+            {
+                code: 'msk-chord-2024', 
+                display: 'MSK-CHORD (Jee et al. 2024)', 
+                system: 'dnpm-dip/cohort', 
+            },
+        ],
+    },
+};
 
 describe('MQueryPatientPage', () => {
     it.each([
@@ -84,5 +118,31 @@ describe('MQueryPatientPage', () => {
         expect((region.element as HTMLElement).style.display).toBe('');
         expect(region.get('code').text()).toBe('MTB-Q1');
         expect(main.text()).toContain('kein NGS-Bericht · ; kein Beschluss');
+    });
+
+    it('shows the source cohort and all cohorts in the header', async () => {
+        const { wrapper } = mountEntry(undefined, 404, recordWithCohorts);
+
+        await flushPromises();
+
+        const cohorts = wrapper.get('main').get('[data-record-cohorts]');
+        const [source, memberships] = cohorts.findAllComponents(DFact);
+
+        expect(source!.props('label')).toBe('Quell-Kohorte');
+        expect(source!.findAll('[data-cohort-chip]').map((chip: DOMWrapper<Element>) => chip.text())).toEqual(['MSK-IMPACT 2017 (Zehir et al. 2017)']);
+        expect(memberships!.props('label')).toBe('Kohorten');
+        expect(memberships!.findAll('[data-cohort-chip]').map((chip: DOMWrapper<Element>) => chip.text())).toEqual([
+            'MSK-IMPACT 2017 (Zehir et al. 2017) (Quell-Kohorte)',
+            'MSK-CHORD (Jee et al. 2024)',
+        ]);
+    });
+
+    it('shows no cohort facts for a record without cohorts', async () => {
+        const { wrapper } = mountEntry(undefined, 404);
+
+        await flushPromises();
+
+        expect(wrapper.find('[data-record-cohorts]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('Quell-Kohorte');
     });
 });

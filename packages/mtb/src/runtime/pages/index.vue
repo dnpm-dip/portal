@@ -70,7 +70,8 @@ export default defineNuxtComponent({
             size="sm"
             class="mb-3"
         >
-            Für die Datenabfrage muss mindestens ein Suchparameter gewählt werden.
+            Für eine föderierte Abfrage muss mindestens ein Suchparameter gewählt werden;
+            eine lokale Abfrage ohne Suchparameter umfasst alle Patienten des eigenen Standorts.
             Die Abfrage kann nachfolgend angepasst werden.
         </VCAlert>
 

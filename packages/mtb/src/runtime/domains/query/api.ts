@@ -13,10 +13,12 @@ import type { PatientMatch, PatientRecord } from '../patient';
 import type {
     IQueryAPI,
     QueryCoarseTherapyResponse,
+    QueryCohortFilter,
     QueryDiagnosisFilter,
     QueryGeneAlterationInfo,
     QuerySession,
     QuerySessionCreate,
+    QuerySummaryCohorts,
     QuerySummaryGeneAlterationDistribution,
     QuerySummaryMedication,
     QuerySummaryTumorDiagnostics,
@@ -73,6 +75,12 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
         return response.data;
     }
 
+    async getCohortFilter(id: string) : Promise<QueryCohortFilter> {
+        const response = await this.call({ method: 'GET', url: `mtb/queries/${id}/filters/cohort` });
+
+        return response.data;
+    }
+
     async getTherapyImplementedFilter(id: string) : Promise<QueryTherapyImplementedFilter> {
         const response = await this.call({ method: 'GET', url: `mtb/queries/${id}/filters/therapy` });
 
@@ -111,19 +119,15 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
         queryId: string,
         type?: string,
         grouping?: string,
+        filters?: URLQueryRecord,
     ) : Promise<KMSurvivalReport> {
-        const qParts : string[] = [];
+        const query : URLQueryRecord = {
+            ...(type ? { type } : {}),
+            ...(grouping ? { grouping } : {}),
+            ...filters,
+        };
 
-        if (type) {
-            qParts.push(`type=${type}`);
-        }
-
-        if (grouping) {
-            qParts.push(`grouping=${grouping}`);
-        }
-
-        const qs = qParts.length > 0 ? `?${qParts.join('&')}` : '';
-        const response = await this.call({ method: 'GET', url: `mtb/queries/${queryId}/survival-statistics${qs}` });
+        const response = await this.call({ method: 'GET', url: `mtb/queries/${queryId}/survival-statistics${this.buildRequestQueryString(query)}` });
 
         return response.data;
     }
@@ -178,6 +182,12 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
 
     async getDemographics(queryId: string, query?: URLQueryRecord) : Promise<QuerySummaryDemographics> {
         const response = await this.call({ method: 'GET', url: `mtb/queries/${queryId}/demographics${this.buildRequestQueryString(query)}` });
+
+        return response.data;
+    }
+
+    async getCohorts(queryId: string, query?: URLQueryRecord) : Promise<QuerySummaryCohorts> {
+        const response = await this.call({ method: 'GET', url: `mtb/queries/${queryId}/cohorts${this.buildRequestQueryString(query)}` });
 
         return response.data;
     }

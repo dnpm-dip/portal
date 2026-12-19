@@ -4,7 +4,8 @@ import { computed } from 'vue';
 
 const props = defineProps<{
     match: PatientDirectoryEntry,
-    returnTo: string
+    returnTo: string,
+    withCohorts?: boolean
 }>();
 
 defineSlots<{
@@ -14,7 +15,17 @@ defineSlots<{
 
 const diagnosis = computed(() => [props.match.mainDiagnosis?.code, props.match.mainDiagnosis?.display].filter(Boolean).join(' '));
 const decision = computed(() => props.match.lastBoardDecision?.split('-').reverse().join('.'));
-const summary = computed(() => [decision.value ? `Beschluss ${decision.value}` : 'kein Beschluss', diagnosis.value, props.match.solved ? 'gelöst' : ''].filter(Boolean).join(' · '));
+const cohortLabel = (coding: { code: string, display?: string }) => coding.display || coding.code;
+const sourceCohort = computed(() => (props.match.cohorts ? cohortLabel(props.match.cohorts.source) : ''));
+const cohorts = computed(() => props.match.cohorts?.memberships.map(cohortLabel) ?? []);
+const otherCohorts = computed(() => props.match.cohorts?.memberships.filter((item) => item.code !== props.match.cohorts?.source.code).length ?? 0);
+const cohortText = computed(() => (props.match.cohorts ? `Quell-Kohorte ${sourceCohort.value}; Kohorten: ${cohorts.value.join(', ')}` : ''));
+const summary = computed(() => [
+    decision.value ? `Beschluss ${decision.value}` : 'kein Beschluss',
+    diagnosis.value,
+    props.match.solved ? 'gelöst' : '',
+    props.withCohorts ? sourceCohort.value : '',
+].filter(Boolean).join(' · '));
 </script>
 
 <template>
@@ -59,6 +70,29 @@ const summary = computed(() => [decision.value ? `Beschluss ${decision.value}` :
             class="sr-only xl:not-sr-only"
         >
             {{ match.vitalStatus.display }}
+        </div>
+        <div
+            v-if="withCohorts"
+            role="cell"
+            class="sr-only xl:not-sr-only xl:min-w-0"
+            :title="cohortText"
+            :aria-label="cohortText || 'keine Kohorte'"
+            data-cohorts
+        >
+            <div
+                v-if="match.cohorts"
+                class="flex min-w-0 items-center gap-1"
+            >
+                <span class="truncate">{{ sourceCohort }}</span>
+                <span
+                    v-if="otherCohorts > 0"
+                    class="shrink-0 rounded-full border border-border px-1.5 text-xs tabular-nums"
+                >+{{ otherCohorts }}</span>
+            </div>
+            <span
+                v-else
+                aria-hidden="true"
+            >–</span>
         </div>
         <p
             class="mb-0 tabular-nums xl:hidden"

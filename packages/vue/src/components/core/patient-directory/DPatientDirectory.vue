@@ -37,6 +37,10 @@ const routeName = route.name;
 const router = useRouter();
 const api = computed(() => props.api ?? http.query);
 const sorts = ['id', '-id', 'age', '-age', 'mainDiagnosis', '-mainDiagnosis', 'lastBoardDecision', '-lastBoardDecision'];
+const rows = ref<PatientDirectoryEntry[]>([]);
+const hits = ref<PatientDirectoryEntry[]>([]);
+// Only MTB entries carry cohorts; RD never gets the column.
+const withCohorts = computed(() => rows.value.some((row) => !!row.cohorts) || hits.value.some((hit) => !!hit.cohorts));
 const columns = computed(() => [
     {
         key: 'id',
@@ -58,6 +62,11 @@ const columns = computed(() => [
         label: 'Vitalstatus',
         sortable: false,
     },
+    ...(withCohorts.value ? [{
+        key: 'cohorts',
+        label: 'Kohorten',
+        sortable: false,
+    }] : []),
     {
         key: 'mainDiagnosis',
         label: props.useCase === 'rd' ? 'Diagnose' : 'Hauptdiagnose',
@@ -84,7 +93,10 @@ const sort = computed(() => typeof route.query.sort === 'string' && sorts.includ
 const pageSize = 25;
 // One column template for the lookup hits and the list, so both grids line up. The code column fits a
 // six-character code and is capped for rows that fall back to the full pseudonym; the diagnosis takes the rest.
-const gridColumns = 'xl:grid-cols-[fit-content(21rem)_4rem_5.5rem_5.5rem_minmax(10rem,1fr)_max-content_max-content]';
+// Tailwind only sees complete literals, so the cohort variant is a second full class name.
+const gridColumns = computed(() => (withCohorts.value ?
+    'xl:grid-cols-[fit-content(21rem)_4rem_5.5rem_5.5rem_minmax(8rem,14rem)_minmax(10rem,1fr)_max-content_max-content]' :
+    'xl:grid-cols-[fit-content(21rem)_4rem_5.5rem_5.5rem_minmax(10rem,1fr)_max-content_max-content]'));
 const dayChoices = ['7', '14', '30', '90', '365', 'all'];
 const storageKey = `dip.directory.${props.useCase}.days`;
 function storedDays() {
@@ -154,12 +166,10 @@ const queryId = computed(() => store.sessions[props.useCase]?.queryId);
 const denied = ref(false);
 const noPermission = computed(() => !props.hasPermission || denied.value);
 const empty = computed(() => store.sessions[props.useCase] === null);
-const rows = ref<PatientDirectoryEntry[]>([]);
 const total = ref(0);
 const loading = ref(true);
 const listError = ref(false);
 const input = ref('');
-const hits = ref<PatientDirectoryEntry[]>([]);
 const hitCount = ref(0);
 const hitText = computed(() => hitCount.value > 10 ? 'Mehr als 10 Treffer' : `${hits.value.length} Treffer`);
 const miss = ref(false);
@@ -637,6 +647,7 @@ onBeforeUnmount(() => {
                                 :key="match.id"
                                 :match="match"
                                 :return-to="returnTo"
+                                :with-cohorts="withCohorts"
                             >
                                 <template #open>
                                     <VCButton
@@ -837,6 +848,7 @@ onBeforeUnmount(() => {
                             :key="match.id"
                             :match="match"
                             :return-to="returnTo"
+                            :with-cohorts="withCohorts"
                         >
                             <template #open>
                                 <VCButton

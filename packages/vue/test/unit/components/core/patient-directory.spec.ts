@@ -1058,6 +1058,92 @@ describe('patient directory filters', () => {
     });
 });
 
+describe('patient directory cohorts', () => {
+    const withCohorts: PatientDirectoryEntry = {
+        ...patient,
+        id: 'PSN-COHORT',
+        cohorts: {
+            source: {
+                code: 'msk-impact-2017', 
+                display: 'MSK-IMPACT 2017 (Zehir et al. 2017)', 
+                system: 'dnpm-dip/cohort', 
+            },
+            memberships: [
+                {
+                    code: 'msk-impact-2017', 
+                    display: 'MSK-IMPACT 2017 (Zehir et al. 2017)', 
+                    system: 'dnpm-dip/cohort', 
+                },
+                {
+                    code: 'msk-chord-2024', 
+                    display: 'MSK-CHORD (Jee et al. 2024)', 
+                    system: 'dnpm-dip/cohort', 
+                },
+            ],
+        },
+    };
+    const headers = (wrapper: Awaited<ReturnType<typeof setup>>['wrapper']) => wrapper
+        .get('[aria-label="Patienten des Standorts"]')
+        .findAll('[role="columnheader"]')
+        .map((header) => header.text());
+    const grid = (wrapper: Awaited<ReturnType<typeof setup>>['wrapper']) => wrapper
+        .get('[aria-label="Patienten des Standorts"]')
+        .classes()
+        .find((name) => name.startsWith('xl:grid-cols-'));
+
+    it('adds a cohort column after the vital status when entries carry cohorts', async () => {
+        const { wrapper } = await setup({ handlers: { 'GET /mtb/queries/:id/patient-directory': () => ({ entries: [withCohorts, patient], size: 2 }) } });
+
+        await flushPromises();
+
+        expect(headers(wrapper)).toEqual(['Kurzkennung', 'Alter', 'Geschlecht', 'Vitalstatus', 'Kohorten', 'Hauptdiagnose', 'Letzter Beschluss', 'Aktionen']);
+        expect(grid(wrapper)).toContain('minmax(8rem,14rem)');
+
+        const [first, second] = wrapper.findAllComponents(DPatientDirectoryRow);
+        const cell = first!.get('[data-cohorts]');
+
+        expect(first!.findAll('[role="cell"]')).toHaveLength(8);
+        expect(cell.text()).toBe('MSK-IMPACT 2017 (Zehir et al. 2017)+1');
+        expect(cell.attributes('aria-label')).toBe('Quell-Kohorte MSK-IMPACT 2017 (Zehir et al. 2017); Kohorten: MSK-IMPACT 2017 (Zehir et al. 2017), MSK-CHORD (Jee et al. 2024)');
+        expect(first!.findAll('p')[1]!.attributes('title')).toContain('MSK-IMPACT 2017 (Zehir et al. 2017)');
+        expect(second!.get('[data-cohorts]').attributes('aria-label')).toBe('keine Kohorte');
+    });
+
+    it('keeps one column template for hits and list when entries carry cohorts', async () => {
+        const { wrapper } = await setup({
+            handlers: {
+                'GET /mtb/queries/:id/patient-directory': () => ({ entries: [withCohorts], size: 1 }),
+                'POST /mtb/queries/:id/patient-directory:lookup': () => ({ entries: [withCohorts], size: 1 }),
+            },
+        });
+
+        await flushPromises();
+        await wrapper.get('input').setValue('PSN-COHORT');
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+
+        const grids = wrapper.findAll('[role="table"]').map((table) => table.classes().find((name) => name.startsWith('xl:grid-cols-')));
+
+        expect(grids).toHaveLength(2);
+        expect(grids[0]).toBe(grids[1]);
+        expect(grids[0]).toContain('minmax(8rem,14rem)');
+    });
+
+    it.each(['mtb', 'rd'])('renders no cohort column when %s entries carry no cohorts', async (useCase) => {
+        const { wrapper } = await setup({ useCase, handlers: { [`GET /${useCase}/queries/:id/patient-directory`]: () => ({ entries: [patient], size: 1 }) } });
+
+        await flushPromises();
+
+        expect(headers(wrapper)).not.toContain('Kohorten');
+        expect(grid(wrapper)).toBe('xl:grid-cols-[fit-content(21rem)_4rem_5.5rem_5.5rem_minmax(10rem,1fr)_max-content_max-content]');
+
+        const row = wrapper.findComponent(DPatientDirectoryRow);
+
+        expect(row.find('[data-cohorts]').exists()).toBe(false);
+        expect(row.findAll('[role="cell"]')).toHaveLength(7);
+    });
+});
+
 describe('patient directory row', () => {
     it.each([
         [false, 'Kurzkennung 5 5 S C M N', '55SCMN'],

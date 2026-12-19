@@ -10,11 +10,12 @@ import {
     defineComponent,
 } from 'vue';
 import type { QuerySession } from '../../../../../domains';
+import MQuerySummaryCohorts from '../../../../../components/core/query-summary/MQuerySummaryCohorts.vue';
 import MQuerySummaryDemographics
     from '../../../../../components/core/query-summary/MQuerySummaryDemographics.vue';
 
 export default defineComponent({
-    components: { MQuerySummaryDemographics },
+    components: { MQuerySummaryCohorts, MQuerySummaryDemographics },
     props: {
         entity: {
             type: Object as PropType<QuerySession>,
@@ -24,5 +25,8 @@ export default defineComponent({
 });
 </script>
 <template>
-    <MQuerySummaryDemographics :query-id="entity.id" />
+    <div>
+        <MQuerySummaryDemographics :query-id="entity.id" />
+        <MQuerySummaryCohorts :query-id="entity.id" />
+    </div>
 </template>

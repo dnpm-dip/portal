@@ -1,6 +1,7 @@
 <script lang="ts">
 import { shortId } from '@dnpm-dip/kit';
 import {
+    DFact,
     DPseudonymDisclosure,
     DSimilarityEntryButton,
     getPatientDirectoryFrom,
@@ -27,13 +28,16 @@ import {
     useRoute,
 } from '#app';
 import { injectHTTPClient } from '../../../../core/http-client';
+import MCohortChips from '../../../../components/core/MCohortChips.vue';
 import MPatientRecordSummary from '../../../../components/core/MPatientRecordSummary.vue';
 import type { PatientRecord, QuerySession } from '../../../../domains';
 
 export default defineComponent({
     components: {
+        DFact,
         DPseudonymDisclosure,
         DSimilarityEntryButton,
+        MCohortChips,
         MPatientRecordSummary,
         VCButton, 
         VCIcon, 
@@ -166,6 +170,27 @@ export default defineComponent({
                     >{{ shortId(record.patient.id) }}</span>
                 </h1>
                 <MPatientRecordSummary :record="record" />
+                <div
+                    v-if="record.cohorts"
+                    class="mt-2 flex flex-wrap gap-x-6 gap-y-2"
+                    data-record-cohorts
+                >
+                    <DFact
+                        label="Quell-Kohorte"
+                        icon="fa6-solid:database"
+                    >
+                        <MCohortChips :items="[record.cohorts.source]" />
+                    </DFact>
+                    <DFact
+                        label="Kohorten"
+                        icon="fa6-solid:layer-group"
+                    >
+                        <MCohortChips
+                            :items="record.cohorts.memberships"
+                            :source="record.cohorts.source"
+                        />
+                    </DFact>
+                </div>
                 <DPseudonymDisclosure :pseudonym="record.patient.id" />
             </div>
             <div class="flex basis-full flex-wrap items-center gap-2 sm:basis-auto sm:ms-auto">

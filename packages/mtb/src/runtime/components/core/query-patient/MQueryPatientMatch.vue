@@ -18,12 +18,14 @@ import {
 } from 'vue';
 import type { PatientMatch } from '../../../domains';
 import { injectHTTPClient } from '../../../core/http-client';
+import MCohortChips from '../MCohortChips.vue';
 import MQueryCriteriaSummary from '../query-criteria/MQueryCriteriaSummary.vue';
 
 export default defineComponent({
     components: {
         DFact,
         DSimilarityEntryButton,
+        MCohortChips,
         MQueryCriteriaSummary,
         VCButton,
         VCIcon,
@@ -117,6 +119,16 @@ export default defineComponent({
                     >
                         {{ entity.vitalStatus.display }}
                     </span>
+                </DFact>
+                <DFact
+                    v-if="entity.cohorts"
+                    label="Kohorten"
+                    icon="fa6-solid:layer-group"
+                >
+                    <MCohortChips
+                        :items="entity.cohorts.memberships"
+                        :source="entity.cohorts.source"
+                    />
                 </DFact>
             </div>
 

@@ -22,7 +22,19 @@ export type SystemReference = {
     type?: string
 };
 
-export type PatientMatch = PatientMatchBase<QueryCriteria>;
+/**
+ * Cohort (study or paper) membership of a record. `memberships` includes `source`.
+ *
+ * @see https://github.com/dnpm-dip/mtb-model — CohortMembership
+ */
+export type CohortMembership = {
+    source: Coding,
+    memberships: Coding[]
+};
+
+export type PatientMatch = PatientMatchBase<QueryCriteria> & {
+    cohorts?: CohortMembership
+};
 
 export type NGSReportSNV = {
     id: string,
@@ -548,5 +560,6 @@ export type PatientRecord = {
     claimResponses?: ClaimResponse[],
     followUps?: FollowUp[],
     systemicTherapies?: History<SystemicTherapy>[],
-    responses?: Response[]
+    responses?: Response[],
+    cohorts?: CohortMembership
 };

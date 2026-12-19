@@ -8,10 +8,12 @@ import type { KMSurvivalReport } from '@dnpm-dip/vue';
 import type {
     PatientRecord,
     QueryCoarseTherapyResponse,
+    QueryCohortFilter,
     QueryDiagnosisFilter,
     QueryGeneAlterationCriteria,
     QueryGeneAlterationInfo,
     QuerySession,
+    QuerySummaryCohorts,
     QuerySummaryGeneAlterationDistribution,
     QuerySummaryMedication,
     QuerySummaryTumorDiagnostics,
@@ -93,6 +95,30 @@ describe('mtb QueryAPI', () => {
         expect(client.requests[0]?.url).toContain('/mtb/queries/q-1/survival-statistics?type=os&grouping=by-therapy');
     });
 
+    it('should append the committed filters to the survival-statistics query string', async () => {
+        const report : KMSurvivalReport = {
+            data: [],
+            grouping: { code: 'none' },
+            survivalType: { code: 'OS' },
+        };
+
+        const { client, moduleClient } = createModuleClient({ 'GET /mtb/queries/:id/survival-statistics': () => report });
+
+        await moduleClient.query.getKaplanMeierStatistics('q-1', 'OS', 'none', { 'cohort[code]': 'msk-impact-2017|dnpm-dip/cohort' });
+
+        expect(decodeURIComponent(client.requests[0]?.url ?? '')).toContain(
+            '/mtb/queries/q-1/survival-statistics?type=OS&grouping=none&cohort[code]=msk-impact-2017|dnpm-dip/cohort',
+        );
+    });
+
+    it('should submit a local query without criteria', async () => {
+        const { client, moduleClient } = createModuleClient({ 'POST /mtb/queries': () => querySession });
+
+        await moduleClient.query.submit({ mode: { code: 'local' } });
+
+        expect(client.requests[0]?.body).toEqual({ mode: { code: 'local' } });
+    });
+
     it('should read a single query session', async () => {
         const { client, moduleClient } = createModuleClient({ 'GET /mtb/queries/:id': () => querySession });
 
@@ -134,6 +160,24 @@ describe('mtb QueryAPI', () => {
         await moduleClient.query.getDiagnosisFilter('q-1');
 
         expect(client.requests[0]?.url).toContain('/mtb/queries/q-1/filters/diagnosis');
+    });
+
+    it('should address the cohort filter endpoint', async () => {
+        const filter : QueryCohortFilter = {
+            code: [{
+                code: 'msk-impact-2017', 
+                display: 'MSK-IMPACT 2017', 
+                system: 'dnpm-dip/cohort', 
+            }], 
+        };
+
+        const { client, moduleClient } = createModuleClient({ 'GET /mtb/queries/:id/filters/cohort': () => filter });
+
+        const response = await moduleClient.query.getCohortFilter('q-1');
+
+        expect(client.requests[0]?.method).toBe('GET');
+        expect(client.requests[0]?.url).toContain('/mtb/queries/q-1/filters/cohort');
+        expect(response.code?.map((coding) => coding.code)).toEqual(['msk-impact-2017']);
     });
 
     it('should address the implemented therapy filter endpoint', async () => {
@@ -379,6 +423,54 @@ describe('mtb QueryAPI', () => {
 
         expect(client.requests[0]?.url).toContain('/mtb/queries/q-1/demographics');
         expect(decodeURIComponent(client.requests[0]?.url ?? '')).toContain('diagnosis[code]=C25&diagnosis[code]=C50');
+    });
+});
+
+describe('mtb QueryAPI cohorts', () => {
+    const summary : QuerySummaryCohorts = {
+        patientCount: 2,
+        sourceCohortDistribution: {
+            total: 2,
+            elements: [{ key: { code: 'msk-impact-2017', system: 'dnpm-dip/cohort' }, value: { count: 2, percent: 100 } }],
+        },
+        cohortDistribution: {
+            total: 2,
+            elements: [
+                { key: { code: 'msk-impact-2017', system: 'dnpm-dip/cohort' }, value: { count: 2, percent: 100 } },
+                { key: { code: 'msk-chord-2024', system: 'dnpm-dip/cohort' }, value: { count: 1, percent: 50 } },
+            ],
+        },
+    };
+
+    it('should address the cohorts endpoint with the same filter query string as the other summaries', async () => {
+        const demographics : QuerySummaryDemographics = {
+            siteDistribution: { total: 0, elements: [] },
+            genderDistribution: { total: 0, elements: [] },
+            ageDistribution: { total: 0, elements: [] },
+        };
+        const { client, moduleClient } = createModuleClient({
+            'GET /mtb/queries/:id/cohorts': () => summary,
+            'GET /mtb/queries/:id/demographics': () => demographics,
+        });
+        const filters = { 'cohort[code]': 'msk-chord-2024', 'diagnosis[code]': 'C25' };
+
+        await moduleClient.query.getCohorts('q-1', filters);
+        await moduleClient.query.getDemographics('q-1', filters);
+
+        const [cohortsURL, demographicsURL] = client.requests.map((request) => new URL(request.url));
+
+        expect(cohortsURL!.pathname).toContain('/mtb/queries/q-1/cohorts');
+        expect(cohortsURL!.search).toBe(demographicsURL!.search);
+        expect(decodeURIComponent(cohortsURL!.search)).toBe('?cohort[code]=msk-chord-2024&diagnosis[code]=C25');
+    });
+
+    it('should omit the cohorts query string without filters', async () => {
+        const { client, moduleClient } = createModuleClient({ 'GET /mtb/queries/:id/cohorts': () => summary });
+
+        const response = await moduleClient.query.getCohorts('q-1');
+
+        expect(client.requests[0]?.url).not.toContain('?');
+        expect(response.patientCount).toBe(2);
     });
 });
 

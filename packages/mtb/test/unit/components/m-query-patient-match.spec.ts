@@ -9,6 +9,7 @@ import { DSimilarityEntryButton } from '@dnpm-dip/vue';
 import { VCButton } from '@vuecs/button';
 import { fakeResponse } from '@dnpm-dip/http-kit/testing';
 import MQueryPatientMatch from '../../../src/runtime/components/core/query-patient/MQueryPatientMatch.vue';
+import type { PatientMatch } from '../../../src/runtime/domains';
 import { mountModuleComponent } from '../../utils';
 import config from '@similarity-fixtures/mtb-config.json';
 
@@ -67,5 +68,57 @@ describe('MQueryPatientMatch', () => {
         await flushPromises();
 
         expect(wrapper.text()).not.toContain('Ähnliche Patienten');
+    });
+
+    it('should show the cohorts as chips with the source cohort first and marked', async () => {
+        const entity : PatientMatch = {
+            id: 'MTB-Q1',
+            gender: { code: 'female', display: 'Weiblich' },
+            age: { value: 62, unit: 'years' },
+            vitalStatus: { code: 'alive', display: 'Lebend' },
+            cohorts: {
+                source: {
+                    code: 'msk-impact-2017', 
+                    display: 'MSK-IMPACT 2017 (Zehir et al. 2017)', 
+                    system: 'dnpm-dip/cohort', 
+                },
+                memberships: [
+                    {
+                        code: 'msk-chord-2024', 
+                        display: 'MSK-CHORD (Jee et al. 2024)', 
+                        system: 'dnpm-dip/cohort', 
+                    },
+                    {
+                        code: 'msk-impact-2017', 
+                        display: 'MSK-IMPACT 2017 (Zehir et al. 2017)', 
+                        system: 'dnpm-dip/cohort', 
+                    },
+                    { code: 'genie-bpc-2024', system: 'dnpm-dip/cohort' },
+                ],
+            },
+        };
+        const { wrapper } = mountModuleComponent(MQueryPatientMatch, { entity, queryId: 'query-1' }, { 'GET /mtb/similarity/config': () => fakeResponse(404) });
+
+        await flushPromises();
+
+        const chips = wrapper.findAll('[data-cohort-chip]');
+
+        expect(wrapper.text()).toContain('Kohorten');
+        expect(chips.map((chip) => chip.text())).toEqual([
+            'MSK-IMPACT 2017 (Zehir et al. 2017) (Quell-Kohorte)',
+            'MSK-CHORD (Jee et al. 2024)',
+            'genie-bpc-2024',
+        ]);
+        expect(chips[0]!.classes()).toContain('font-semibold');
+        expect(chips[1]!.classes()).not.toContain('font-semibold');
+    });
+
+    it('should show no cohort fact without cohorts', async () => {
+        const { wrapper } = mountEntry(undefined, 404);
+
+        await flushPromises();
+
+        expect(wrapper.findAll('[data-cohort-chip]')).toHaveLength(0);
+        expect(wrapper.text()).not.toContain('Kohorten');
     });
 });

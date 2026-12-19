@@ -25,6 +25,16 @@ export type QuerySummaryTumorDiagnostics = {
     },
 };
 
+/**
+ * Each cohort is counted at most once per patient and every distribution's total is the patient count,
+ * so the percentages of `cohortDistribution` can add up to more than 100.
+ */
+export type QuerySummaryCohorts = {
+    patientCount: number,
+    sourceCohortDistribution: DistributionConceptsCount<Coding>,
+    cohortDistribution: DistributionConceptsCount<Coding>
+};
+
 export type QuerySummaryGeneAlterationDistribution = KeyValueRecord<string, DistributionNested<string>>;
 
 type MedicationRecommendations = {
@@ -95,6 +105,9 @@ export type QueryCriteria = {
 export type QueryDiagnosisFilter = {
     code?: Coding<string>[]
 };
+export type QueryCohortFilter = {
+    code?: Coding<string>[]
+};
 export type QueryTherapyRecommendedFilter = {
     medication?: Coding<string>[][]
 };
@@ -105,7 +118,10 @@ export type QueryTherapyImplementedFilter = {
 export type QuerySessionCreate = {
     mode?: CodeRecord<`${QueryRequestMode}` | QueryRequestMode>,
     sites?: Coding[],
-    criteria: QueryCriteria
+    /**
+     * Omitted for a criteria-less local query, which matches every local patient.
+     */
+    criteria?: QueryCriteria
 };
 
 export type QuerySession = QueryBase<QueryCriteria>;
@@ -171,11 +187,12 @@ export interface IQueryAPI {
     getOne(id: string) : Promise<QuerySession>;
     update(id: string, query?: QuerySessionCreate) : Promise<QuerySession>;
     getDiagnosisFilter(id: string) : Promise<QueryDiagnosisFilter>;
+    getCohortFilter(id: string) : Promise<QueryCohortFilter>;
     getTherapyImplementedFilter(id: string) : Promise<QueryTherapyImplementedFilter>;
     getTherapyRecommendedFilter(id: string) : Promise<QueryTherapyRecommendedFilter>;
     getPatients(id: string, meta?: ResourceCollectionLoadMeta) : Promise<ResourceCollectionResponse<PatientMatch>>;
     getPatientRecord(queryId: string, patientId: string) : Promise<PatientRecord>;
-    getKaplanMeierStatistics(queryId: string, type?: string, grouping?: string) : Promise<KMSurvivalReport>;
+    getKaplanMeierStatistics(queryId: string, type?: string, grouping?: string, filters?: URLQueryRecord) : Promise<KMSurvivalReport>;
     getTherapyResponses(queryId: string, meta?: ResourceCollectionLoadMeta) : Promise<ResourceCollectionResponse<QueryTherapyResponse>>;
     getCoarseTherapyResponses(queryId: string, meta?: ResourceCollectionLoadMeta) : Promise<ResourceCollectionResponse<QueryCoarseTherapyResponse>>;
     getGeneAlterationInfos(queryId: string, meta?: ResourceCollectionLoadMeta) : Promise<ResourceCollectionResponse<QueryGeneAlterationInfo>>;
@@ -186,4 +203,5 @@ export interface IQueryAPI {
     getTumorDiagnostics(queryId: string, query?: URLQueryRecord) : Promise<QuerySummaryTumorDiagnostics>;
     getMedication(queryId: string, query?: URLQueryRecord) : Promise<QuerySummaryMedication>;
     getDemographics(queryId: string, query?: URLQueryRecord) : Promise<QuerySummaryDemographics>;
+    getCohorts(queryId: string, query?: URLQueryRecord) : Promise<QuerySummaryCohorts>;
 }

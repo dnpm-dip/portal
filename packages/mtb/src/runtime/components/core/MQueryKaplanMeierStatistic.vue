@@ -11,7 +11,9 @@ import {
     type KMSurvivalReport,
     QueryEventBusEventName,
     injectQueryEventBus,
+    useQueryFilterStore,
 } from '@dnpm-dip/vue';
+import { VCPlaceholder } from '@vuecs/placeholder';
 import {
     defineComponent,
     onUnmounted,
@@ -22,7 +24,7 @@ import {
 import { injectHTTPClient } from '../../core/http-client';
 
 export default defineComponent({
-    components: { DChartLineKM },
+    components: { DChartLineKM, VCPlaceholder },
     props: {
         queryId: {
             type: String,
@@ -40,6 +42,7 @@ export default defineComponent({
     setup(props) {
         const httpClient = injectHTTPClient();
         const queryEventBus = injectQueryEventBus();
+        const queryFilterStore = useQueryFilterStore();
 
         const type = toRef(props, 'type');
         const grouping = toRef(props, 'grouping');
@@ -47,27 +50,29 @@ export default defineComponent({
         const busy = ref(false);
         const data = ref<KMSurvivalReport | null>(null);
 
-        let resolvePromise : Promise<KMSurvivalReport> | undefined;
+        let pending = false;
         const resolve = async () => {
             if (busy.value) {
-                return Promise.resolve();
-            }
+                pending = true;
 
-            if (resolvePromise) {
-                return resolvePromise;
+                return;
             }
 
             busy.value = true;
 
             try {
-                resolvePromise = httpClient.query.getKaplanMeierStatistics(props.queryId, type.value, grouping.value);
-                data.value = await resolvePromise;
-                resolvePromise = undefined;
+                do {
+                    pending = false;
+                    data.value = await httpClient.query.getKaplanMeierStatistics(
+                        props.queryId,
+                        type.value,
+                        grouping.value,
+                        queryFilterStore.buildURLRecord(),
+                    );
+                } while (pending);
             } finally {
                 busy.value = false;
             }
-
-            return Promise.resolve();
         };
 
         Promise.resolve()
@@ -86,9 +91,11 @@ export default defineComponent({
         });
 
         const removeSessionHandler = queryEventBus.on(QueryEventBusEventName.SESSION_UPDATED, () => resolve());
+        const removeFiltersHandler = queryEventBus.on(QueryEventBusEventName.FILTERS_COMMITED, () => resolve());
 
         onUnmounted(() => {
             removeSessionHandler();
+            removeFiltersHandler();
         });
 
         return {

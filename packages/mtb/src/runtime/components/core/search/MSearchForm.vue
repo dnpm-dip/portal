@@ -269,9 +269,11 @@ export default defineComponent({
         };
 
         const hasCriteria = computed(() => Object.keys(buildCriteria()).length > 0);
+        const allLocalPatients = computed(() => !hasCriteria.value && !props.queryId && mode.value === QueryRequestMode.LOCAL);
+        const canSubmit = computed(() => hasCriteria.value || allLocalPatients.value);
 
         const submit = async () => {
-            if (busy.value || !hasCriteria.value) {
+            if (busy.value || !canSubmit.value) {
                 return;
             }
 
@@ -295,7 +297,7 @@ export default defineComponent({
                     emit('updated', query);
                 } else {
                     query = await apiClient.query.submit({
-                        criteria: payload,
+                        ...(hasCriteria.value ? { criteria: payload } : {}),
                         mode: { code: mode.value },
                     });
 
@@ -346,6 +348,8 @@ export default defineComponent({
 
             busy,
             hasCriteria,
+            allLocalPatients,
+            canSubmit,
 
             expanded,
             toggleExpanded,
@@ -626,6 +630,13 @@ export default defineComponent({
                         :option-default="false"
                     />
                 </div>
+                <p
+                    v-if="allLocalPatients"
+                    class="mb-0 mt-2 text-sm text-fg-muted"
+                >
+                    Ohne Suchkriterien umfasst die lokale Abfrage alle Patienten des eigenen Standorts;
+                    danach lässt sich das Ergebnis z.&nbsp;B. nach Kohorte filtern.
+                </p>
             </div>
 
             <div
@@ -648,7 +659,7 @@ export default defineComponent({
                     type="button"
                     color="primary"
                     class="min-w-36"
-                    :disabled="!hasCriteria"
+                    :disabled="!canSubmit"
                     :loading="busy"
                     @click.prevent="submit()"
                 >
