@@ -141,4 +141,34 @@ describe('AssistantQueryCard', () => {
 
         expect(click.defaultPrevented).toBe(false);
     });
+
+    it('names the cohort total and says that the portal opens the query without the cohort filter', () => {
+        const note = 'Der Abfragebereich öffnet die Abfrage ohne Kohortenfilter; wählen Sie die Kohorte dort im Filter aus.';
+        const { wrapper } = mountCard(createCard({
+            useCase: 'mtb',
+            criteria: [{
+                label: 'Kohortenfilter', 
+                values: ['MSK-CHORD (Jee et al. 2024)'], 
+                operator: 'or', 
+            }],
+            total: 120,
+            totalLabel: 'Patienten dieser Kohorte',
+            note,
+        }));
+
+        expect(wrapper.text()).toContain('Patienten dieser Kohorte');
+        expect(wrapper.text()).not.toContain('Patienten insgesamt');
+        expect(wrapper.text()).toContain('MSK-CHORD (Jee et al. 2024)');
+        expect(wrapper.text()).toContain(note);
+
+        const expired = mountCard(createCard({
+            note, 
+            url: '', 
+            queryId: '', 
+            count: 0, 
+        })).wrapper;
+
+        expect(expired.text()).not.toContain(note);
+    });
 });
+

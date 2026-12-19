@@ -6,7 +6,7 @@
 export type UseCase = 'mtb' | 'rd';
 
 /**
- * `research`: aggregate cohort data only. `care` (Versorgung): additionally single patients of this site,
+ * `research`: aggregate data only. `care` (Versorgung): additionally single patients of this site,
  * for treating staff with the record and directory permissions; needs `assistantCareMode` on the server.
  */
 export type AssistantMode = 'research' | 'care';
@@ -65,10 +65,14 @@ export interface IQueryCard {
     criteria: ICriterionChip[];
     /** Matching patients (MTB) or cases (RD). */
     count: number;
-    /** Denominator: all patients/cases of the use case at this site, if known. */
+    /** Denominator: all patients/cases of the use case at this site (or of the cohort filter, see `totalLabel`), if known. */
     total?: number;
+    /** German label of `total` when it is not the site total, e.g. `Patienten dieser Kohorte`. */
+    totalLabel?: string;
     /** Relative portal link: `/mtb/query/{id}/summary` or `/rd/query/{id}`; empty when `count` is 0. */
     url: string;
+    /** German hint shown with the link, e.g. that the portal opens the query without the cohort filter. */
+    note?: string;
     /** ISO time when the DIP session expires without further access (10 min sliding). */
     expiresAt: string;
 }
@@ -103,8 +107,10 @@ export interface IDistributionCard extends IResultCardBase {
     total: number;
     /** At most 20 rows, sorted by count descending (age bins: ascending). */
     rows: IResultRow[];
-    /** Rest after the top rows, if any were cut. */
+    /** Rest after the top rows, if any were cut; absent when a member can be in several rows (the note then says how many rows were cut). */
     other?: { count: number; percent: number };
+    /** German note, e.g. that a patient can belong to several cohorts. */
+    note?: string;
 }
 
 export interface ITableCard extends IResultCardBase {

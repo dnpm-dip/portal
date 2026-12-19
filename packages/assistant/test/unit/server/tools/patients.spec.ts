@@ -159,6 +159,36 @@ describe('find_patient', () => {
         });
     });
 
+    it('names the cohorts of a found patient and adds a Kohorten column to the card', async () => {
+        const impact = {
+            code: 'msk-impact-2017', 
+            display: 'MSK-IMPACT 2017 (Zehir et al. 2017)', 
+            system: 'dnpm-dip/cohort', 
+        };
+        const chord = {
+            code: 'msk-chord-2024', 
+            display: 'MSK-CHORD (Jee et al. 2024)', 
+            system: 'dnpm-dip/cohort', 
+        };
+        const { dip } = directory(() => ({ size: 1, entries: [entry(PSEUDONYM, { cohorts: { source: impact, memberships: [impact, chord] } })] }));
+        const { ctx, emitted } = createToolContext(dip);
+        const result = await createFindPatientTool().run(ctx, { id: GATEWAY_CODE }) as Record<string, any>;
+
+        expect(result.patients[0].cohorts).toEqual({
+            source: 'MSK-IMPACT 2017 (Zehir et al. 2017)',
+            memberships: ['MSK-IMPACT 2017 (Zehir et al. 2017)', 'MSK-CHORD (Jee et al. 2024)'],
+        });
+        expect((ctx.state.patients?.p1?.facts as any).directory.cohorts).toEqual(result.patients[0].cohorts);
+        expect(emitted[0]).toMatchObject({
+            type: 'result',
+            card: {
+                columns: ['Kürzel', 'Geschlecht', 'Alter', 'Hauptdiagnose', 'Letzter Beschluss', 'Kohorten'],
+                rows: [[GATEWAY_CODE, 'Männlich', 42, 'Niere (C64)', '2026-01-31', 'MSK-IMPACT 2017 (Zehir et al. 2017) (Quelle), MSK-CHORD (Jee et al. 2024)']],
+            },
+        });
+        expect(JSON.stringify([result, emitted])).not.toContain('dnpm-dip/cohort');
+    });
+
     it('marks every patient of a shared code ambiguous, so none can be read before the user chose', async () => {
         const { dip, calls } = createFakeDip(({ method, path }) => {
             if (path.endsWith('queries')) {
@@ -657,6 +687,45 @@ describe('find_similar_patients', () => {
         }]);
         expect(JSON.stringify([result, emitted])).not.toContain('other-1');
         expect(ctx.state.patients.p2?.id).toBe('other-1');
+    });
+
+    it('shows the cohorts of similar patients when the search returns them', async () => {
+        const chord = { code: 'msk-chord-2024', display: 'MSK-CHORD (Jee et al. 2024)' };
+        const { dip } = createFakeDip(() => ({
+            results: [
+                {
+                    patientId: 'other-1', 
+                    rank: 1, 
+                    label: 'HIGH', 
+                    S: 0.7, 
+                    summary: { mainDiagnosis: { code: 'C34.3', display: 'Lunge' }, cohorts: { source: chord, memberships: [chord] } },
+                },
+                {
+                    patientId: 'other-2', 
+                    rank: 2, 
+                    label: 'LOW', 
+                    S: 0.2, 
+                    summary: { mainDiagnosis: { code: 'C64', display: 'Niere' } },
+                },
+            ],
+        }));
+        const { ctx, emitted } = createToolContext(dip);
+
+        ctx.state.patients = {
+            p1: {
+                handle: 'p1', 
+                id: PSEUDONYM, 
+                shortId: '2DZWYQ', 
+            }, 
+        };
+        ctx.state.nextPatient = 2;
+
+        const result = await createSimilarPatientsTool().run(ctx, { patient: 'p1' }) as Record<string, any>;
+
+        expect(result.patients[0].cohorts).toEqual({ source: 'MSK-CHORD (Jee et al. 2024)', memberships: ['MSK-CHORD (Jee et al. 2024)'] });
+        expect(result.patients[1]).not.toHaveProperty('cohorts');
+        expect((emitted[0] as any).card.columns.at(-1)).toBe('Kohorten');
+        expect((emitted[0] as any).card.rows.map((row: unknown[]) => row.at(-1))).toEqual(['MSK-CHORD (Jee et al. 2024) (Quelle)', '']);
     });
 
     it('explains warnings with their items and leaves out missing match parts', async () => {

@@ -136,6 +136,21 @@ describe('population statement', () => {
             .toBe('Medikation A UND B (empfohlen und verabreicht): 1 von 100 Patienten');
     });
 
+    it('states the cohort filter and what the total refers to', () => {
+        const chord = { code: 'msk-chord-2024', display: 'MSK-CHORD (Jee et al. 2024)' };
+        const tmb = { code: 'tmb-mskcc-2018', display: 'TMB ICI MSK (Samstein et al. 2019)' };
+        const c34 = { diagnoses: [{ code: 'C34', display: 'Lunge' }] };
+
+        expect(populationStatement('mtb', {}, 120, 301, [chord])).toBe('Alle Patienten des Standorts, gefiltert nach Kohorte: MSK-CHORD (Jee et al. 2024): 120 von 301 Patienten');
+        expect(populationStatement('mtb', c34, 6, 30, [tmb])).toBe('Diagnose C34 (inkl. Unterkodes), gefiltert nach Kohorte: TMB ICI MSK (Samstein et al. 2019): 6 von 30 Patienten dieser Kohorte');
+        expect(populationStatement('mtb', c34, 20, undefined, [chord, tmb])).toBe([
+            'Diagnose C34 (inkl. Unterkodes), gefiltert nach Kohorten: MSK-CHORD (Jee et al. 2024) ODER TMB ICI MSK (Samstein et al. 2019):',
+            '20 Patienten (Gesamtzahl dieser Kohorten unbekannt)',
+        ].join(' '));
+        expect(populationStatement('mtb', {}, 120, undefined, [chord])).toContain('120 Patienten (Standortgesamtzahl unbekannt)');
+        expect(populationStatement('mtb', {}, 301, 301)).toBe('Alle Patienten des Standorts: 301 von 301 Patienten');
+    });
+
     it('joins RD variants with ODER and qualifies expanding diagnosis systems', () => {
         expect(populationStatement('rd', {
             diagnoses: [{

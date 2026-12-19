@@ -6,9 +6,13 @@ import {
     vi, 
 } from 'vitest';
 import { z } from 'zod';
+import cohortFilter from '../../../fixtures/mtb/filters-cohort.json';
+import { resetQueryCaches } from '../../../../src/runtime/server/dip/queries';
+import { DipError } from '../../../../src/runtime/server/errors';
 import { createTools } from '../../../../src/runtime/server/tools';
 import { getViewSchema, rdCriteriaSchema, runQuerySchema } from '../../../../src/runtime/server/tools/schemas';
 import { createToolContext } from './context';
+import { createFakeDip } from './fake';
 
 describe('tool contracts', () => {
     it('creates five tools with strict schemas convertible to JSON Schema', () => {
@@ -47,6 +51,8 @@ describe('tool contracts', () => {
         }
 
         expect(care.find((tool) => tool.name === 'cannot_answer')?.answer?.({ reason: '' })).not.toContain('aggregierten');
+        expect(createTools().find((tool) => tool.name === 'cannot_answer')?.answer?.({ reason: '' }))
+            .toBe('Diese Frage kann ich mit den aggregierten Daten dieses Standorts nicht beantworten.');
     });
 
     it('points describe_data to care mode only where the site offers it', async () => {
@@ -117,5 +123,80 @@ describe('tool contracts', () => {
 
         expect(schema.properties.criteria.anyOf).toHaveLength(2);
         expect(schema.properties.criteria).not.toHaveProperty('default');
+    });
+
+    it('lets run_query take cohorts beside the criteria and get_view the cohorts view', () => {
+        const schema = z.toJSONSchema(runQuerySchema) as any;
+
+        expect(schema.properties.cohorts.description).toContain('result filter');
+        expect(schema.required).toEqual(['criteria']);
+        expect(getViewSchema.safeParse({
+            handle: 'q1', 
+            view: 'cohorts', 
+            part: 'source', 
+        }).success).toBe(true);
+    });
+});
+
+describe('describe_data cohorts', () => {
+    const describeData = () => createTools().find((item) => item.name === 'describe_data')!;
+
+    it('lists the cohorts of the site sorted by code, from a local query without criteria that it deletes', async () => {
+        resetQueryCaches();
+
+        const { dip, calls } = createFakeDip((call) => {
+            if (call.method === 'POST') {
+                return { id: 'all' };
+            }
+
+            return call.method === 'GET' ? cohortFilter.response.body : undefined;
+        });
+        const { ctx } = createToolContext(dip);
+        const result = await describeData().run(ctx, {}) as Record<string, any>;
+
+        expect(calls.map((call) => [call.method, call.path, call.body])).toEqual([
+            ['POST', 'mtb/queries', { mode: { code: 'local' } }],
+            ['GET', 'mtb/queries/all/filters/cohort', undefined],
+            ['DELETE', 'mtb/queries/all', undefined],
+        ]);
+        expect(result.cohorts).toEqual([
+            { code: 'msk-chord-2024', display: 'MSK-CHORD (Jee et al. 2024)' },
+            { code: 'msk-impact-2017', display: 'MSK-IMPACT 2017 (Zehir et al. 2017)' },
+            { code: 'tmb-mskcc-2018', display: 'TMB ICI MSK (Samstein et al. 2019)' },
+        ]);
+        expect(result.cohortFilter).toContain('not a criterion but a result filter');
+        expect(result.cohortFilter).toContain('source cohort is the study whose data built the record');
+        expect(result.views).toContain('cohorts counts patients per cohort');
+
+        await describeData().run(ctx, {});
+        expect(calls).toHaveLength(3);
+    });
+
+    it('says when the cohorts cannot be listed, and asks nothing for RD', async () => {
+        resetQueryCaches();
+
+        const { dip, calls } = createFakeDip((call) => {
+            if (call.method === 'POST') {
+                return { id: 'all' };
+            }
+
+            if (call.method === 'GET') {
+                throw new DipError(500, 'scala.MatchError');
+            }
+
+            return undefined;
+        });
+        const mtb = await describeData().run(createToolContext(dip).ctx, {}) as Record<string, any>;
+
+        expect(mtb.cohorts).toMatch(/^unavailable/);
+        expect(calls.some((call) => call.method === 'DELETE')).toBe(true);
+
+        calls.length = 0;
+
+        const rd = await describeData().run(createToolContext(dip, 'rd').ctx, {}) as Record<string, any>;
+
+        expect(calls).toHaveLength(0);
+        expect(rd).not.toHaveProperty('cohorts');
+        expect(rd.limitations).toContain('RD records have no cohorts');
     });
 });

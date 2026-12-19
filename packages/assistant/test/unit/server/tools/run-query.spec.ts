@@ -5,13 +5,14 @@ import {
     expect, 
     it, 
 } from 'vitest';
+import cohortFilter from '../../../fixtures/mtb/filters-cohort.json';
 import diagnosis from '../../../fixtures/mtb/query-a-diagnosis-C34.json';
 import geneDiagnosis from '../../../fixtures/mtb/query-b-C34-KRAS-SNV.json';
 import rdQuery from '../../../fixtures/rd/c-hpo-and-gene.json';
 import rdDiagnosis from '../../../fixtures/rd/d-diagnosis-marfan.json';
 import { CATALOG_URIS } from '../../../../src/runtime/server/catalog/constants';
 import { resetCatalogCache } from '../../../../src/runtime/server/catalog';
-import { resetQueryCaches } from '../../../../src/runtime/server/dip/queries';
+import { getCachedSiteTotal, resetQueryCaches } from '../../../../src/runtime/server/dip/queries';
 import { DipError, ToolError } from '../../../../src/runtime/server/errors';
 import { createRunQueryTool } from '../../../../src/runtime/server/tools/run-query';
 import { mtbCriteriaSchema, rdCriteriaSchema, runQuerySchema } from '../../../../src/runtime/server/tools/schemas';
@@ -350,5 +351,206 @@ describe('run_query', () => {
         await expect(createRunQueryTool().run(ctx, misspelt.data!)).rejects.toThrow('criteria: Unrecognized key: "diagnosis"');
         await expect(createRunQueryTool().run(ctx, operator.data!)).rejects.toThrow('criteria.genes.operator:');
         await expect(createRunQueryTool().run(ctx, { criteria: { hpo: ['HP:0001166'] } })).rejects.toThrow('criteria: Unrecognized key: "hpo"');
+    });
+});
+
+/** Patient counts of the cohort test gateway by `cohort[code]` value, for all patients and for C34. */
+const ALL_SIZES: Record<string, number> = {
+    '': 301,
+    'msk-chord-2024': 120,
+    'tmb-mskcc-2018': 30,
+    'msk-chord-2024,tmb-mskcc-2018': 142,
+};
+const C34_SIZES: Record<string, number> = {
+    '': 41,
+    'msk-chord-2024': 18,
+    'tmb-mskcc-2018': 5,
+    'msk-chord-2024,tmb-mskcc-2018': 20,
+};
+
+/** Queries without criteria are `all-N`, with criteria `c34-N`; counts follow the `cohort[code]` parameter. */
+function cohortFake(options: { filterStatus?: number } = {}) {
+    let submitted = 0;
+
+    return createFakeDip((call) => {
+        if (call.path === 'coding/codesystems') {
+            return catalogFixture(call.path, call.options.query?.uri as string | undefined);
+        }
+
+        if (call.method === 'POST' && call.path === 'mtb/queries') {
+            submitted += 1;
+
+            return (call.body as { criteria?: unknown }).criteria === undefined ?
+                { id: `all-${submitted}`, expiresAfter: 600 } :
+                { ...diagnosis.response.body, id: `c34-${submitted}` };
+        }
+
+        if (call.method === 'GET' && call.path.endsWith('/filters/cohort')) {
+            if (options.filterStatus) {
+                throw new DipError(options.filterStatus, 'scala.MatchError');
+            }
+
+            return cohortFilter.response.body;
+        }
+
+        if (call.method === 'GET' && call.path.endsWith('/patient-matches')) {
+            const filter = String(call.options.query?.['cohort[code]'] ?? '').split(',').sort().join(',');
+
+            return { size: (call.path.includes('/c34-') ? C34_SIZES : ALL_SIZES)[filter], entries: [] };
+        }
+
+        if (call.method === 'DELETE') {
+            return {};
+        }
+
+        throw new Error(`Unexpected ${call.method} ${call.path}`);
+    });
+}
+
+describe('run_query with cohorts', () => {
+    beforeEach(() => {
+        resetCatalogCache();
+        resetQueryCaches();
+    });
+
+    it('accepts up to 20 slug codes as a nullable top-level filter beside the criteria', () => {
+        const parse = (cohorts: unknown) => runQuerySchema.safeParse({ criteria: {}, cohorts });
+
+        expect(parse(['msk-chord-2024', 'drup-nature-2026']).success).toBe(true);
+        expect(parse(null).success).toBe(true);
+        expect(runQuerySchema.safeParse({ criteria: { diagnoses: ['C34'] } }).success).toBe(true);
+        expect(parse(['MSK-CHORD']).success).toBe(false);
+        expect(parse(['msk chord']).success).toBe(false);
+        expect(parse(['msk-chord-2024,tmb-mskcc-2018']).success).toBe(false);
+        expect(parse(['msk--chord']).success).toBe(false);
+        expect(parse(Array.from({ length: 21 }, (_, index) => `c${index}`)).success).toBe(false);
+        expect(parse(['MSK-CHORD']).error?.issues[0]?.message).toContain('describe_data');
+    });
+
+    it('filters the count and puts it in relation to all patients of the cohorts', async () => {
+        const { dip, calls } = cohortFake();
+        const { ctx, emitted } = createToolContext(dip);
+        const result = await createRunQueryTool().run(ctx, {
+            criteria: { diagnoses: ['C34'] },
+            cohorts: ['tmb-mskcc-2018', 'msk-chord-2024', 'msk-chord-2024'],
+        }) as any;
+        const counts = calls.filter((call) => call.path.endsWith('/patient-matches'));
+
+        expect(counts.map((call) => [call.path, call.options.query])).toEqual([
+            ['mtb/queries/c34-2/patient-matches', { limit: 0, 'cohort[code]': 'tmb-mskcc-2018,msk-chord-2024' }],
+            ['mtb/queries/all-3/patient-matches', { limit: 0, 'cohort[code]': 'tmb-mskcc-2018,msk-chord-2024' }],
+        ]);
+        expect(result).toMatchObject({
+            handle: 'q1',
+            count: 20,
+            total: 142,
+            cohorts: [
+                { code: 'tmb-mskcc-2018', display: 'TMB ICI MSK (Samstein et al. 2019)' },
+                { code: 'msk-chord-2024', display: 'MSK-CHORD (Jee et al. 2024)' },
+            ],
+        });
+        expect(result.percent).toBeCloseTo(20 / 142 * 100);
+        expect(result.note).toContain('total is the number of patients in these cohorts');
+        expect(result.statement).toBe('Diagnose C34 (inkl. Unterkodes), gefiltert nach Kohorten: TMB ICI MSK (Samstein et al. 2019) ODER MSK-CHORD (Jee et al. 2024): 20 von 142 Patienten dieser Kohorten');
+        expect(ctx.state.queries.q1).toMatchObject({
+            cohorts: ['tmb-mskcc-2018', 'msk-chord-2024'], 
+            count: 20, 
+            total: 142, 
+        });
+        expect(emitted[0]).toMatchObject({
+            type: 'query',
+            card: {
+                count: 20,
+                total: 142,
+                totalLabel: 'Patienten dieser Kohorten',
+                note: expect.stringContaining('ohne Kohortenfilter'),
+                url: '/mtb/query/c34-2/summary',
+            },
+        });
+        expect((emitted[0] as any).card.criteria).toContainEqual({
+            label: 'Kohortenfilter',
+            operator: 'or',
+            values: ['TMB ICI MSK (Samstein et al. 2019)', 'MSK-CHORD (Jee et al. 2024)'],
+        });
+        expect(getCachedSiteTotal('mtb', ['msk-chord-2024', 'tmb-mskcc-2018'])).toBe(142);
+        expect(getCachedSiteTotal('mtb')).toBeUndefined();
+    });
+
+    it('counts all patients of a cohort without criteria, against the site total', async () => {
+        const { dip, calls } = cohortFake();
+        const { ctx, emitted } = createToolContext(dip);
+        const result = await createRunQueryTool().run(ctx, { criteria: {}, cohorts: ['msk-chord-2024'] }) as any;
+        const posts = calls.filter((call) => call.method === 'POST');
+
+        expect(posts.map((call) => call.body)).toEqual([
+            { mode: { code: 'local' } },
+            { mode: { code: 'local' } },
+            { mode: { code: 'local' } },
+        ]);
+        expect(calls.find((call) => call.path === 'mtb/queries/all-2/patient-matches')?.options.query).toEqual({ limit: 0, 'cohort[code]': 'msk-chord-2024' });
+        expect(calls.find((call) => call.path === 'mtb/queries/all-3/patient-matches')?.options.query).toEqual({ limit: 0 });
+        expect(result).toMatchObject({
+            count: 120,
+            total: 301,
+            statement: 'Alle Patienten des Standorts, gefiltert nach Kohorte: MSK-CHORD (Jee et al. 2024): 120 von 301 Patienten',
+        });
+        expect(result.percent).toBeCloseTo(120 / 301 * 100);
+        expect(result.note).toContain('total and percent refer to all patients of the site');
+        expect((emitted[0] as any).card).not.toHaveProperty('totalLabel');
+        expect((emitted[0] as any).card.criteria).toEqual([{
+            label: 'Kohortenfilter', 
+            operator: 'or', 
+            values: ['MSK-CHORD (Jee et al. 2024)'], 
+        }]);
+        expect(ctx.state.queries.q1).toMatchObject({
+            queryId: 'all-2', 
+            criteria: {}, 
+            cohorts: ['msk-chord-2024'], 
+        });
+        expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.path)).toEqual(['mtb/queries/all-1', 'mtb/queries/all-3']);
+    });
+
+    it('still needs a criterion without cohorts, and rejects cohorts in RD', async () => {
+        const { dip, calls } = cohortFake();
+        const { ctx } = createToolContext(dip);
+
+        await expect(createRunQueryTool().run(ctx, { criteria: {}, cohorts: [] })).rejects.toThrow('or give cohorts to count all patients of a cohort');
+        await expect(createRunQueryTool().run(ctx, { criteria: {}, cohorts: null })).rejects.toThrow('At least one non-empty MTB criterion');
+
+        const rd = createToolContext(dip, 'rd');
+
+        await expect(createRunQueryTool().run(rd.ctx, { criteria: { hpo: ['HP:0001166'] }, cohorts: ['msk-chord-2024'] })).rejects.toThrow('Cohorts exist only in MTB data');
+        await expect(createRunQueryTool().run(rd.ctx, { criteria: {}, cohorts: ['msk-chord-2024'] })).rejects.toThrow(ToolError);
+        expect(calls).toHaveLength(0);
+    });
+
+    it('rejects a cohort code the site does not have and lists the site\'s cohorts', async () => {
+        const { dip, calls } = cohortFake();
+        const { ctx } = createToolContext(dip);
+        const run = createRunQueryTool().run(ctx, { criteria: {}, cohorts: ['msk-chord-2024', 'drup-nature-2026'] });
+
+        await expect(run).rejects.toThrow(ToolError);
+        await expect(run).rejects.toThrow('Unknown cohort code "drup-nature-2026". Cohorts at this site: msk-chord-2024 (MSK-CHORD (Jee et al. 2024)), msk-impact-2017 (MSK-IMPACT 2017 (Zehir et al. 2017)), tmb-mskcc-2018 (TMB ICI MSK (Samstein et al. 2019)).');
+        expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+        expect(calls.some((call) => call.path.endsWith('/patient-matches'))).toBe(false);
+        expect(ctx.state.queries).toEqual({});
+    });
+
+    it('explains a backend without cohort support', async () => {
+        const { dip } = cohortFake({ filterStatus: 500 });
+        const { ctx } = createToolContext(dip);
+
+        await expect(createRunQueryTool().run(ctx, { criteria: {}, cohorts: ['msk-chord-2024'] })).rejects.toThrow('may not support cohort filters');
+    });
+
+    it('loads the site cohorts once for several queries', async () => {
+        const { dip, calls } = cohortFake();
+        const { ctx } = createToolContext(dip);
+
+        await createRunQueryTool().run(ctx, { criteria: {}, cohorts: ['msk-chord-2024'] });
+        await createRunQueryTool().run(ctx, { criteria: { diagnoses: ['C34'] }, cohorts: ['msk-chord-2024'] });
+
+        expect(calls.filter((call) => call.path.endsWith('/filters/cohort'))).toHaveLength(1);
+        expect(ctx.state.queries.q2?.statement).toBe('Diagnose C34 (inkl. Unterkodes), gefiltert nach Kohorte: MSK-CHORD (Jee et al. 2024): 18 von 120 Patienten dieser Kohorte');
     });
 });

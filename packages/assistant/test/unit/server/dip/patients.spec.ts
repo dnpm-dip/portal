@@ -160,6 +160,48 @@ describe('summarizeRecord', () => {
         }
     });
 
+    it('names the cohorts of an MTB record by display, after the demographics, without codes or systems', () => {
+        const cohort = (code: string, display?: string) => ({
+            code, 
+            ...(display ? { display } : {}), 
+            system: 'dnpm-dip/cohort', 
+        });
+        const summary = summarizeRecord('mtb', mtb({
+            cohorts: {
+                source: cohort('msk-impact-2017', 'MSK-IMPACT 2017 (Zehir et al. 2017)'),
+                memberships: [cohort('msk-impact-2017', 'MSK-IMPACT 2017 (Zehir et al. 2017)'), cohort('msk-chord-2024', 'MSK-CHORD (Jee et al. 2024)'), cohort('drup-nature-2026')],
+            },
+        }));
+
+        expect(Object.keys(summary).slice(0, 2)).toEqual(['demographics', 'cohorts']);
+        expect(summary.cohorts).toEqual({
+            source: 'MSK-IMPACT 2017 (Zehir et al. 2017)',
+            memberships: ['MSK-IMPACT 2017 (Zehir et al. 2017)', 'MSK-CHORD (Jee et al. 2024)', 'drup-nature-2026'],
+        });
+        expect(JSON.stringify(summary)).not.toContain('dnpm-dip/cohort');
+        expect(findUnverifiedNumbers('Quell-Kohorte MSK-IMPACT 2017 (Zehir et al. 2017), auch in MSK-CHORD (Jee et al. 2024).', [summary])).toEqual([]);
+    });
+
+    it('caps the cohort memberships within the byte budget and counts the rest', () => {
+        const memberships = Array.from({ length: 60 }, (_, i) => ({ code: `study-${i}`, display: `Studie ${i} (${'Autor et al. '.repeat(4)}2026)` }));
+        const large = largeRecord();
+        const summary = summarizeRecord('mtb', { ...large, cohorts: { source: memberships[0], memberships } });
+
+        expect(bytes(summary)).toBeLessThanOrEqual(RECORD_SUMMARY_MAX_BYTES);
+        expect(summary.cohorts.source).toBe(memberships[0]!.display);
+        expect(summary.cohorts.memberships.length).toBeLessThan(60);
+        expect(summary.cohorts.memberships.length + summary.omitted.cohorts).toBe(60);
+    });
+
+    it('notes in a record keep the record\'s own cohort codes but lose other id-like tokens', () => {
+        const summary = summarizeRecord('mtb', mtb({
+            cohorts: { source: { code: 'msk-chord-2024', display: 'MSK-CHORD (Jee et al. 2024)' }, memberships: [{ code: 'msk-chord-2024', display: 'MSK-CHORD (Jee et al. 2024)' }] },
+            carePlans: [{ issuedOn: '2025-01-01', notes: ['Aus msk-chord-2024 übernommen, Fall X9-77Q1'] }],
+        }));
+
+        expect(summary.carePlans[0].notesUntrusted).toEqual(['Aus msk-chord-2024 übernommen, Fall [entfernt]']);
+    });
+
     it('reads the missing-recommendation reason from recommendationsMissingReason', () => {
         const summary = summarizeRecord('mtb', mtb({
             carePlans: [{

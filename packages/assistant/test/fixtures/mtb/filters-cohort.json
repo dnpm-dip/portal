@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/mtb/queries/{id}/filters/cohort"
+  },
+  "response": {
+    "status": 200,
+    "bytesUncompressed": 305,
+    "bytesGzipOnWire": 189,
+    "body": {
+      "code": [
+        {
+          "code": "msk-impact-2017",
+          "display": "MSK-IMPACT 2017 (Zehir et al. 2017)",
+          "system": "dnpm-dip/cohort"
+        },
+        {
+          "code": "tmb-mskcc-2018",
+          "display": "TMB ICI MSK (Samstein et al. 2019)",
+          "system": "dnpm-dip/cohort"
+        },
+        {
+          "code": "msk-chord-2024",
+          "display": "MSK-CHORD (Jee et al. 2024)",
+          "system": "dnpm-dip/cohort"
+        }
+      ]
+    }
+  },
+  "note": "Default cohort filter of a local query without criteria: every cohort present at the site, in set order (not sorted)."
+}

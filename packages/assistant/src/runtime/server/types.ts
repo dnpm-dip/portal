@@ -92,6 +92,11 @@ export interface IQueryRecord {
     useCase: UseCase;
     /** Validated simplified criteria (see `tools/`), kept to re-submit after the 10-minute session expiry. */
     criteria: unknown;
+    /**
+     * MTB only: codes of the cohort result filter. Every count, total and view of the query sends them as
+     * `cohort[code]`; DIP keeps no filter in the session, so they are kept here for the re-submit too.
+     */
+    cohorts?: string[];
     /** Current DIP session id; changes when a tool re-submits after expiry. */
     queryId: string;
     count: number;

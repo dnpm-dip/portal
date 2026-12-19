@@ -171,6 +171,32 @@ export function label(value: Json | string | undefined | null): string | undefin
     return value && typeof value === 'object' ? value.display ?? value.code : value ?? undefined;
 }
 
+/**
+ * An MTB record's cohorts (`{ source, memberships }` codings; memberships include the source) as display names,
+ * memberships capped at `max`; undefined without cohorts.
+ */
+export function cohortNames(value: unknown, max = 20): { source?: string; memberships?: string[] } | undefined {
+    if (!value || typeof value !== 'object') {
+        return undefined;
+    }
+
+    const cohorts = value as Json;
+    const source = label(cohorts.source);
+    const memberships = asArray(cohorts.memberships)
+        .map((item) => label(item))
+        .filter((name): name is string => typeof name === 'string' && name !== '')
+        .slice(0, max);
+
+    if (!source && memberships.length === 0) {
+        return undefined;
+    }
+
+    return {
+        ...(source ? { source } : {}),
+        ...(memberships.length > 0 ? { memberships } : {}),
+    };
+}
+
 /** Drops null, undefined, empty arrays and empty objects, so absent sections cost no tokens. */
 export function prune<T>(value: T): T {
     if (Array.isArray(value)) {
@@ -636,8 +662,11 @@ function mtbSummary(record: Json, scope: IScope) {
     const { limits } = scope;
     const diagnoses = newestFirst(record.diagnoses, (d) => d.recordedOn).sort((a, b) => Number(isMain(b)) - Number(isMain(a)));
 
+    count(scope.omitted, 'cohorts', asArray(record.cohorts?.memberships).length - limits.items);
+
     return {
         demographics: patientFacts(record.patient),
+        cohorts: cohortNames(record.cohorts, limits.items),
         diagnoses: take(scope, 'diagnoses', diagnoses, limits.items, (d) => mtbDiagnosis(scope, d)),
         performanceStatus: take(scope, 'performanceStatus', newestFirst(record.performanceStatus, (p) => p.effectiveDate), limits.items, (p) => ({
             date: p.effectiveDate,

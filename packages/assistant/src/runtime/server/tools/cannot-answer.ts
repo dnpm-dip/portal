@@ -3,7 +3,7 @@ import { cannotAnswerSchema } from './schemas';
 
 const REASON_MAX_LENGTH = 300;
 
-const REFUSAL = 'Diese Frage kann ich mit den aggregierten Kohortendaten dieses Standorts nicht beantworten.';
+const REFUSAL = 'Diese Frage kann ich mit den aggregierten Daten dieses Standorts nicht beantworten.';
 const CARE_REFUSAL = 'Diese Frage kann ich mit den Daten dieses Standorts nicht beantworten.';
 
 function boundedReason(reason: string): string {

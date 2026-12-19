@@ -8,7 +8,12 @@ export function createGetViewTool(): ITool {
     return {
         name: 'get_view',
         label: 'Ergebnis anzeigen',
-        description: 'Return an aggregate distribution or table for a q handle from run_query. Use part to select a distribution. Results contain at most 20 rows and never patient-level entries. Survival requires a valid type/grouping pair.',
+        description: [
+            'Return an aggregate distribution or table for a q handle from run_query. Use part to select a distribution.',
+            'Results contain at most 20 rows and never patient-level entries. Survival requires a valid type/grouping pair.',
+            'MTB view cohorts counts patients per cohort (part memberships) or per source cohort (part source).',
+            'A query\'s cohort filter applies to every view.',
+        ].join(' '),
         schema: getViewSchema,
         async run(ctx, rawArgs) {
             const args = removeNulls(rawArgs);

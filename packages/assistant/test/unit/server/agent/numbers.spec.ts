@@ -252,3 +252,50 @@ describe('findUnverifiedNumbers in care answers', () => {
         expect(findUnverifiedNumbers('Mit 42 Jahren am 01.02.2026 und 7 Tage später.', [])).toEqual(['42', '01.02.2026', '7']);
     });
 });
+
+describe('findUnverifiedNumbers with the cohorts view', () => {
+    // get_view(view: cohorts) of all 301 local patients of the cohort test gateway, as the model gets it.
+    const view = {
+        kind: 'distribution',
+        handle: 'q1',
+        view: 'cohorts',
+        part: 'memberships',
+        unit: 'Patienten',
+        total: 301,
+        denominator: 'Percentages use all 301 matching patients as denominator.',
+        rows: [
+            {
+                key: 'msk-impact-2017', 
+                label: 'MSK-IMPACT 2017 (Zehir et al. 2017)', 
+                count: 300, 
+                percent: 300 / 301 * 100,
+            },
+            {
+                key: 'msk-chord-2024', 
+                label: 'MSK-CHORD (Jee et al. 2024)', 
+                count: 120, 
+                percent: 120 / 301 * 100,
+            },
+            {
+                key: 'tmb-mskcc-2018', 
+                label: 'TMB ICI MSK (Samstein et al. 2019)', 
+                count: 30, 
+                percent: 30 / 301 * 100,
+            },
+        ],
+        note: 'A patient can belong to several cohorts, so the rows can add up to more than the total and the percentages to more than 100 %.',
+    };
+
+    it('verifies cohort counts, percentages, the total and the years in cohort names', () => {
+        const answer = 'Von 301 Patienten gehören 300 (99,7 %) zu MSK-IMPACT 2017 (Zehir et al. 2017), 120 (39,9 %) zu MSK-CHORD (Jee et al. 2024) ' +
+            'und 30 (10 %) zu TMB ICI MSK (Samstein et al. 2019, Code tmb-mskcc-2018). Ein Patient kann mehreren Kohorten angehören, ' +
+            'daher ergeben die Anteile zusammen mehr als 100 %.';
+
+        expect(findUnverifiedNumbers(answer, [view])).toEqual([]);
+    });
+
+    it('flags a cohort number that no tool returned', () => {
+        expect(findUnverifiedNumbers('8 Patienten sind in beiden Kohorten, zusammen 149,5 %.', [view])).toEqual(['8', '149,5']);
+    });
+});
+

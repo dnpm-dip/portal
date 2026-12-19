@@ -1,7 +1,9 @@
 import type { IDistributionCard, IResultRow, ITableCard } from '../../shared/types';
 import type { IQueryRecord } from '../types';
+import { cohortQuery } from './queries';
 import type {
     ICoding,
+    ICohortCounts,
     IDistribution,
     IDistributionElement,
     IDistributionViewResult,
@@ -18,6 +20,7 @@ export const VIEW_PARTS = {
         'gene-alterations': ['alterations'],
         'therapy-responses': ['responses'],
         'survival-statistics': ['median'],
+        cohorts: ['memberships', 'source'],
     },
     rd: {
         demographics: ['gender', 'age', 'site'],
@@ -33,6 +36,7 @@ export const DEFAULT_VIEW_PARTS = {
         'gene-alterations': 'alterations',
         'therapy-responses': 'responses',
         'survival-statistics': 'median',
+        cohorts: 'memberships',
     },
     rd: {
         demographics: 'gender',
@@ -50,6 +54,15 @@ interface IDemographics {
     genderDistribution: IDistribution;
     ageDistribution: IDistribution;
     siteDistribution: IDistribution;
+}
+
+interface IDistributionLayout {
+    /** Keep DIP's order (age bins) instead of sorting by count. */
+    keepOrder?: boolean;
+    /** Use the children of grouped elements (drug combinations) as rows. */
+    flatten?: boolean;
+    /** A member can be in several rows, so the rows after the top 20 are counted, not summed into `other`. */
+    overlapping?: boolean;
 }
 
 interface IKeyInfo {
@@ -90,6 +103,13 @@ function keyInfo(key: unknown): IKeyInfo {
     return { key: text, label: text };
 }
 
+/** Request options of a view GET: its own parameters plus the query's cohort filter. */
+function viewRequest(ctx: QueryToolContext, record: IQueryRecord, parameters: Record<string, string | number> = {}) {
+    const query = { ...parameters, ...cohortQuery(record.cohorts) };
+
+    return { ...(Object.keys(query).length > 0 ? { query } : {}), signal: ctx.signal };
+}
+
 function percent(count: number, total: number): number {
     return total > 0 ? count / total * 100 : 0;
 }
@@ -103,9 +123,13 @@ function distributionResult(
     keyLabel: string,
     unit: string,
     denominator: string,
-    keepOrder = false,
-    flatten = false,
-): IViewReduction {
+    layout: IDistributionLayout = {},
+): { result: IDistributionViewResult; card: IDistributionCard } {
+    const {
+        keepOrder = false, 
+        flatten = false, 
+        overlapping = false, 
+    } = layout;
     const source = flatten ?
         distribution.elements.flatMap((element) => element.children?.length ? element.children : [element]) :
         distribution.elements;
@@ -120,7 +144,16 @@ function distributionResult(
             percent: percent(element.value.count, distribution.total),
         };
     });
-    const rest = sorted.slice(20).reduce((sum, element) => sum + element.value.count, 0);
+    const cut = sorted.slice(20);
+    const rest = cut.reduce((sum, element) => sum + element.value.count, 0);
+    let remainder: Pick<IDistributionViewResult, 'other' | 'omittedRows'> = {};
+
+    if (cut.length > 0) {
+        remainder = overlapping ?
+            { omittedRows: cut.length } :
+            { other: { count: rest, percent: percent(rest, distribution.total) } };
+    }
+
     const result: IDistributionViewResult = {
         kind: 'distribution',
         handle: record.handle,
@@ -130,7 +163,7 @@ function distributionResult(
         total: distribution.total,
         denominator,
         rows,
-        ...(sorted.length > 20 ? { other: { count: rest, percent: percent(rest, distribution.total) } } : {}),
+        ...remainder,
     };
     const card: IDistributionCard = {
         kind: 'distribution',
@@ -150,7 +183,7 @@ function distributionResult(
 }
 
 async function demographics(ctx: QueryToolContext, record: IQueryRecord, options: IViewOptions): Promise<IViewReduction> {
-    const data = await ctx.dip.get<IDemographics>(`${ctx.useCase}/queries/${record.queryId}/demographics`, { signal: ctx.signal });
+    const data = await ctx.dip.get<IDemographics>(`${ctx.useCase}/queries/${record.queryId}/demographics`, viewRequest(ctx, record));
     const unit = ctx.useCase === 'mtb' ? 'Patienten' : 'Fälle';
     const countUnit = ctx.useCase === 'mtb' ? 'patients' : 'cases';
     const settings = {
@@ -169,14 +202,14 @@ async function demographics(ctx: QueryToolContext, record: IQueryRecord, options
         keyLabel,
         unit,
         `Percentages use all ${distribution.total} matching ${countUnit} as denominator.`,
-        options.part === 'age',
+        { keepOrder: options.part === 'age' },
     );
 }
 
 async function tumorDiagnostics(ctx: QueryToolContext, record: IQueryRecord, options: IViewOptions): Promise<IViewReduction> {
     const data = await ctx.dip.get<{ overallDistributions: { tumorEntities: IDistribution; tumorMorphologies: IDistribution } }>(
         `mtb/queries/${record.queryId}/tumor-diagnostics`,
-        { signal: ctx.signal },
+        viewRequest(ctx, record),
     );
     const entities = options.part === 'entities';
     const distribution = entities ? data.overallDistributions.tumorEntities : data.overallDistributions.tumorMorphologies;
@@ -197,7 +230,7 @@ async function medication(ctx: QueryToolContext, record: IQueryRecord, options: 
     const data = await ctx.dip.get<{
         recommendations: { overallDistribution: IDistribution };
         therapies: { overallDistribution: IDistribution };
-    }>(`mtb/queries/${record.queryId}/medication`, { signal: ctx.signal });
+    }>(`mtb/queries/${record.queryId}/medication`, viewRequest(ctx, record));
     const recommendations = options.part === 'recommendations';
     const distribution = recommendations ? data.recommendations.overallDistribution : data.therapies.overallDistribution;
     const unit = recommendations ? 'Empfehlungen' : 'Therapien';
@@ -211,8 +244,7 @@ async function medication(ctx: QueryToolContext, record: IQueryRecord, options: 
         'Medikation',
         unit,
         `Percentages use all ${distribution.total} ${recommendations ? 'recommendations' : 'therapies'} as denominator; a combination is one row.`,
-        false,
-        true,
+        { flatten: true },
     );
 }
 
@@ -225,10 +257,10 @@ function alterationText(alteration: any): string {
 }
 
 async function geneAlterations(ctx: QueryToolContext, record: IQueryRecord, options: IViewOptions): Promise<IViewReduction> {
-    const data = await ctx.dip.get<{ size: number; entries: any[] }>(`mtb/queries/${record.queryId}/gene-alterations`, {
-        query: { sort: '-count', limit: 20 },
-        signal: ctx.signal,
-    });
+    const data = await ctx.dip.get<{ size: number; entries: any[] }>(
+        `mtb/queries/${record.queryId}/gene-alterations`,
+        viewRequest(ctx, record, { sort: '-count', limit: 20 }),
+    );
     const columns = ['Tumorentität', 'Genveränderung', 'Varianten', 'Davon unterstützend'];
     const rows = data.entries.slice(0, 20).map((entry) => [
         entry.tumorEntity?.display ?? entry.tumorEntity?.code ?? '',
@@ -270,7 +302,7 @@ async function geneAlterations(ctx: QueryToolContext, record: IQueryRecord, opti
 async function therapyResponses(ctx: QueryToolContext, record: IQueryRecord, options: IViewOptions): Promise<IViewReduction> {
     const data = await ctx.dip.get<{ entries: { responseDistribution: IDistribution }[] }>(
         `mtb/queries/${record.queryId}/therapy-responses`,
-        { signal: ctx.signal },
+        viewRequest(ctx, record),
     );
     const counts = new Map<string, number>();
     let total = 0;
@@ -313,7 +345,7 @@ async function survival(ctx: QueryToolContext, record: IQueryRecord, options: IV
     const survival = options.survival ?? { type: 'os' as const, grouping: 'treatment-obtained' as const };
     const data = await ctx.dip.get<{ data: { key: string; value: { medianSurvivalTime: number } }[] }>(
         `mtb/queries/${record.queryId}/survival-statistics`,
-        { query: { type: survival.type, grouping: survival.grouping }, signal: ctx.signal },
+        viewRequest(ctx, record, { type: survival.type, grouping: survival.grouping }),
     );
     const columns = ['Gruppe', 'Median (Tage)'];
     const rows = data.data.slice(0, 20).map((group) => [group.key, group.value.medianSurvivalTime]);
@@ -345,10 +377,47 @@ async function survival(ctx: QueryToolContext, record: IQueryRecord, options: IV
     return { result, card };
 }
 
+async function cohorts(ctx: QueryToolContext, record: IQueryRecord, options: IViewOptions): Promise<IViewReduction> {
+    const data = await ctx.dip.get<ICohortCounts>(`mtb/queries/${record.queryId}/cohorts`, viewRequest(ctx, record));
+    const source = options.part === 'source';
+    const distribution = source ? data.sourceCohortDistribution : data.cohortDistribution;
+    const reduction = distributionResult(
+        ctx,
+        record,
+        options,
+        distribution,
+        source ? 'Quell-Kohorte' : 'Kohorten-Zugehörigkeit',
+        'Kohorte',
+        'Patienten',
+        `Percentages use all ${distribution.total} matching patients as denominator.`,
+        { overlapping: !source },
+    );
+    const omitted = reduction.result.omittedRows ?? 0;
+
+    reduction.result.note = [
+        source ?
+            'Each patient has at most one source cohort: the study whose data built the record.' :
+            'A patient can belong to several cohorts, so the rows can add up to more than the total and the percentages to more than 100 %.',
+        `Every percentage refers to all ${distribution.total} matching patients; patients without cohort information count in this total but appear in no row.`,
+        ...(omitted > 0 ? [
+            `${omitted} further cohorts are not listed (none has more patients than the last row).`,
+            'Their patients cannot be added up, because a patient can belong to several of them.',
+        ] : []),
+    ].join(' ');
+    reduction.card.note = [
+        source ?
+            `Eine Quell-Kohorte je Patient (die Studie, aus deren Daten der Datensatz stammt); Anteile bezogen auf alle ${distribution.total} Patienten.` :
+            `Ein Patient kann mehreren Kohorten angehören; Anteile bezogen auf alle ${distribution.total} Patienten, Summe über 100 % möglich.`,
+        ...(omitted > 0 ? [`${omitted} weitere Kohorten sind nicht aufgeführt.`] : []),
+    ].join(' ');
+
+    return reduction;
+}
+
 async function rdDiagnostics(ctx: QueryToolContext, record: IQueryRecord, options: IViewOptions): Promise<IViewReduction> {
     const data = await ctx.dip.get<{ overallDistributions: { diagnoses: IDistribution; hpoTerms: IDistribution } }>(
         `rd/queries/${record.queryId}/diagnostics`,
-        { signal: ctx.signal },
+        viewRequest(ctx, record),
     );
     const diagnoses = options.part === 'diagnoses';
     const distribution = diagnoses ? data.overallDistributions.diagnoses : data.overallDistributions.hpoTerms;
@@ -388,6 +457,10 @@ export async function reduceView(ctx: QueryToolContext, record: IQueryRecord, op
 
     if (options.view === 'therapy-responses') {
         return therapyResponses(ctx, record, options);
+    }
+
+    if (options.view === 'cohorts') {
+        return cohorts(ctx, record, options);
     }
 
     return survival(ctx, record, options);

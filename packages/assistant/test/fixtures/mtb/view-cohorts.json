@@ -1,0 +1,69 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/mtb/queries/{id}/cohorts"
+  },
+  "response": {
+    "status": 200,
+    "bytesUncompressed": 749,
+    "bytesGzipOnWire": 302,
+    "body": {
+      "patientCount": 301,
+      "sourceCohortDistribution": {
+        "total": 301,
+        "elements": [
+          {
+            "key": {
+              "code": "msk-impact-2017",
+              "display": "MSK-IMPACT 2017 (Zehir et al. 2017)",
+              "system": "dnpm-dip/cohort"
+            },
+            "value": {
+              "count": 300,
+              "percent": 99.66777408637874
+            }
+          }
+        ]
+      },
+      "cohortDistribution": {
+        "total": 301,
+        "elements": [
+          {
+            "key": {
+              "code": "msk-impact-2017",
+              "display": "MSK-IMPACT 2017 (Zehir et al. 2017)",
+              "system": "dnpm-dip/cohort"
+            },
+            "value": {
+              "count": 300,
+              "percent": 99.66777408637874
+            }
+          },
+          {
+            "key": {
+              "code": "msk-chord-2024",
+              "display": "MSK-CHORD (Jee et al. 2024)",
+              "system": "dnpm-dip/cohort"
+            },
+            "value": {
+              "count": 120,
+              "percent": 39.8671096345515
+            }
+          },
+          {
+            "key": {
+              "code": "tmb-mskcc-2018",
+              "display": "TMB ICI MSK (Samstein et al. 2019)",
+              "system": "dnpm-dip/cohort"
+            },
+            "value": {
+              "count": 30,
+              "percent": 9.966777408637874
+            }
+          }
+        ]
+      }
+    }
+  },
+  "note": "Cohort counts of a local query without criteria on the cohort test gateway (301 patients: 300 with cohorts, 1 without). Each cohort counts a patient at most once; both totals are patientCount, so percentages can add up to more than 100 %. The patient without cohorts counts in the totals but is in no element."
+}

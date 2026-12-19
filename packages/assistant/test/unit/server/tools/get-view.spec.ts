@@ -5,7 +5,10 @@ import {
     expect, 
     it, 
 } from 'vitest';
+import cohortFilter from '../../../fixtures/mtb/filters-cohort.json';
 import queryFixture from '../../../fixtures/mtb/query-a-diagnosis-C34.json';
+import cohortsFixture from '../../../fixtures/mtb/view-cohorts.json';
+import chordCohortsFixture from '../../../fixtures/mtb/view-cohorts-msk-chord-2024.json';
 import demographicsFixture from '../../../fixtures/mtb/view-demographics.json';
 import survivalFixture from '../../../fixtures/mtb/view-survival-statistics-default.json';
 import { resetCatalogCache } from '../../../../src/runtime/server/catalog';
@@ -88,6 +91,18 @@ function viewFake(expired = false, options: IViewFakeOptions = {}) {
 
         if (call.method === 'GET' && call.path.endsWith('/survival-statistics')) {
             return survivalFixture.response.body;
+        }
+
+        if (call.method === 'GET' && call.path.endsWith('/cohorts')) {
+            return call.options.query?.['cohort[code]'] === 'msk-chord-2024' ? chordCohortsFixture.response.body : cohortsFixture.response.body;
+        }
+
+        if (call.method === 'GET' && call.path.endsWith('/filters/cohort')) {
+            return cohortFilter.response.body;
+        }
+
+        if (call.method === 'GET' && call.path.endsWith('/gene-alterations')) {
+            return { size: 0, entries: [] };
         }
 
         throw new Error(`Unexpected ${call.method} ${call.path}`);
@@ -301,5 +316,203 @@ describe('get_view', () => {
         expect(result.distinctCombinations).toBe(3415);
         expect(result).not.toHaveProperty('total');
         expect(result.note).toContain('not a number of variants or patients');
+    });
+
+    it('counts patients per cohort, with the several-cohorts caveat and percentages of all N patients', async () => {
+        const { dip, calls } = viewFake();
+        const { ctx, emitted } = seedContext(dip);
+        const result = await createGetViewTool().run(ctx, { handle: 'q1', view: 'cohorts' }) as any;
+
+        expect(calls.find((call) => call.path === 'mtb/queries/query-old/cohorts')?.options).not.toHaveProperty('query');
+        expect(result).toMatchObject({
+            kind: 'distribution',
+            view: 'cohorts',
+            part: 'memberships',
+            unit: 'Patienten',
+            total: 301,
+        });
+        expect(result.rows.map((row: any) => [row.key, row.label, row.count])).toEqual([
+            ['msk-impact-2017', 'MSK-IMPACT 2017 (Zehir et al. 2017)', 300],
+            ['msk-chord-2024', 'MSK-CHORD (Jee et al. 2024)', 120],
+            ['tmb-mskcc-2018', 'TMB ICI MSK (Samstein et al. 2019)', 30],
+        ]);
+        expect(result.rows[1].percent).toBeCloseTo(39.867, 3);
+        expect(result.rows.reduce((sum: number, row: any) => sum + row.percent, 0)).toBeGreaterThan(100);
+        expect(result.note).toContain('A patient can belong to several cohorts');
+        expect(result.note).toContain('more than 100 %');
+        expect(result.note).toContain('Every percentage refers to all 301 matching patients');
+        expect(emitted.find((event) => event.type === 'result')).toMatchObject({
+            card: {
+                kind: 'distribution',
+                title: 'Kohorten-Zugehörigkeit',
+                keyLabel: 'Kohorte',
+                total: 301,
+                note: 'Ein Patient kann mehreren Kohorten angehören; Anteile bezogen auf alle 301 Patienten, Summe über 100 % möglich.',
+            },
+        });
+    });
+
+    it('counts patients per source cohort', async () => {
+        const { dip } = viewFake();
+        const { ctx, emitted } = seedContext(dip);
+        const result = await createGetViewTool().run(ctx, {
+            handle: 'q1',
+            view: 'cohorts',
+            part: 'source',
+        }) as any;
+
+        expect(result.rows).toEqual([{
+            key: 'msk-impact-2017',
+            label: 'MSK-IMPACT 2017 (Zehir et al. 2017)',
+            count: 300,
+            percent: 300 / 301 * 100,
+        }]);
+        expect(result.note).toContain('the study whose data built the record');
+        expect(emitted.find((event) => event.type === 'result')).toMatchObject({ card: { title: 'Quell-Kohorte' } });
+    });
+
+    function manyCohorts(dip: any, count: number, perCohort: number, patientCount: number) {
+        const distribution = {
+            total: patientCount,
+            elements: Array.from({ length: count }, (_, index) => ({
+                key: {
+                    code: `study-${index + 1}`, 
+                    display: `Studie ${index + 1}`, 
+                    system: 'dnpm-dip/cohort', 
+                },
+                value: { count: perCohort, percent: perCohort / patientCount * 100 },
+            })),
+        };
+        const original = dip.get;
+
+        dip.get = (path: string, options: any) => (path.endsWith('/cohorts') ?
+            Promise.resolve({
+                patientCount, 
+                sourceCohortDistribution: distribution, 
+                cohortDistribution: distribution, 
+            }) :
+            original(path, options));
+    }
+
+    it('does not add up overlapping cohort memberships beyond the top 20 rows into a patient count', async () => {
+        const { dip } = viewFake();
+        const { ctx, emitted } = seedContext(dip);
+
+        manyCohorts(dip, 25, 100, 100);
+
+        const result = await createGetViewTool().run(ctx, { handle: 'q1', view: 'cohorts' }) as any;
+        const { card } = (emitted.find((event) => event.type === 'result') as any);
+
+        expect(result.rows).toHaveLength(20);
+        expect(result.total).toBe(100);
+        expect(result).not.toHaveProperty('other');
+        expect(result.omittedRows).toBe(5);
+        expect(result.note).toContain('5 further cohorts are not listed');
+        expect(card).not.toHaveProperty('other');
+        expect(card.note).toContain('5 weitere Kohorten sind nicht aufgeführt');
+    });
+
+    it('still sums the source cohorts beyond the top 20 rows, which do not overlap', async () => {
+        const { dip } = viewFake();
+        const { ctx, emitted } = seedContext(dip);
+
+        manyCohorts(dip, 25, 4, 100);
+
+        const result = await createGetViewTool().run(ctx, {
+            handle: 'q1',
+            view: 'cohorts',
+            part: 'source',
+        }) as any;
+
+        expect(result.rows).toHaveLength(20);
+        expect(result.other).toEqual({ count: 20, percent: 20 });
+        expect(result).not.toHaveProperty('omittedRows');
+        expect(emitted.find((event) => event.type === 'result')).toMatchObject({ card: { other: { count: 20, percent: 20 } } });
+    });
+
+    it('sends the query\'s cohort filter with every view, survival included', async () => {
+        const { dip, calls } = viewFake();
+        const { ctx } = seedContext(dip);
+        const filter = { 'cohort[code]': 'msk-chord-2024' };
+
+        ctx.state.queries.q1!.cohorts = ['msk-chord-2024'];
+
+        await createGetViewTool().run(ctx, { handle: 'q1', view: 'demographics' });
+        await createGetViewTool().run(ctx, { handle: 'q1', view: 'survival-statistics' });
+        await createGetViewTool().run(ctx, { handle: 'q1', view: 'gene-alterations' });
+
+        const cohorts = await createGetViewTool().run(ctx, { handle: 'q1', view: 'cohorts' }) as any;
+        const query = (suffix: string) => calls.filter((call) => call.path.endsWith(suffix)).at(-1)?.options.query;
+
+        expect(query('/demographics')).toEqual(filter);
+        expect(query('/survival-statistics')).toEqual({
+            type: 'os', 
+            grouping: 'treatment-obtained', 
+            ...filter, 
+        });
+        expect(query('/gene-alterations')).toEqual({
+            sort: '-count', 
+            limit: 20, 
+            ...filter, 
+        });
+        expect(query('/cohorts')).toEqual(filter);
+        expect(cohorts.total).toBe(120);
+        expect(cohorts.rows.find((row: any) => row.key === 'tmb-mskcc-2018')).toMatchObject({ count: 8 });
+    });
+
+    it('re-submits an expired cohort query without criteria, keeping its filter', async () => {
+        const { dip, calls } = createFakeDip((call) => {
+            if (call.method === 'GET' && call.path === 'mtb/queries/query-old') {
+                throw new DipError(404, 'Invalid Query ID');
+            }
+
+            if (call.method === 'POST') {
+                return { id: `all-${calls.filter((item) => item.method === 'POST').length}`, expiresAfter: 600 };
+            }
+
+            if (call.path.endsWith('/filters/cohort')) {
+                return cohortFilter.response.body;
+            }
+
+            if (call.path.endsWith('/patient-matches')) {
+                return { size: call.options.query?.['cohort[code]'] ? 120 : 301, entries: [] };
+            }
+
+            if (call.path.endsWith('/demographics')) {
+                return demographicsFixture.response.body;
+            }
+
+            return {};
+        });
+        const { ctx, emitted } = seedContext(dip);
+
+        Object.assign(ctx.state.queries.q1!, {
+            criteria: {}, 
+            cohorts: ['msk-chord-2024'], 
+            count: 120, 
+            total: 301, 
+        });
+        await createGetViewTool().run(ctx, { handle: 'q1', view: 'demographics' });
+
+        expect(calls.filter((call) => call.method === 'POST').every((call) => (call.body as any).criteria === undefined)).toBe(true);
+        expect(ctx.state.queries.q1).toMatchObject({
+            queryId: 'all-1',
+            count: 120,
+            total: 301,
+            cohorts: ['msk-chord-2024'],
+            statement: 'Alle Patienten des Standorts, gefiltert nach Kohorte: MSK-CHORD (Jee et al. 2024): 120 von 301 Patienten',
+        });
+        expect(calls.find((call) => call.path === 'mtb/queries/all-1/demographics')?.options.query).toEqual({ 'cohort[code]': 'msk-chord-2024' });
+        expect(emitted[0]).toMatchObject({ type: 'query', card: { queryId: 'all-1', note: expect.stringContaining('ohne Kohortenfilter') } });
+    });
+
+    it('offers the cohorts view only for MTB', async () => {
+        const { dip } = viewFake();
+        const { ctx } = seedContext(dip);
+
+        ctx.useCase = 'rd';
+        ctx.state.queries.q1!.useCase = 'rd';
+
+        await expect(createGetViewTool().run(ctx, { handle: 'q1', view: 'cohorts' })).rejects.toThrow('View "cohorts" is unavailable for RD');
     });
 });

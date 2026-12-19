@@ -88,7 +88,7 @@ describe('buildSystemPrompt', () => {
         const prompt = buildSystemPrompt('rd', { queries: {}, nextHandle: 1 });
 
         expect(prompt).toBe([
-            'You are a data assistant for the DNPM:DIP portal. You explore aggregate cohort data',
+            'You are a data assistant for the DNPM:DIP portal. You explore aggregate data of the patients',
             'of this DIP site for research and quality assurance. You never answer questions about',
             'single patients, and you never give treatment recommendations.',
             '',
@@ -108,5 +108,31 @@ describe('buildSystemPrompt', () => {
             '',
             'Current use case: RD (Rare Diseases)',
         ].join('\n'));
+    });
+
+    it('calls the data aggregate data, not cohort data, so that it is not confused with study cohorts', () => {
+        const state = { queries: {}, nextHandle: 1 };
+
+        for (const prompt of [buildSystemPrompt('mtb', state), buildSystemPrompt('mtb', state, 'care'), buildSystemPrompt('rd', state)]) {
+            expect(prompt).not.toMatch(/cohort data|cohort questions/i);
+            expect(prompt).toMatch(/aggregate\s+data/);
+        }
+    });
+
+    it('explains cohorts in MTB only: the run_query filter, several memberships and the source cohort', () => {
+        const state = { queries: {}, nextHandle: 1 };
+        const mtb = buildSystemPrompt('mtb', state);
+        const care = buildSystemPrompt('mtb', state, 'care');
+        const rd = buildSystemPrompt('rd', state);
+
+        for (const prompt of [mtb, care]) {
+            expect(prompt).toMatch(/pass its code in the `cohorts` argument of run_query/);
+            expect(prompt).toMatch(/from the cohort list of describe_data, never from memory or lookup_code/);
+            expect(prompt).toMatch(/A patient can\s+belong to several cohorts/);
+            expect(prompt).toMatch(/The source cohort is the study whose data built the record/);
+            expect(prompt).toContain('lookup_code tool (cohort codes: describe_data)');
+        }
+
+        expect(rd).not.toMatch(/cohort/i);
     });
 });

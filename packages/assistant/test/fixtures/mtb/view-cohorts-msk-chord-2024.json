@@ -1,0 +1,72 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/mtb/queries/{id}/cohorts",
+    "query": {
+      "cohort[code]": "msk-chord-2024"
+    }
+  },
+  "response": {
+    "status": 200,
+    "bytesUncompressed": 707,
+    "bytesGzipOnWire": 275,
+    "body": {
+      "patientCount": 120,
+      "sourceCohortDistribution": {
+        "total": 120,
+        "elements": [
+          {
+            "key": {
+              "code": "msk-impact-2017",
+              "display": "MSK-IMPACT 2017 (Zehir et al. 2017)",
+              "system": "dnpm-dip/cohort"
+            },
+            "value": {
+              "count": 120,
+              "percent": 100
+            }
+          }
+        ]
+      },
+      "cohortDistribution": {
+        "total": 120,
+        "elements": [
+          {
+            "key": {
+              "code": "msk-chord-2024",
+              "display": "MSK-CHORD (Jee et al. 2024)",
+              "system": "dnpm-dip/cohort"
+            },
+            "value": {
+              "count": 120,
+              "percent": 100
+            }
+          },
+          {
+            "key": {
+              "code": "msk-impact-2017",
+              "display": "MSK-IMPACT 2017 (Zehir et al. 2017)",
+              "system": "dnpm-dip/cohort"
+            },
+            "value": {
+              "count": 120,
+              "percent": 100
+            }
+          },
+          {
+            "key": {
+              "code": "tmb-mskcc-2018",
+              "display": "TMB ICI MSK (Samstein et al. 2019)",
+              "system": "dnpm-dip/cohort"
+            },
+            "value": {
+              "count": 8,
+              "percent": 6.666666666666667
+            }
+          }
+        ]
+      }
+    }
+  },
+  "note": "The same query with the result filter cohort[code]=msk-chord-2024: 120 patients, 8 of them also in tmb-mskcc-2018."
+}

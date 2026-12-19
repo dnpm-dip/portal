@@ -2,7 +2,7 @@ import type { IModelProvider, IModelRequest, ModelDecision } from '../types';
 import type { FakeProviderScript } from './types';
 
 const DEFAULT_ANSWER = 'Das kann ich mit den verfügbaren Daten leider nicht beantworten. ' +
-    'Bitte stellen Sie eine Frage zu den aggregierten Kohortendaten dieses Standorts.';
+    'Bitte stellen Sie eine Frage zu den aggregierten Daten dieses Standorts.';
 
 /**
  * A scripted provider for tests and for trying the page without a model.
