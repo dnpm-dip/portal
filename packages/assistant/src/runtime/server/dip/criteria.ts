@@ -25,7 +25,8 @@ const RECIST_LABELS: Record<string, string> = {
     NA: 'Not Assessable',
 };
 
-function nonEmpty(criteria: SimplifiedCriteria): boolean {
+/** True when the criteria hold at least one non-empty field; a query without any covers every patient of the site. */
+export function hasCriteria(criteria: SimplifiedCriteria): boolean {
     if ('genes' in criteria || 'drugs' in criteria || 'morphologies' in criteria || 'responses' in criteria) {
         const mtb = criteria as IMTBCriteria;
 
@@ -59,9 +60,12 @@ const GENE_DETAILS = [
     },
 ] as const;
 
-export function validateCriteriaShape(useCase: 'mtb' | 'rd', criteria: SimplifiedCriteria): void {
-    if (!nonEmpty(criteria)) {
-        throw new ToolError(`At least one non-empty ${useCase.toUpperCase()} criterion is required. Add a diagnosis, ${useCase === 'mtb' ? 'morphology, gene alteration, medication, or response' : 'HPO term, or variant'}.`);
+/** `cohortFilter`: an MTB query with a cohort filter may have no criteria (all patients of those cohorts). */
+export function validateCriteriaShape(useCase: 'mtb' | 'rd', criteria: SimplifiedCriteria, cohortFilter = false): void {
+    if (!hasCriteria(criteria) && !(useCase === 'mtb' && cohortFilter)) {
+        throw new ToolError(useCase === 'mtb' ?
+            'At least one non-empty MTB criterion is required. Add a diagnosis, morphology, gene alteration, medication, or response, or give cohorts to count all patients of a cohort.' :
+            'At least one non-empty RD criterion is required. Add a diagnosis, HPO term, or variant.');
     }
 
     if (useCase === 'mtb') {
@@ -575,33 +579,65 @@ function hasVariantText(useCase: 'mtb' | 'rd', criteria: any): boolean {
 
 const numberFormat = new Intl.NumberFormat('de-DE');
 
-export function populationStatement(useCase: 'mtb' | 'rd', criteria: any, count: number, total?: number): string {
+function cohortsWord(cohorts: IDisplayCoding[]): string {
+    return cohorts.length > 1 ? 'dieser Kohorten' : 'dieser Kohorte';
+}
+
+/** A query with criteria and a cohort filter is put in relation to the patients of those cohorts, not to the site. */
+function hasCohortTotal(useCase: 'mtb' | 'rd', criteria: any, cohorts: IDisplayCoding[]): boolean {
+    return cohorts.length > 0 && statementPrefix(useCase, criteria) !== '';
+}
+
+/**
+ * `cohorts`: display names of the MTB cohort filter. With criteria, `total` is the number of patients in those
+ * cohorts; without criteria, the query covers all patients of the cohorts and `total` is the site total.
+ */
+export function populationStatement(useCase: 'mtb' | 'rd', criteria: any, count: number, total?: number, cohorts: IDisplayCoding[] = []): string {
     const prefix = statementPrefix(useCase, criteria);
     const unit = useCase === 'mtb' ? 'Patienten' : 'Fälle';
-    const numbers = total === undefined ? numberFormat.format(count) : `${numberFormat.format(count)} von ${numberFormat.format(total)} ${unit}`;
+    const cohortTotal = hasCohortTotal(useCase, criteria, cohorts);
+    const filter = cohorts.length > 0 ?
+        `, gefiltert nach ${cohorts.length > 1 ? 'Kohorten' : 'Kohorte'}: ${cohorts.map((cohort) => cohort.display).join(' ODER ')}` :
+        '';
+    const population = `${prefix || `Alle ${unit} des Standorts`}${filter}`;
+    const numbers = total === undefined ?
+        `${numberFormat.format(count)} ${unit} (${cohortTotal ? `Gesamtzahl ${cohortsWord(cohorts)}` : 'Standortgesamtzahl'} unbekannt)` :
+        `${numberFormat.format(count)} von ${numberFormat.format(total)} ${unit}${cohortTotal ? ` ${cohortsWord(cohorts)}` : ''}`;
     const spelling = count === 0 && hasVariantText(useCase, criteria) ?
         ' (dass es keine Treffer gibt, kann auch an einer abweichenden Schreibweise der Variante liegen)' :
         '';
 
-    return `${prefix}: ${numbers}${total === undefined ? ` ${unit} (Standortgesamtzahl unbekannt)` : ''}${spelling}`;
+    return `${population}: ${numbers}${spelling}`;
 }
 
-export function createQueryCard(record: IQueryRecord, criteria: any, expiresAfter: number): IQueryCard {
+export function createQueryCard(record: IQueryRecord, criteria: any, expiresAfter: number, cohorts: IDisplayCoding[] = []): IQueryCard {
     let url = '';
 
     if (record.queryId) {
         url = record.useCase === 'mtb' ? `/mtb/query/${record.queryId}/summary` : `/rd/query/${record.queryId}`;
     }
 
+    const chips = record.useCase === 'mtb' ? chipsForMTB(criteria) : chipsForRD(criteria);
+
+    if (cohorts.length > 0) {
+        chips.push({
+            label: 'Kohortenfilter', 
+            operator: 'or', 
+            values: cohorts.map((cohort) => cohort.display), 
+        });
+    }
+
     return {
         useCase: record.useCase,
         handle: record.handle,
         queryId: record.queryId,
-        statement: populationStatement(record.useCase, criteria, record.count, record.total),
-        criteria: record.useCase === 'mtb' ? chipsForMTB(criteria) : chipsForRD(criteria),
+        statement: populationStatement(record.useCase, criteria, record.count, record.total, cohorts),
+        criteria: chips,
         count: record.count,
         total: record.total,
+        ...(hasCohortTotal(record.useCase, criteria, cohorts) ? { totalLabel: `Patienten ${cohortsWord(cohorts)}` } : {}),
         url,
+        ...(url && cohorts.length > 0 ? { note: 'Der Abfragebereich öffnet die Abfrage ohne Kohortenfilter; wählen Sie die Kohorte dort im Filter aus.' } : {}),
         expiresAt: new Date(Date.now() + expiresAfter * 1000).toISOString(),
     };
 }

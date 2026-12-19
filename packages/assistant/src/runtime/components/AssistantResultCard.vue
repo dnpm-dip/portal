@@ -63,6 +63,12 @@ export default defineComponent({
                 percent-label="Anteil [%]"
                 x-axis-label="Anzahl [n]"
             />
+            <p
+                v-if="card.note"
+                class="mb-0 mt-2 text-xs text-fg-muted"
+            >
+                {{ card.note }}
+            </p>
         </template>
         <template v-else>
             <h6 class="section-label">

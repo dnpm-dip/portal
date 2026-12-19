@@ -1027,7 +1027,7 @@ describe('runTurn', () => {
         expect(requests).toHaveLength(1);
         expect(answer).toMatchObject({
             type: 'answer',
-            text: 'Diese Frage kann ich mit den aggregierten Kohortendaten dieses Standorts nicht beantworten. ' +
+            text: 'Diese Frage kann ich mit den aggregierten Daten dieses Standorts nicht beantworten. ' +
                 'Grund: Die Daten enthalten keine Angaben zu einzelnen Patienten.',
         });
         expect(result.answer).not.toContain('Sotorasib');
@@ -1089,7 +1089,7 @@ describe('runTurn', () => {
             tools: [createCannotAnswerTool()],
         });
 
-        expect(events.find((e) => e.type === 'answer')).toMatchObject({ text: 'Diese Frage kann ich mit den aggregierten Kohortendaten dieses Standorts nicht beantworten.' });
+        expect(events.find((e) => e.type === 'answer')).toMatchObject({ text: 'Diese Frage kann ich mit den aggregierten Daten dieses Standorts nicht beantworten.' });
     });
 
     it('accepts count, total and share of queries from earlier turns as evidence', async () => {

@@ -60,11 +60,19 @@ export const lookupCodeSchema = z.object({
     limit: z.number().int().min(1).max(10).nullish().describe('Maximum candidates per term; defaults to 8.'),
 }).strict();
 
+/** Cohort codes are slugs; the gateway splits the `cohort[code]` parameter on `,`, `|` and `+`. */
+const COHORT_CODE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 export const runQuerySchema = z.object({
     // The loop checks arguments against this union before run_query runs and would only report
     // "Invalid input". On failure the raw value passes through, so run_query can report the issues
     // of the use case's own schema. `ctx` is undefined while zod renders the JSON schema.
     criteria: z.union([mtbCriteriaSchema, rdCriteriaSchema]).catch((ctx) => ctx?.input as z.infer<typeof mtbCriteriaSchema>),
+    cohorts: z.array(z.string().regex(COHORT_CODE, 'Expected a cohort code as listed by describe_data, such as msk-chord-2024')).max(MAX_ITEMS).nullish().describe([
+        'MTB only. Cohort codes from describe_data (one cohort = one published study or data collection).',
+        'A result filter: counts and every view of the query cover only patients in at least one of these cohorts.',
+        'With cohorts, criteria may be {} to count all patients of the cohorts.',
+    ].join(' ')),
 }).strict();
 
 const osSurvival = z.object({
@@ -78,11 +86,12 @@ const pfsSurvival = z.object({
 
 export const getViewSchema = z.object({
     handle: z.string().regex(/^q[1-9]\d*$/),
-    view: z.enum(['demographics', 'tumor-diagnostics', 'medication', 'gene-alterations', 'therapy-responses', 'survival-statistics', 'diagnostics']),
+    view: z.enum(['demographics', 'tumor-diagnostics', 'medication', 'gene-alterations', 'therapy-responses', 'survival-statistics', 'cohorts', 'diagnostics']),
     part: z.string().min(1).nullish().describe([
         'Distribution within the view. Defaults: demographics=gender (gender, age, site);',
         'tumor-diagnostics=entities (entities, morphologies); medication=recommendations (recommendations, therapies);',
-        'gene-alterations=alterations; therapy-responses=responses; survival-statistics=median; RD diagnostics=diagnoses (diagnoses, hpo).',
+        'gene-alterations=alterations; therapy-responses=responses; survival-statistics=median;',
+        'MTB cohorts=memberships (memberships: patients per cohort; source: patients per source cohort); RD diagnostics=diagnoses (diagnoses, hpo).',
     ].join(' ')),
     survival: z.union([osSurvival, pfsSurvival]).nullish().describe('Only for survival-statistics. Valid pairs: os+none/tumor-entity/treatment-obtained, pfs+therapy.'),
 }).strict();

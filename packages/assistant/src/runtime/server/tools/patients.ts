@@ -1,6 +1,7 @@
 import type { ITableCard, UseCase } from '../../shared/types';
 import {
     coding,
+    cohortNames,
     label,
     prune,
     shortId,
@@ -225,6 +226,31 @@ function matchText(match: Json): string {
     return [match.display, match.relation].filter((part) => typeof part === 'string' && part).join(': ');
 }
 
+/** Card cell for a patient's cohorts: the source cohort marked, then the other memberships. */
+function cohortCell(cohorts: { source?: string; memberships?: string[] } | undefined): string {
+    if (!cohorts) {
+        return '';
+    }
+
+    const others = (cohorts.memberships ?? []).filter((name) => name !== cohorts.source);
+
+    return [cohorts.source ? `${cohorts.source} (Quelle)` : undefined, ...others].filter(Boolean).join(', ');
+}
+
+/** Adds a Kohorten column when any row's patient has cohorts (MTB records can; RD records never do). */
+function withCohortColumn(columns: string[], rows: (string | number)[][], cohorts: (Json | undefined)[]) {
+    const shown = cohorts.some(Boolean);
+
+    if (!shown) {
+        return { columns, rows };
+    }
+
+    return {
+        columns: [...columns, 'Kohorten'],
+        rows: rows.map((row, index) => [...row, cohortCell(cohorts[index])]),
+    };
+}
+
 function tableCard(ctx: IToolContext, card: Pick<ITableCard, 'view' | 'title' | 'columns' | 'rows' | 'note'>): ITableCard {
     return {
         kind: 'table',
@@ -283,6 +309,7 @@ export function createFindPatientTool(): ITool {
                     lastBoardDecision: entry.lastBoardDecision,
                     solved: entry.solved,
                     managingSite: label(entry.managingSite),
+                    cohorts: cohortNames(entry.cohorts),
                 });
 
                 markAmbiguity(ctx, ref, ambiguous);
@@ -301,8 +328,11 @@ export function createFindPatientTool(): ITool {
                     card: tableCard(ctx, {
                         view: 'patient-directory',
                         title: 'Gefundene Patienten',
-                        columns: ['Kürzel', 'Geschlecht', 'Alter', 'Hauptdiagnose', 'Letzter Beschluss'],
-                        rows: patients.map((p) => [p.shortId, p.sex ?? '', p.age ?? '', p.mainDiagnosis ?? '', p.lastBoardDecision ?? '']),
+                        ...withCohortColumn(
+                            ['Kürzel', 'Geschlecht', 'Alter', 'Hauptdiagnose', 'Letzter Beschluss'],
+                            patients.map((p) => [p.shortId, p.sex ?? '', p.age ?? '', p.mainDiagnosis ?? '', p.lastBoardDecision ?? '']),
+                            patients.map((p) => p.cohorts),
+                        ),
                         note: result.size > patients.length ? `${result.size} Treffer, die ersten ${patients.length} gezeigt.` : undefined,
                     }),
                 });
@@ -414,6 +444,7 @@ function similarity(row: Json) {
         reasons: (row.rowItems?.notes ?? []).map((n: Json) => n?.text).filter(Boolean),
         matches: matches.map(matchText).filter(Boolean).slice(0, 8),
         summary: candidateSummary(row.summary),
+        cohorts: cohortNames(row.cohorts ?? row.summary?.cohorts),
     });
 }
 
@@ -497,15 +528,18 @@ export function createSimilarPatientsTool(): ITool {
                     card: tableCard(ctx, {
                         view: 'similarity',
                         title: `Ähnlich zu ${ref.shortId}`,
-                        columns: ['Rang', 'Kürzel', 'Ähnlichkeit', 'Score', 'Diagnose', 'Alter'],
-                        rows: patients.map((p) => [
-                            p.rank ?? '',
-                            p.shortId,
-                            p.similarity ?? '',
-                            p.score ?? '',
-                            p.summary?.mainDiagnosis ?? p.summary?.diagnoses?.[0] ?? '',
-                            p.summary?.age ?? '',
-                        ]),
+                        ...withCohortColumn(
+                            ['Rang', 'Kürzel', 'Ähnlichkeit', 'Score', 'Diagnose', 'Alter'],
+                            patients.map((p) => [
+                                p.rank ?? '',
+                                p.shortId,
+                                p.similarity ?? '',
+                                p.score ?? '',
+                                p.summary?.mainDiagnosis ?? p.summary?.diagnoses?.[0] ?? '',
+                                p.summary?.age ?? '',
+                            ]),
+                            patients.map((p) => p.cohorts),
+                        ),
                         note: [
                             'DIP-Ähnlichkeitssuche, Standardmaß. Kürzel sind nicht eindeutig.',
                             rows.length > kept ? `${rows.length - kept} weitere aus Platzgründen nicht gezeigt.` : '',

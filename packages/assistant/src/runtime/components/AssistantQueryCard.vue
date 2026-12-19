@@ -118,11 +118,17 @@ export default defineComponent({
             </DFact>
             <DFact
                 v-if="card.total !== undefined"
-                :label="card.useCase === 'rd' ? 'Fälle insgesamt' : 'Patienten insgesamt'"
+                :label="card.totalLabel ?? (card.useCase === 'rd' ? 'Fälle insgesamt' : 'Patienten insgesamt')"
             >
                 {{ formatCount(card.total) }}
             </DFact>
         </div>
+        <p
+            v-if="card.url && card.note"
+            class="mb-2 text-sm text-fg-muted"
+        >
+            {{ card.note }}
+        </p>
         <p
             v-if="card.url && expired"
             class="mb-0 text-sm text-fg-muted"

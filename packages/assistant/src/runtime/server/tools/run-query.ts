@@ -13,7 +13,12 @@ export function createRunQueryTool(): ITool {
     return {
         name: 'run_query',
         label: 'Abfrage ausführen',
-        description: 'Validate simplified criteria, run a local aggregate DIP query, and return a conversation-local q handle with counts. Every proposed code must come from lookup_code. At least one criterion is required. Never use this for single patients.',
+        description: [
+            'Validate simplified criteria, run a local aggregate DIP query, and return a conversation-local q handle with counts.',
+            'Every proposed code must come from lookup_code. At least one criterion is required, except in MTB with cohorts:',
+            'cohorts (codes from describe_data) filter the query and all its views to patients of those cohorts, and with',
+            'criteria {} the query counts all patients of the cohorts. Never use this for single patients.',
+        ].join(' '),
         schema: runQuerySchema,
         async run(ctx, args) {
             const cleaned = removeNulls(args.criteria);
@@ -28,7 +33,7 @@ export function createRunQueryTool(): ITool {
                 throw new ToolError(`The criteria do not match the ${ctx.useCase.toUpperCase()} schema (${issues}). Correct these fields and retry.`);
             }
 
-            return executeQuery(ctx, parsed.data as SimplifiedCriteria);
+            return executeQuery(ctx, parsed.data as SimplifiedCriteria, args.cohorts ?? []);
         },
         summarize(result) {
             const { count } = (result as { count: number });

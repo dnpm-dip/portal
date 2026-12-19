@@ -6,26 +6,84 @@ import {
     createQueryCard,
     criteriaWithDisplays,
     findMissingEchoDisplay,
+    hasCriteria,
+    isCoding,
     translateCriteria,
     validateCriteriaShape,
 } from './criteria';
-import type { 
-    IDipQuery, 
-    IPatientMatchCollection, 
-    IRunQueryResult, 
-    QueryToolContext, 
-    SimplifiedCriteria, 
+import type {
+    ICoding,
+    IDipQuery,
+    IDisplayCoding,
+    IPatientMatchCollection,
+    IRunQueryResult,
+    QueryToolContext,
+    SimplifiedCriteria,
 } from './types';
 
-const TOTAL_TTL_MS = 10 * 60 * 1000;
-const totalLoads = new Map<UseCase, {
-    expiresAt: number; 
-    promise: Promise<number>; 
-    value?: number 
-}>();
+const SITE_TTL_MS = 10 * 60 * 1000;
+/** Shown in the error for an unknown cohort code; describe_data lists more. */
+const MAX_LISTED_COHORTS = 30;
+
+interface ISiteLoad<T> {
+    expiresAt: number;
+    promise: Promise<T>;
+    value?: T;
+}
+
+/** Site totals by use case and cohort filter (see totalKey). */
+const totalLoads = new Map<string, ISiteLoad<number>>();
+/** MTB cohorts of the site, by use case. */
+const cohortLoads = new Map<string, ISiteLoad<IDisplayCoding[]>>();
 
 function isStatus(error: unknown, status: number): boolean {
     return error instanceof DipError && error.status === status;
+}
+
+function totalKey(useCase: UseCase, cohorts?: string[]): string {
+    return cohorts?.length ? `${useCase}:${[...cohorts].sort().join(',')}` : useCase;
+}
+
+/** The `cohort[code]` result filter of DIP: a patient matches when any of its cohorts has one of the codes. */
+export function cohortQuery(cohorts?: string[]): Record<string, string> {
+    return cohorts?.length ? { 'cohort[code]': cohorts.join(',') } : {};
+}
+
+/** Loads a site-wide value once per TTL. Concurrent callers share the load; a failed load is not kept. */
+async function shared<T>(cache: Map<string, ISiteLoad<T>>, key: string, load: () => Promise<T>): Promise<T> {
+    const cached = cache.get(key);
+
+    if (cached && cached.expiresAt > Date.now()) {
+        return cached.promise;
+    }
+
+    const entry: ISiteLoad<T> = { expiresAt: Date.now() + SITE_TTL_MS, promise: load() };
+
+    cache.set(key, entry);
+
+    try {
+        const value = await entry.promise;
+
+        entry.value = value;
+
+        return value;
+    } catch (error) {
+        if (cache.get(key) === entry) {
+            cache.delete(key);
+        }
+
+        throw error;
+    }
+}
+
+function cachedValue<T>(cache: Map<string, ISiteLoad<T>>, key: string): T | undefined {
+    const cached = cache.get(key);
+
+    if (!cached || cached.expiresAt <= Date.now()) {
+        return undefined;
+    }
+
+    return cached.value;
 }
 
 async function submit(ctx: QueryToolContext, criteria?: Record<string, unknown>): Promise<IDipQuery | undefined> {
@@ -43,10 +101,19 @@ async function submit(ctx: QueryToolContext, criteria?: Record<string, unknown>)
     }
 }
 
-async function count(ctx: QueryToolContext, queryId: string): Promise<number> {
+/** The body criteria of a query; MTB without criteria (cohort filter only) submits none, like the denominator query. */
+function submittedCriteria(useCase: UseCase, criteria: SimplifiedCriteria): Record<string, unknown> | undefined {
+    if (hasCriteria(criteria)) {
+        return translateCriteria(useCase, criteria);
+    }
+
+    return useCase === 'rd' ? {} : undefined;
+}
+
+async function count(ctx: QueryToolContext, queryId: string, cohorts?: string[]): Promise<number> {
     try {
         const result = await ctx.dip.get<IPatientMatchCollection>(`${ctx.useCase}/queries/${queryId}/patient-matches`, {
-            query: { limit: 0 },
+            query: { limit: 0, ...cohortQuery(cohorts) },
             signal: ctx.signal,
         });
 
@@ -60,71 +127,95 @@ async function count(ctx: QueryToolContext, queryId: string): Promise<number> {
     }
 }
 
-async function loadTotal(ctx: QueryToolContext): Promise<number> {
-    const query = await submit(ctx, ctx.useCase === 'rd' ? {} : undefined);
+/**
+ * Runs `read` on a new local query without criteria (all patients of the site) and deletes it afterwards.
+ * Shared by concurrent callers, so one user's cancel must not fail the others (the client timeout still applies).
+ */
+async function withSiteQuery<T>(ctx: QueryToolContext, read: (detached: QueryToolContext, queryId: string) => Promise<T>): Promise<T> {
+    const detached = { ...ctx, signal: new AbortController().signal };
+    const query = await submit(detached, ctx.useCase === 'rd' ? {} : undefined);
 
     if (!query) {
         throw new Error('The DIP denominator query returned no results');
     }
 
     try {
-        return await count(ctx, query.id);
+        return await read(detached, query.id);
     } finally {
         await ctx.dip.delete(`${ctx.useCase}/queries/${query.id}`).catch(() => undefined);
     }
 }
 
-export async function getSiteTotal(ctx: QueryToolContext): Promise<number> {
-    const cached = totalLoads.get(ctx.useCase);
-
-    if (cached && cached.expiresAt > Date.now()) {
-        return cached.promise;
-    }
-
-    const entry: {
-        expiresAt: number; 
-        promise: Promise<number>; 
-        value?: number 
-    } = {
-        expiresAt: Date.now() + TOTAL_TTL_MS,
-        // Shared by concurrent callers: one user's cancel must not fail the others (the client timeout still applies).
-        promise: loadTotal({ ...ctx, signal: new AbortController().signal }),
-    };
-
-    totalLoads.set(ctx.useCase, entry);
-
-    try {
-        const total = await entry.promise;
-
-        entry.value = total;
-
-        return total;
-    } catch (error) {
-        if (totalLoads.get(ctx.useCase) === entry) {
-            totalLoads.delete(ctx.useCase);
-        }
-
-        throw error;
-    }
+/** All patients of the site, or with `cohorts` all patients of those cohorts. */
+export async function getSiteTotal(ctx: QueryToolContext, cohorts?: string[]): Promise<number> {
+    return shared(totalLoads, totalKey(ctx.useCase, cohorts), () => withSiteQuery(ctx, (detached, queryId) => count(detached, queryId, cohorts)));
 }
 
 /** The site total, or undefined when it cannot be loaded: a count stays valid without its denominator. */
-async function siteTotalIfKnown(ctx: QueryToolContext): Promise<number | undefined> {
+async function siteTotalIfKnown(ctx: QueryToolContext, cohorts?: string[]): Promise<number | undefined> {
     try {
-        return await getSiteTotal(ctx);
+        return await getSiteTotal(ctx, cohorts);
     } catch {
         return undefined;
     }
 }
 
-export function getCachedSiteTotal(useCase: UseCase): number | undefined {
-    const cached = totalLoads.get(useCase);
+export function getCachedSiteTotal(useCase: UseCase, cohorts?: string[]): number | undefined {
+    return cachedValue(totalLoads, totalKey(useCase, cohorts));
+}
 
-    if (!cached || cached.expiresAt <= Date.now()) {
-        return undefined;
+/** The MTB cohorts present at this site (DIP's cohort filter of a query without criteria), sorted by code. */
+export async function getSiteCohorts(ctx: QueryToolContext): Promise<IDisplayCoding[]> {
+    return shared(cohortLoads, ctx.useCase, () => withSiteQuery(ctx, async (detached, queryId) => {
+        const filter = await detached.dip.get<{ code?: ICoding[] }>(`${ctx.useCase}/queries/${queryId}/filters/cohort`, { signal: detached.signal });
+
+        return (Array.isArray(filter?.code) ? filter.code : [])
+            .filter(isCoding)
+            .map((coding) => ({ code: coding.code, display: coding.display || coding.code }))
+            .sort((a, b) => a.code.localeCompare(b.code));
+    }));
+}
+
+/** Checks the codes against the cohorts of the site and returns them with display names. */
+async function resolveCohorts(ctx: QueryToolContext, codes: string[]): Promise<IDisplayCoding[]> {
+    let site: IDisplayCoding[];
+
+    try {
+        site = await getSiteCohorts(ctx);
+    } catch (error) {
+        if (error instanceof DipError && (error.status === 404 || error.status >= 500)) {
+            throw new ToolError(`The cohorts of this site could not be loaded (HTTP ${error.status}); this DIP backend may not support cohort filters. Answer without cohorts or call cannot_answer.`);
+        }
+
+        throw error;
     }
 
-    return cached.value;
+    const known = new Map(site.map((cohort) => [cohort.code, cohort]));
+    const unknown = codes.filter((code) => !known.has(code));
+
+    if (unknown.length > 0) {
+        const listed = site.slice(0, MAX_LISTED_COHORTS).map((cohort) => `${cohort.code} (${cohort.display})`).join(', ');
+
+        throw new ToolError(`Unknown cohort code${unknown.length > 1 ? 's' : ''} ${unknown.map((code) => `"${code}"`).join(', ')}. ${site.length > 0 ? `Cohorts at this site: ${listed}.` : 'This site has no cohorts.'} Use these codes.`);
+    }
+
+    return codes.map((code) => known.get(code)!);
+}
+
+/** Display names for a stored cohort filter; a code stands for itself when the site list cannot be loaded. */
+async function cohortDisplays(ctx: QueryToolContext, codes?: string[]): Promise<IDisplayCoding[]> {
+    if (!codes?.length) {
+        return [];
+    }
+
+    const site = await getSiteCohorts(ctx).catch(() => [] as IDisplayCoding[]);
+
+    return codes.map((code) => site.find((cohort) => cohort.code === code) ?? { code, display: code });
+}
+
+/** With criteria, a cohort-filtered query is put in relation to all patients of those cohorts; without, to the site. */
+function totalOf(ctx: QueryToolContext, criteria: SimplifiedCriteria, cohorts?: string[]): Promise<number | undefined> {
+    return siteTotalIfKnown(ctx, hasCriteria(criteria) ? cohorts : undefined);
 }
 
 async function checkEcho(ctx: QueryToolContext, query: IDipQuery): Promise<void> {
@@ -144,9 +235,9 @@ function percentOf(count: number, total: number | undefined): { percent?: number
 }
 
 /** Sends the record's latest card and keeps its statement for later turns' prompts. */
-async function emitCard(ctx: QueryToolContext, record: IQueryRecord, query?: IDipQuery) {
+async function emitCard(ctx: QueryToolContext, record: IQueryRecord, query?: IDipQuery, cohorts?: IDisplayCoding[]) {
     const displayed = await criteriaWithDisplays(ctx as any, record.criteria as SimplifiedCriteria, query?.criteria);
-    const card = createQueryCard(record, displayed, query?.expiresAfter ?? 600);
+    const card = createQueryCard(record, displayed, query?.expiresAfter ?? 600, cohorts ?? await cohortDisplays(ctx, record.cohorts));
 
     record.statement = card.statement;
     ctx.emit({ type: 'query', card });
@@ -154,19 +245,40 @@ async function emitCard(ctx: QueryToolContext, record: IQueryRecord, query?: IDi
     return { card, displayed };
 }
 
-export async function executeQuery(ctx: QueryToolContext, input: SimplifiedCriteria): Promise<IRunQueryResult> {
-    validateCriteriaShape(ctx.useCase, input);
+/** What count and total mean under a cohort filter, for the model. */
+function cohortNote(criteria: SimplifiedCriteria, cohorts: IDisplayCoding[]): string | undefined {
+    if (cohorts.length === 0) {
+        return undefined;
+    }
 
+    return hasCriteria(criteria) ?
+        'count and total cover only patients of the cohort filter: total is the number of patients in these cohorts at this site, and percent refers to it.' :
+        'count is the number of patients in these cohorts (a patient in several of them counts once); total and percent refer to all patients of the site.';
+}
+
+/** `cohortCodes`: MTB cohort result filter, sent with the count, the total and every view; criteria may then be empty. */
+export async function executeQuery(ctx: QueryToolContext, input: SimplifiedCriteria, cohortCodes: string[] = []): Promise<IRunQueryResult> {
+    const codes = [...new Set(cohortCodes)];
+
+    if (codes.length > 0 && ctx.useCase !== 'mtb') {
+        throw new ToolError('Cohorts exist only in MTB data; RD records have no cohort. Remove cohorts and retry, or call cannot_answer.');
+    }
+
+    validateCriteriaShape(ctx.useCase, input, codes.length > 0);
+
+    const cohorts = codes.length > 0 ? await resolveCohorts(ctx, codes) : [];
     const criteria = await canonicaliseCriteria(ctx, input);
-    const query = await submit(ctx, translateCriteria(ctx.useCase, criteria));
+    const query = await submit(ctx, submittedCriteria(ctx.useCase, criteria));
     const handle = `q${ctx.state.nextHandle++}`;
+    const note = cohortNote(criteria, cohorts);
 
     if (!query) {
-        const total = await siteTotalIfKnown(ctx);
+        const total = await totalOf(ctx, criteria, codes);
         const record: IQueryRecord = {
             handle,
             useCase: ctx.useCase,
             criteria,
+            ...(codes.length > 0 ? { cohorts: codes } : {}),
             queryId: '',
             count: 0,
             total,
@@ -175,15 +287,17 @@ export async function executeQuery(ctx: QueryToolContext, input: SimplifiedCrite
 
         ctx.state.queries[handle] = record;
 
-        const { card, displayed } = await emitCard(ctx, record);
+        const { card, displayed } = await emitCard(ctx, record, undefined, cohorts);
 
         return {
-            handle, 
-            count: 0, 
-            total, 
+            handle,
+            count: 0,
+            total,
             ...percentOf(0, total),
-            criteria: displayed, 
-            statement: card.statement, 
+            criteria: displayed,
+            ...(cohorts.length > 0 ? { cohorts } : {}),
+            statement: card.statement,
+            ...(note ? { note } : {}),
         };
     }
 
@@ -192,18 +306,19 @@ export async function executeQuery(ctx: QueryToolContext, input: SimplifiedCrite
     let matchCount: number;
 
     try {
-        matchCount = await count(ctx, query.id);
+        matchCount = await count(ctx, query.id, codes);
     } catch (error) {
         await ctx.dip.delete(`${ctx.useCase}/queries/${query.id}`).catch(() => undefined);
 
         throw error;
     }
 
-    const total = await siteTotalIfKnown(ctx);
+    const total = await totalOf(ctx, criteria, codes);
     const record: IQueryRecord = {
         handle,
         useCase: ctx.useCase,
         criteria,
+        ...(codes.length > 0 ? { cohorts: codes } : {}),
         queryId: query.id,
         count: matchCount,
         total,
@@ -212,22 +327,24 @@ export async function executeQuery(ctx: QueryToolContext, input: SimplifiedCrite
 
     ctx.state.queries[handle] = record;
 
-    const { card, displayed } = await emitCard(ctx, record, query);
+    const { card, displayed } = await emitCard(ctx, record, query, cohorts);
 
     return {
-        handle, 
-        count: matchCount, 
-        total, 
+        handle,
+        count: matchCount,
+        total,
         ...percentOf(matchCount, total),
-        criteria: displayed, 
-        statement: card.statement, 
+        criteria: displayed,
+        ...(cohorts.length > 0 ? { cohorts } : {}),
+        statement: card.statement,
+        ...(note ? { note } : {}),
     };
 }
 
 /**
  * Makes sure the record's DIP session exists and re-sends its card with the renewed expiry.
- * An expired session is re-created from the stored criteria (validated again); when that
- * finds nothing, the record becomes a zero-match record with its card, and a ToolError follows.
+ * An expired session is re-created from the stored criteria (validated again) and cohort filter; when
+ * that finds nothing, the record becomes a zero-match record with its card, and a ToolError follows.
  */
 export async function ensureLiveQuery(ctx: QueryToolContext, record: IQueryRecord): Promise<IDipQuery> {
     let live: IDipQuery | undefined;
@@ -247,14 +364,14 @@ export async function ensureLiveQuery(ctx: QueryToolContext, record: IQueryRecor
     }
 
     const criteria = await canonicaliseCriteria(ctx, record.criteria as SimplifiedCriteria);
-    const query = await submit(ctx, translateCriteria(ctx.useCase, criteria));
+    const query = await submit(ctx, submittedCriteria(ctx.useCase, criteria));
 
     record.criteria = criteria;
 
     if (!query) {
         record.queryId = '';
         record.count = 0;
-        record.total = await siteTotalIfKnown(ctx);
+        record.total = await totalOf(ctx, criteria, record.cohorts);
         record.updatedAt = Date.now();
         await emitCard(ctx, record);
 
@@ -263,8 +380,8 @@ export async function ensureLiveQuery(ctx: QueryToolContext, record: IQueryRecor
 
     await checkEcho(ctx, query);
     record.queryId = query.id;
-    record.count = await count(ctx, query.id);
-    record.total = await siteTotalIfKnown(ctx);
+    record.count = await count(ctx, query.id, record.cohorts);
+    record.total = await totalOf(ctx, criteria, record.cohorts);
     record.updatedAt = Date.now();
     await emitCard(ctx, record, query);
 
@@ -273,6 +390,7 @@ export async function ensureLiveQuery(ctx: QueryToolContext, record: IQueryRecor
 
 export function resetQueryCaches(): void {
     totalLoads.clear();
+    cohortLoads.clear();
 }
 
 export async function deleteQuery(dip: IDipClient, useCase: UseCase, queryId: string, signal?: AbortSignal): Promise<void> {

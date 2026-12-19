@@ -56,4 +56,29 @@ describe('AssistantResultCard', () => {
         expect(wrapper.text()).toContain('Fälle');
         expect(wrapper.text()).toContain('N = 10');
     });
+
+    it('shows the note of a distribution card', () => {
+        const card: IDistributionCard = {
+            kind: 'distribution',
+            useCase: 'mtb',
+            handle: 'q1',
+            queryId: 'query-1',
+            view: 'cohorts',
+            title: 'Kohorten-Zugehörigkeit',
+            unit: 'Patienten',
+            keyLabel: 'Kohorte',
+            total: 301,
+            rows: [{
+                key: 'msk-chord-2024', 
+                label: 'MSK-CHORD (Jee et al. 2024)', 
+                count: 120, 
+                percent: 39.87,
+            }],
+            note: 'Ein Patient kann mehreren Kohorten angehören; Anteile bezogen auf alle 301 Patienten, Summe über 100 % möglich.',
+        };
+        const { wrapper } = mountComponent(AssistantResultCard, { card });
+
+        expect(wrapper.text()).toContain('Ein Patient kann mehreren Kohorten angehören');
+    });
 });
+
