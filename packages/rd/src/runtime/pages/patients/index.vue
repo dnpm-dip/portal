@@ -1,8 +1,17 @@
 <script setup lang="ts">
 import { usePermissionCheckState } from '@authup/client-web-kit';
-import { DPatientDirectory, DSimilarityEntryButton, PageMetaKey } from '@dnpm-dip/vue';
+import {
+    DPatientDirectory,
+    DSimilarityEntryButton,
+    PageMetaKey,
+    usePatientDirectoryStore,
+    useQueryFilterStore,
+    useToast,
+} from '@dnpm-dip/vue';
+import { VCButton } from '@vuecs/button';
 import { VCIcon } from '@vuecs/icon';
-import { definePageMeta } from '#imports';
+import { computed, ref } from 'vue';
+import { definePageMeta, navigateTo } from '#imports';
 import { injectHTTPClient } from '../../core/http-client';
 import { PermissionName } from '../../domains';
 
@@ -14,7 +23,35 @@ definePageMeta({
 
 const { allowed: directoryRead, settled: directorySettled } = usePermissionCheckState({ name: PermissionName.PATIENT_DIRECTORY_READ });
 const { allowed: recordRead, settled: recordSettled } = usePermissionCheckState({ name: PermissionName.PATIENT_RECORD_READ });
+const { allowed: summaryRead } = usePermissionCheckState({ name: PermissionName.RESULT_SUMMARY_READ });
 const { similarity } = injectHTTPClient();
+const directoryStore = usePatientDirectoryStore();
+const filterStore = useQueryFilterStore();
+const toast = useToast();
+const canEvaluate = computed(() => directoryRead.value && recordRead.value && summaryRead.value && !!directoryStore.sessions.rd);
+const opening = ref(false);
+
+async function openEvaluation() {
+    if (opening.value) {
+        return;
+    }
+
+    opening.value = true;
+
+    try {
+        const session = await directoryStore.ensureSession('rd');
+
+        if (session) {
+            filterStore.reset();
+            filterStore.resetActive();
+            await navigateTo({ path: `/rd/query/${session.id}/summary` });
+        }
+    } catch (error) {
+        toast.showError(Error.isError(error) ? error : new Error('Die Abfrage konnte nicht geöffnet werden.'));
+    } finally {
+        opening.value = false;
+    }
+}
 </script>
 <template>
     <main lang="de">
@@ -33,6 +70,20 @@ const { similarity } = injectHTTPClient();
                     Seltene Erkrankungen · eigener Standort
                 </p>
             </div>
+            <VCButton
+                v-if="canEvaluate"
+                type="button"
+                size="sm"
+                color="neutral"
+                variant="soft"
+                class="ms-auto shrink-0"
+                title="Alle Patienten des eigenen Standorts in der Abfrage öffnen, um sie z. B. nach Kohorte zu filtern"
+                :disabled="opening"
+                @click="openEvaluation"
+            >
+                <VCIcon name="fa6-solid:layer-group" />
+                Nach Kohorte auswerten
+            </VCButton>
         </header>
         <DPatientDirectory
             v-if="directorySettled && recordSettled"

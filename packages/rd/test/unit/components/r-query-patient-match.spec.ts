@@ -123,6 +123,50 @@ describe('RQueryPatientMatch', () => {
         expect(text).toContain('zygosity:');
     });
 
+    it('should show the cohorts as chips with the source cohort first and marked', () => {
+        const { wrapper } = mountPatientMatch(createPatientMatch({
+            cohorts: {
+                source: {
+                    code: 'phenopacket-store-2024',
+                    display: 'Phenopacket Store',
+                    system: 'dnpm-dip/cohort',
+                },
+                memberships: [
+                    {
+                        code: 'lirical-2020',
+                        display: 'LIRICAL (Robinson et al. 2020)',
+                        system: 'dnpm-dip/cohort',
+                    },
+                    {
+                        code: 'phenopacket-store-2024',
+                        display: 'Phenopacket Store',
+                        system: 'dnpm-dip/cohort',
+                    },
+                    { code: 'kaschta-2025', system: 'dnpm-dip/cohort' },
+                ],
+            },
+        }));
+
+        const chips = wrapper.findAll('[data-cohort-chip]');
+
+        expect(wrapper.text()).toContain('Kohorten');
+        expect(chips.map((chip) => chip.text())).toEqual([
+            'Phenopacket Store (Quell-Kohorte)',
+            'LIRICAL (Robinson et al. 2020)',
+            'kaschta-2025',
+        ]);
+        expect(chips[0]!.classes()).toContain('font-semibold');
+        expect(chips[0]!.attributes('title')).toBe('Quell-Kohorte (phenopacket-store-2024)');
+        expect(chips[1]!.classes()).not.toContain('font-semibold');
+    });
+
+    it('should show no cohort fact without cohorts', () => {
+        const { wrapper } = mountPatientMatch();
+
+        expect(wrapper.findAll('[data-cohort-chip]')).toHaveLength(0);
+        expect(wrapper.text()).not.toContain('Kohorten');
+    });
+
     it('should link to the patient detail page of the query', () => {
         const { wrapper } = mountPatientMatch();
 

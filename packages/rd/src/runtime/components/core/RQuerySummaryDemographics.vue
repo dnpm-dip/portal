@@ -6,7 +6,6 @@
   -->
 
 <script lang="ts">
-import { wrapFnWithBusyState } from '@authup/client-web-kit';
 import {
     DQuerySummaryDemographics,
     QueryEventBusEventName,
@@ -43,15 +42,45 @@ export default defineComponent({
         const busy = ref(false);
         const data = ref<null | QuerySummaryDemographics>(null);
         const error = ref<Error | null>(null);
-        const load = wrapFnWithBusyState(busy, async () => {
+
+        // A reload requested while a request runs (a second filter commit, e.g. a click on a cohort
+        // bar, or a session update) is not dropped: the request is repeated with the then current
+        // filters, and the response of the outdated request is discarded, so the last commit always wins.
+        let pending = false;
+        const fetchDemographics = async () => {
             try {
-                error.value = null;
-                data.value = await api.query.getDemographics(props.queryId, queryFilterStore.buildURLRecord());
+                const result = await api.query.getDemographics(props.queryId, queryFilterStore.buildURLRecord());
+
+                if (!pending) {
+                    error.value = null;
+                    data.value = result;
+                }
             } catch (e) {
-                error.value = Error.isError(e) ? e : new Error('Failed to load demographics');
-                data.value = null;
+                if (!pending) {
+                    error.value = Error.isError(e) ? e : new Error('Failed to load demographics');
+                    data.value = null;
+                }
             }
-        });
+        };
+
+        const load = async () => {
+            if (busy.value) {
+                pending = true;
+
+                return;
+            }
+
+            busy.value = true;
+
+            try {
+                do {
+                    pending = false;
+                    await fetchDemographics();
+                } while (pending);
+            } finally {
+                busy.value = false;
+            }
+        };
 
         Promise.resolve()
             .then(() => load());

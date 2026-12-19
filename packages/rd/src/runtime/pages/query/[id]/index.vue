@@ -15,6 +15,7 @@ import { VCNavItems } from '@vuecs/navigation';
 import { VCModal, VCModalContent } from '@vuecs/overlays';
 import type { NavigationItem } from '@vuecs/navigation';
 import { defineNuxtComponent, useRoute } from '#imports';
+import QueryCohortFilter from '../../../components/core/RQueryCohortFilter.vue';
 import QueryDiagnosisFilter from '../../../components/core/RQueryDiagnosisFilter.vue';
 import QueryHPOFilter from '../../../components/core/RQueryHPOFilter.vue';
 import SearchForm from '../../../components/core/RSearchForm.vue';
@@ -31,6 +32,7 @@ export default defineNuxtComponent({
         DQueryFilterContainer,
         DQueryInfoBox,
         QueryHPOFilter,
+        QueryCohortFilter,
         QueryDiagnosisFilter,
         DQueryPatientFilters,
         SearchForm,
@@ -204,6 +206,10 @@ export default defineNuxtComponent({
                     <QueryDiagnosisFilter
                         :query-id="entity.id"
                         @submit="handleSubmit"
+                    />
+
+                    <QueryCohortFilter
+                        :query-id="entity.id"
                     />
 
                     <QueryHPOFilter

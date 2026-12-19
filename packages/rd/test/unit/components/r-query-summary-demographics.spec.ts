@@ -163,4 +163,42 @@ describe('RQuerySummaryDemographics', () => {
         expect(wrapper.text()).toContain('Daten konnten nicht geladen werden.');
         expect(wrapper.findComponent(VCButton).exists()).toBe(true);
     });
+
+    it('should show the last committed filter when filters are committed while a request is pending', async () => {
+        const withCount = (count: number) : QuerySummaryDemographics => ({
+            ...summary,
+            genderDistribution: {
+                total: count,
+                elements: [{ key: { code: 'male', display: 'Männlich' }, value: { count, percent: 100 } }],
+            },
+        });
+        const kaschtaRequest = Promise.withResolvers<QuerySummaryDemographics>();
+        const {
+            wrapper,
+            client,
+            store,
+        } = await mountSummary((request) => {
+            const url = decodeURIComponent(request.url);
+
+            if (url.includes('cohort[code]=kaschta-2025')) {
+                return kaschtaRequest.promise;
+            }
+
+            return url.includes('cohort[code]=lirical-2020') ? withCount(120) : withCount(301);
+        });
+
+        store.setItems(QueryURLFilterKey.COHORT_CODE, [{ code: 'kaschta-2025' }]);
+        store.commit();
+        await flushPromises();
+        store.setItems(QueryURLFilterKey.COHORT_CODE, [{ code: 'lirical-2020' }]);
+        store.commit();
+        await flushPromises();
+
+        kaschtaRequest.resolve(withCount(30));
+        await flushPromises();
+
+        expect(client.requests).toHaveLength(3);
+        expect(decodeURIComponent(client.requests[2]?.url ?? '')).toContain('cohort[code]=lirical-2020');
+        expect(wrapper.findComponent({ name: 'DQuerySummaryDemographics' }).props('entity')).toEqual(withCount(120));
+    });
 });

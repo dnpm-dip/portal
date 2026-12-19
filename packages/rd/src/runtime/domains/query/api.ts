@@ -11,10 +11,12 @@ import { serializeURLQueryRecord } from '@dnpm-dip/kit';
 import type { PatientMatch, PatientRecord } from '../patient';
 import type {
     IQueryAPI,
+    QueryCohortFilter,
     QueryDiagnosisFilter,
     QueryHpoFilter,
     QuerySession,
     QuerySessionCreate,
+    QuerySummaryCohorts,
     QuerySummaryDiagnostics,
 } from './types';
 
@@ -70,6 +72,12 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
         return response.data;
     }
 
+    async getCohortFilter(id: string) : Promise<QueryCohortFilter> {
+        const response = await this.call({ method: 'GET', url: `rd/queries/${id}/filters/cohort` });
+
+        return response.data;
+    }
+
     /**
      * Get all patients in the context of a specific query.
      * @param id
@@ -90,6 +98,12 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
 
     async getDiagnostics(queryId: string, query?: URLQueryRecord) : Promise<QuerySummaryDiagnostics> {
         const response = await this.call({ method: 'GET', url: `rd/queries/${queryId}/diagnostics${this.buildRequestQueryString(query)}` });
+
+        return response.data;
+    }
+
+    async getCohorts(queryId: string, query?: URLQueryRecord) : Promise<QuerySummaryCohorts> {
+        const response = await this.call({ method: 'GET', url: `rd/queries/${queryId}/cohorts${this.buildRequestQueryString(query)}` });
 
         return response.data;
     }

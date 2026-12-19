@@ -7,9 +7,11 @@ import type {
 import type {
     PatientMatch,
     PatientRecord,
+    QueryCohortFilter,
     QueryDiagnosisFilter,
     QueryHpoFilter,
     QuerySession,
+    QuerySummaryCohorts,
     QuerySummaryDiagnostics,
 } from '../../../src/runtime/domains';
 import { createModuleClient } from '../../utils';
@@ -156,6 +158,36 @@ describe('rd QueryAPI', () => {
         expect(response.value).toHaveLength(1);
     });
 
+    it('should address the cohort filter endpoint', async () => {
+        const filter : QueryCohortFilter = {
+            code: [{
+                code: 'lirical-2020',
+                display: 'LIRICAL (Robinson et al. 2020)',
+                system: 'dnpm-dip/cohort',
+            }],
+        };
+
+        const { client, moduleClient } = createModuleClient({ 'GET /rd/queries/:id/filters/cohort': () => filter });
+
+        const response = await moduleClient.query.getCohortFilter('q-1');
+
+        expect(client.requests[0]?.method).toBe('GET');
+        expect(client.requests[0]?.url).toContain('/rd/queries/q-1/filters/cohort');
+        expect(response.code?.map((coding) => coding.code)).toEqual(['lirical-2020']);
+    });
+
+    it('should send the cohort filter with the patient matches', async () => {
+        const { client, moduleClient } = createModuleClient({ 'GET /rd/queries/:id/patient-matches': () => ({ entries: [], size: 0 }) });
+
+        await moduleClient.query.getPatients('q-1', {
+            limit: 10, 
+            offset: 0, 
+            filters: { 'cohort[code]': 'lirical-2020|dnpm-dip/cohort' }, 
+        });
+
+        expect(decodeURIComponent(client.requests[0]?.url ?? '')).toContain('cohort[code]=lirical-2020|dnpm-dip/cohort');
+    });
+
     it('should address the patient-matches endpoint with pagination', async () => {
         const { client, moduleClient } = createModuleClient({ 'GET /rd/queries/:id/patient-matches': () => ({ entries: [], size: 0 }) });
 
@@ -275,5 +307,48 @@ describe('rd QueryAPI', () => {
         expect(client.requests[0]?.url).toContain(`/rd/queries/q-1/patient-record/${patientId === 'p-1' ? 'p-1' : 'PSN%20%2F%23A'}`);
         expect(client.requests[0]?.params).toEqual({ queryId: 'q-1', patientId: patientId === 'p-1' ? 'p-1' : 'PSN%20%2F%23A' });
         expect(response.patient.id).toBe(patientId);
+    });
+});
+
+describe('rd QueryAPI cohorts', () => {
+    const summary : QuerySummaryCohorts = {
+        patientCount: 2,
+        sourceCohortDistribution: {
+            total: 2,
+            elements: [{ key: { code: 'phenopacket-store-2024', system: 'dnpm-dip/cohort' }, value: { count: 2, percent: 100 } }],
+        },
+        cohortDistribution: {
+            total: 2,
+            elements: [
+                { key: { code: 'phenopacket-store-2024', system: 'dnpm-dip/cohort' }, value: { count: 2, percent: 100 } },
+                { key: { code: 'lirical-2020', system: 'dnpm-dip/cohort' }, value: { count: 1, percent: 50 } },
+            ],
+        },
+    };
+
+    it('should address the cohorts endpoint with the same filter query string as the other summaries', async () => {
+        const { client, moduleClient } = createModuleClient({
+            'GET /rd/queries/:id/cohorts': () => summary,
+            'GET /rd/queries/:id/demographics': () => demographics,
+        });
+        const filters = { 'cohort[code]': 'lirical-2020', 'diagnosis[category]': 'ORPHA:558' };
+
+        await moduleClient.query.getCohorts('q-1', filters);
+        await moduleClient.query.getDemographics('q-1', filters);
+
+        const [cohortsURL, demographicsURL] = client.requests.map((request) => new URL(request.url));
+
+        expect(cohortsURL!.pathname).toContain('/rd/queries/q-1/cohorts');
+        expect(cohortsURL!.search).toBe(demographicsURL!.search);
+        expect(decodeURIComponent(cohortsURL!.search)).toBe('?cohort[code]=lirical-2020&diagnosis[category]=ORPHA:558');
+    });
+
+    it('should omit the cohorts query string without filters', async () => {
+        const { client, moduleClient } = createModuleClient({ 'GET /rd/queries/:id/cohorts': () => summary });
+
+        const response = await moduleClient.query.getCohorts('q-1');
+
+        expect(client.requests[0]?.url).not.toContain('?');
+        expect(response.patientCount).toBe(2);
     });
 });

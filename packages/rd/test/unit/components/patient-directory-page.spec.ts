@@ -1,6 +1,13 @@
 import * as authup from '@authup/client-web-kit';
 import { mountComponent } from '@dnpm-dip/vue/testing';
-import { DPatientDirectory, PageMetaKey, usePatientDirectoryStore } from '@dnpm-dip/vue';
+import {
+    DPatientDirectory,
+    PageMetaKey,
+    usePatientDirectoryStore,
+    useQueryFilterStore,
+} from '@dnpm-dip/vue';
+import type { PatientDirectoryEntry, QueryBase } from '@dnpm-dip/http-kit';
+import { provideToastManager } from '@vuecs/overlays';
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { ref } from 'vue';
@@ -12,7 +19,8 @@ import {
 } from 'vitest';
 import Page from '../../../src/runtime/pages/patients/index.vue';
 import { RDHTTPClient, provideHTTPClient } from '../../../src/runtime/core/http-client';
-import { definePageMeta } from '../../utils/nuxt';
+import { QueryURLFilterKey } from '../../../src/runtime/constants';
+import { definePageMeta, navigateTo } from '../../utils/nuxt';
 import config from '@similarity-fixtures/rd-config.json';
 
 vi.mock('@authup/client-web-kit', async (importOriginal) => ({
@@ -23,9 +31,34 @@ vi.mock('@authup/client-web-kit', async (importOriginal) => ({
 enableAutoUnmount(afterEach);
 afterEach(() => vi.restoreAllMocks());
 
-async function setup(directory: boolean, record: boolean, settled = ref(true)) {
+const session : QueryBase = {
+    id: 'directory',
+    mode: { code: 'local' },
+    submittedAt: new Date().toISOString(),
+    expiresAfter: 600,
+    lastUpdate: new Date().toISOString(),
+    peers: [],
+    querier: 'tester',
+};
+const entry : PatientDirectoryEntry = {
+    id: 'PSN/A',
+    age: { value: 54, unit: 'Years' },
+    gender: { code: 'female', display: 'Weiblich' },
+    vitalStatus: { code: 'alive', display: 'Lebend' },
+    managingSite: { code: 'own' },
+};
+
+async function setup(directory: boolean, record: boolean, settled = ref(true), summary = record) {
     const permission = vi.mocked(authup.usePermissionCheckState)
-        .mockImplementation((ctx) => ({ allowed: ref(ctx.name === 'rd_patient_directory_read' ? directory : record), settled }));
+        .mockImplementation((ctx) => {
+            const allowed : Record<string, boolean> = {
+                rd_patient_directory_read: directory,
+                rd_patient_record_read: record,
+                rd_result_summary_read: summary,
+            };
+
+            return { allowed: ref(allowed[ctx.name as string] ?? false), settled };
+        });
     const router = createRouter({
         history: createMemoryHistory(),
         routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }],
@@ -34,29 +67,17 @@ async function setup(directory: boolean, record: boolean, settled = ref(true)) {
     await router.push('/rd/patients?page=2&sort=-age');
 
     const mounted = mountComponent(Page, {}, {
-        'POST /rd/queries': () => ({
-            id: 'directory',
-            mode: { code: 'local' },
-            submittedAt: new Date().toISOString(),
-            expiresAfter: 600,
-            lastUpdate: new Date().toISOString(),
-            peers: [],
-            querier: 'tester',
-        }),
+        'POST /rd/queries': () => session,
+        'GET /rd/queries/directory': () => session,
         'GET /rd/queries/directory/patient-directory': () => ({
             size: 100,
-            entries: [{
-                id: 'PSN/A',
-                age: { value: 54, unit: 'Years' },
-                gender: { code: 'female', display: 'Weiblich' },
-                vitalStatus: { code: 'alive', display: 'Lebend' },
-                managingSite: { code: 'own' },
-            }],
+            entries: [entry],
         }),
         'GET /rd/similarity/config': () => config,
         'GET /rd/sites': () => ({ local: { code: 'own' }, others: [] }),
     }, {
         onApp: (app, client) => {
+            provideToastManager(undefined, app);
             app.use(router);
             app.component('NuxtLink', (props: { to: string }, { slots }: { slots: Record<string, () => unknown> }) => slots.default?.());
             provideHTTPClient(new RDHTTPClient(client), app);
@@ -82,7 +103,9 @@ it.each([[false, true], [true, false], [false, false]])('denies access without b
     expect(permission.mock.calls.map(([ctx]) => ctx.name)).toEqual([
         'rd_patient_directory_read', 
         'rd_patient_record_read',
+        'rd_result_summary_read',
     ]);
+    expect(wrapper.text()).not.toContain('Nach Kohorte auswerten');
     expect(definePageMeta).toHaveBeenLastCalledWith({
         [PageMetaKey.NAVIGATION_TOP_ID]: 'rd',
         [PageMetaKey.NAVIGATION_SIDE_ID]: 'rd-patients',
@@ -128,5 +151,36 @@ it('loads the shared directory and supplies similarity actions with its return d
         size: 'sm',
         managingSite: { code: 'own' },
     });
+    usePatientDirectoryStore(pinia).reset();
+});
+
+it('opens all local patients of the directory session in the query view, where the cohort filter lives', async () => {
+    navigateTo.mockReset();
+
+    const {
+        wrapper,
+        client,
+        pinia,
+    } = await setup(true, true);
+    const filterStore = useQueryFilterStore(pinia, wrapper.vm.$.appContext.app);
+
+    filterStore.setItems(QueryURLFilterKey.DIAGNOSIS_CATEGORY, [{ code: 'ORPHA:558' }]);
+
+    const button = wrapper.findAll('button').find((node) => node.text().includes('Nach Kohorte auswerten'))!;
+
+    await button.trigger('click');
+    await flushPromises();
+
+    expect(client.requests.some((request) => request.method === 'GET' && request.url.endsWith('/rd/queries/directory'))).toBe(true);
+    expect(navigateTo).toHaveBeenCalledExactlyOnceWith({ path: '/rd/query/directory/summary' });
+    expect(filterStore.buildURLRecord()).toEqual({});
+    usePatientDirectoryStore(pinia).reset();
+});
+
+it('offers no cohort evaluation without the result summary permission', async () => {
+    const { wrapper, pinia } = await setup(true, true, ref(true), false);
+
+    expect(wrapper.findComponent(DPatientDirectory).exists()).toBe(true);
+    expect(wrapper.text()).not.toContain('Nach Kohorte auswerten');
     usePatientDirectoryStore(pinia).reset();
 });

@@ -8,4 +8,5 @@
 export enum QueryURLFilterKey {
     HPO_VALUE = 'hpo[value]',
     DIAGNOSIS_CATEGORY = 'diagnosis[category]',
+    COHORT_CODE = 'cohort[code]',
 }

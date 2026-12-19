@@ -2,6 +2,7 @@ import type {
     CodeRecord,
     Coding,
     Distribution,
+    DistributionConceptsCount,
     KeyValueRecords,
     QueryBase,
     QueryRequestMode,
@@ -50,6 +51,10 @@ export type QueryHpoFilter = {
     value?: Coding[]
 };
 
+export type QueryCohortFilter = {
+    code?: Coding[]
+};
+
 export type QuerySession = QueryBase<QueryCriteria>;
 
 export type QuerySummaryDiagnostics = {
@@ -63,6 +68,16 @@ export type QuerySummaryDiagnostics = {
     }>
 };
 
+/**
+ * Each cohort is counted at most once per patient and every distribution's total is the patient count,
+ * so the percentages of `cohortDistribution` can add up to more than 100.
+ */
+export type QuerySummaryCohorts = {
+    patientCount: number,
+    sourceCohortDistribution: DistributionConceptsCount<Coding>,
+    cohortDistribution: DistributionConceptsCount<Coding>
+};
+
 export type QuerySummary = QuerySummaryBase & {
     diagnostics: QuerySummaryDiagnostics
 };
@@ -73,8 +88,10 @@ export interface IQueryAPI {
     update(id: string, query?: Partial<QuerySessionCreate>) : Promise<QuerySession>;
     getDiagnosisFilter(id: string) : Promise<QueryDiagnosisFilter>;
     getHpoFilter(id: string) : Promise<QueryHpoFilter>;
+    getCohortFilter(id: string) : Promise<QueryCohortFilter>;
     getPatients(id: string, meta?: ResourceCollectionLoadMeta) : Promise<ResourceCollectionResponse<PatientMatch>>;
     getDemographics(queryId: string, query?: URLQueryRecord) : Promise<QuerySummaryDemographics>;
     getDiagnostics(queryId: string, query?: URLQueryRecord) : Promise<QuerySummaryDiagnostics>;
+    getCohorts(queryId: string, query?: URLQueryRecord) : Promise<QuerySummaryCohorts>;
     getPatientRecord(queryId: string, patientId: string) : Promise<PatientRecord>;
 }

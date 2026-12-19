@@ -39,7 +39,7 @@ const api = computed(() => props.api ?? http.query);
 const sorts = ['id', '-id', 'age', '-age', 'mainDiagnosis', '-mainDiagnosis', 'lastBoardDecision', '-lastBoardDecision'];
 const rows = ref<PatientDirectoryEntry[]>([]);
 const hits = ref<PatientDirectoryEntry[]>([]);
-// Only MTB entries carry cohorts; RD never gets the column.
+// The column appears only when entries carry cohorts (demo cohorts of MTB or RD); clinic data has none.
 const withCohorts = computed(() => rows.value.some((row) => !!row.cohorts) || hits.value.some((hit) => !!hit.cohorts));
 const columns = computed(() => [
     {

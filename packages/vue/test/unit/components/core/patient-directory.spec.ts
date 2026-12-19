@@ -1129,6 +1129,46 @@ describe('patient directory cohorts', () => {
         expect(grids[0]).toContain('minmax(8rem,14rem)');
     });
 
+    it('adds the cohort column for RD entries with cohorts, with RD column labels', async () => {
+        const rdEntry: PatientDirectoryEntry = {
+            ...withCohorts,
+            solved: true,
+            cohorts: {
+                source: {
+                    code: 'phenopacket-store-2024', 
+                    display: 'Phenopacket Store', 
+                    system: 'dnpm-dip/cohort', 
+                },
+                memberships: [
+                    {
+                        code: 'phenopacket-store-2024', 
+                        display: 'Phenopacket Store', 
+                        system: 'dnpm-dip/cohort', 
+                    },
+                    {
+                        code: 'lirical-2020', 
+                        display: 'LIRICAL (Robinson et al. 2020)', 
+                        system: 'dnpm-dip/cohort', 
+                    },
+                ],
+            },
+        };
+        const { wrapper } = await setup({ useCase: 'rd', handlers: { 'GET /rd/queries/:id/patient-directory': () => ({ entries: [rdEntry, patient], size: 2 }) } });
+
+        await flushPromises();
+
+        expect(headers(wrapper)).toContain('Kohorten');
+        expect(headers(wrapper)).toContain('Diagnose');
+        expect(grid(wrapper)).toContain('minmax(8rem,14rem)');
+
+        const [first, second] = wrapper.findAllComponents(DPatientDirectoryRow);
+
+        expect(first!.get('[data-cohorts]').text()).toBe('Phenopacket Store+1');
+        expect(first!.get('[data-cohorts]').attributes('aria-label'))
+            .toBe('Quell-Kohorte Phenopacket Store; Kohorten: Phenopacket Store, LIRICAL (Robinson et al. 2020)');
+        expect(second!.get('[data-cohorts]').attributes('aria-label')).toBe('keine Kohorte');
+    });
+
     it.each(['mtb', 'rd'])('renders no cohort column when %s entries carry no cohorts', async (useCase) => {
         const { wrapper } = await setup({ useCase, handlers: { [`GET /${useCase}/queries/:id/patient-directory`]: () => ({ entries: [patient], size: 1 }) } });
 

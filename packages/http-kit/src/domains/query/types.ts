@@ -61,7 +61,7 @@ export type PatientDirectoryEntry = PatientMatchBase & {
     shortIdShared?: boolean,
     /** RD only: at least one diagnosis is confirmed. */
     solved?: boolean,
-    /** MTB only: the source cohort and every cohort the record belongs to (memberships include the source). */
+    /** The source cohort and every cohort the record belongs to (memberships include the source); absent for records without cohorts. */
     cohorts?: {
         source: Coding,
         memberships: Coding[]

@@ -10,6 +10,7 @@ import {
 import { ref } from 'vue';
 import { VCButton } from '@vuecs/button';
 import {
+    DFact,
     DPseudonymDisclosure,
     DSimilarityEntryButton,
     getPatientDirectoryFrom,
@@ -28,12 +29,15 @@ import {
 } from '#app';
 import { injectHTTPClient } from '../../../../core';
 import type { PatientRecord, QuerySession } from '../../../../domains';
+import RCohortChips from '../../../../components/core/RCohortChips.vue';
 import RPatientRecordSummary from '../../../../components/core/RPatientRecordSummary.vue';
 
 export default defineComponent({
     components: {
+        DFact,
         DPseudonymDisclosure,
         DSimilarityEntryButton,
+        RCohortChips,
         RPatientRecordSummary,
         VCButton, 
         VCIcon, 
@@ -144,6 +148,27 @@ export default defineComponent({
                     >{{ shortId(record.patient.id) }}</span>
                 </h1>
                 <RPatientRecordSummary :record="record" />
+                <div
+                    v-if="record.cohorts"
+                    class="mt-2 flex flex-wrap gap-x-6 gap-y-2"
+                    data-record-cohorts
+                >
+                    <DFact
+                        label="Quell-Kohorte"
+                        icon="fa6-solid:database"
+                    >
+                        <RCohortChips :items="[record.cohorts.source]" />
+                    </DFact>
+                    <DFact
+                        label="Kohorten"
+                        icon="fa6-solid:layer-group"
+                    >
+                        <RCohortChips
+                            :items="record.cohorts.memberships"
+                            :source="record.cohorts.source"
+                        />
+                    </DFact>
+                </div>
                 <DPseudonymDisclosure :pseudonym="record.patient.id" />
             </div>
             <div class="flex basis-full flex-wrap items-center gap-2 sm:basis-auto sm:ms-auto">

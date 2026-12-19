@@ -11,11 +11,13 @@ import {
 } from 'vue';
 import type { PatientMatch } from '../../domains';
 import { injectHTTPClient } from '../../core';
+import RCohortChips from './RCohortChips.vue';
 
 export default defineComponent({
     components: {
         DFact,
         DSimilarityEntryButton,
+        RCohortChips,
         VCButton, 
         VCIcon, 
     },
@@ -111,6 +113,16 @@ export default defineComponent({
                     >
                         {{ entity.vitalStatus.display }}
                     </span>
+                </DFact>
+                <DFact
+                    v-if="entity.cohorts"
+                    label="Kohorten"
+                    icon="fa6-solid:layer-group"
+                >
+                    <RCohortChips
+                        :items="entity.cohorts.memberships"
+                        :source="entity.cohorts.source"
+                    />
                 </DFact>
             </div>
 

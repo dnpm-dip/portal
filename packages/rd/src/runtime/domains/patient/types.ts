@@ -102,7 +102,20 @@ export type PatientRecord = {
     ngsReports: NGSReport[],
     carePlans?: CarePlan[],
     followUps?: FollowUp[],
-    therapies?: History<Therapy>[]
+    therapies?: History<Therapy>[],
+    cohorts?: CohortMembership
 };
 
-export type PatientMatch = PatientMatchBase<QueryCriteria>;
+/**
+ * Cohort (study or paper) membership of a record. `memberships` includes `source`.
+ *
+ * @see https://github.com/KohlbacherLab/dnpm-dip-rd-model — CohortMembership
+ */
+export type CohortMembership = {
+    source: Coding,
+    memberships: Coding[]
+};
+
+export type PatientMatch = PatientMatchBase<QueryCriteria> & {
+    cohorts?: CohortMembership
+};
