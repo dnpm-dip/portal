@@ -8,7 +8,7 @@ import { createRunQueryTool } from './run-query';
 
 export function createTools(options: IToolOptions = {}): ITool[] {
     const tools = [
-        createDescribeDataTool(),
+        createDescribeDataTool(options.careAvailable || options.care),
         createLookupCodeTool(),
         createRunQueryTool(),
         createGetViewTool(),

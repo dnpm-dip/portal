@@ -15,6 +15,8 @@ export interface IAssistantConfig {
     enabled: boolean;
     /** Offers the care mode (single patients of this site). Real data still needs the `local` profile. */
     careMode: boolean;
+    /** Allows care mode in the `demo` profile; only for a DIP with synthetic data. */
+    careModeDemo?: boolean;
     profile: AssistantProfile;
     provider: ProviderId;
     /** e.g. `gpt-6.3-astra` (codex-cli), `claude-opus-5-5` (claude-cli) or `openai/gpt-oss-120b` (openai). */
@@ -109,6 +111,15 @@ export interface IPatientRef {
     id: string;
     /** 6-character code shown in the portal; not unique. */
     shortId: string;
+    /** find_patient returned more than one patient for the code; reading needs the user's choice in a later turn. */
+    ambiguous?: boolean;
+    /** `IConversationState.turn` in which a tool returned this patient. */
+    foundInTurn?: number;
+    /**
+     * What tools last returned about this patient, by kind (`directory`, `record`, `similarity`), without
+     * handle or pseudonym; number-check evidence for later turns.
+     */
+    facts?: unknown;
 }
 
 export interface IConversationState {
@@ -120,6 +131,8 @@ export interface IConversationState {
     nextPatient?: number;
     /** Care mode: the local query without criteria that the directory and record routes need. */
     careSession?: { queryId: string; openedAt: number };
+    /** Number of the current turn (1-based), set by the loop when a turn starts. */
+    turn?: number;
 }
 
 // ---------------------------------------------------------------- tools
@@ -133,6 +146,21 @@ export interface IToolContext {
     /** Send a `query` or `result` card to the browser. Steps are emitted by the loop, not by tools. */
     emit(event: AssistantEvent): void;
     signal: AbortSignal;
+    /**
+     * Care mode: writes an audit line before a tool reads patient data from DIP.
+     * Rejects when the line cannot be written; the tool must then not read.
+     */
+    access?: (record: {
+        tool: string;
+        patients: IPatientRef[];
+        /** find_patient: the code or pseudonym looked up. */
+        lookup?: string;
+    }) => Promise<void>;
+    /**
+     * Care mode: true when a user message of this conversation contains `text` as a whole word, ignoring case.
+     * find_patient looks up only such text, so a code or pseudonym from a record or tool result cannot open another patient.
+     */
+    userWrote?: (text: string) => boolean;
 }
 
 export interface IToolOptions {
@@ -140,6 +168,8 @@ export interface IToolOptions {
     care?: boolean;
     /** Care mode and `{uc}_similarity_search`: adds find_similar_patients. */
     similarity?: boolean;
+    /** The site offers care mode; describe_data then points single-patient questions to it. */
+    careAvailable?: boolean;
 }
 
 export interface ITool<A = any> {

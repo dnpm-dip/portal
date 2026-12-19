@@ -12,6 +12,7 @@ import type {
     IModelProvider,
     IModelUsage,
     ITool,
+    IToolContext,
     ModelMessage,
 } from '../types';
 
@@ -44,6 +45,8 @@ export interface IRunTurnOptions {
     emit: (event: AssistantEvent) => void;
     signal: AbortSignal;
     dip: IDipClient;
+    /** Passed through to IToolContext.access. */
+    access?: IToolContext['access'];
 }
 
 /** One tool call as recorded in the audit log. */
@@ -56,7 +59,11 @@ export interface IAuditToolCall {
 
 /** One JSON line of the audit log. */
 export interface IAuditEntry {
-    type: 'turn' | 'feedback';
+    type: 'turn' | 'feedback' | 'access';
+    /** Access lines: the tool that read patient data. */
+    tool?: string;
+    /** Access lines of find_patient: the code or pseudonym looked up. */
+    lookup?: string;
     time: string;
     userId: string;
     conversationId: string;

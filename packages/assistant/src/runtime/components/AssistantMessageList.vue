@@ -22,15 +22,21 @@ const EXAMPLES: Record<UseCase, string[]> = {
     ],
 };
 
+// Care examples are templates: they fill the composer and wait for the user's patient, never a canned code.
 const CARE_EXAMPLES: Record<UseCase, string[]> = {
     mtb: [
-        'Fasse die Befunde von Patient 2DZWYQ zusammen.',
-        'Finde ähnliche Fälle zu 2DZWYQ und was ihnen empfohlen wurde.',
+        'Fasse die Befunde von Patient … zusammen.',
+        'Welche Therapien hat Patient … erhalten, und wie war das Ansprechen?',
     ],
     rd: [
-        'Fasse den Fall NAV0BJ zusammen.',
-        'Finde ähnliche Fälle zu NAV0BJ.',
+        'Fasse den Fall von Patient … zusammen.',
+        'Welche Diagnosen und genetischen Befunde hat Patient …?',
     ],
+};
+
+const SIMILARITY_EXAMPLES: Record<UseCase, string> = {
+    mtb: 'Finde ähnliche Fälle zu Patient … und was ihnen empfohlen wurde.',
+    rd: 'Finde ähnliche Fälle zu Patient … und ihre Diagnosen.',
 };
 
 export default defineComponent({
@@ -63,12 +69,34 @@ export default defineComponent({
             type: Boolean,
             default: false,
         },
+        similarity: {
+            type: Boolean,
+            default: false,
+        },
     },
-    emits: ['ask'],
-    setup(props) {
-        const examples = computed(() => (props.mode === 'care' ? CARE_EXAMPLES : EXAMPLES)[props.useCase]);
+    emits: ['ask', 'draft'],
+    setup(props, { emit }) {
+        const care = computed(() => props.mode === 'care');
+        const examples = computed(() => {
+            if (!care.value) {
+                return EXAMPLES[props.useCase];
+            }
 
-        return { examples };
+            return props.similarity ? [...CARE_EXAMPLES[props.useCase], SIMILARITY_EXAMPLES[props.useCase]] : CARE_EXAMPLES[props.useCase];
+        });
+        const pick = (example: string) => {
+            if (care.value) {
+                emit('draft', example);
+            } else {
+                emit('ask', example);
+            }
+        };
+
+        return {
+            care,
+            examples,
+            pick,
+        };
     },
 });
 </script>
@@ -83,7 +111,9 @@ export default defineComponent({
             <VCEmptyState
                 icon="fa6-solid:comment-dots"
                 title="Wie kann ich helfen?"
-                description="Wählen Sie eine Beispielfrage oder stellen Sie eine eigene Frage."
+                :description="care ?
+                    'Wählen Sie eine Vorlage und ergänzen Sie den Patienten, oder stellen Sie eine eigene Frage.' :
+                    'Wählen Sie eine Beispielfrage oder stellen Sie eine eigene Frage.'"
             />
             <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 <button
@@ -91,7 +121,7 @@ export default defineComponent({
                     :key="example"
                     type="button"
                     class="entity-card cursor-pointer text-left transition-colors hover:border-primary-500"
-                    @click="$emit('ask', example)"
+                    @click="pick(example)"
                 >
                     {{ example }}
                 </button>

@@ -49,6 +49,25 @@ describe('tool contracts', () => {
         expect(care.find((tool) => tool.name === 'cannot_answer')?.answer?.({ reason: '' })).not.toContain('aggregierten');
     });
 
+    it('points describe_data to care mode only where the site offers it', async () => {
+        const { ctx } = createToolContext({
+            get: vi.fn(),
+            post: vi.fn(),
+            put: vi.fn(),
+            delete: vi.fn(),
+        });
+        const limitations = async (options: Parameters<typeof createTools>[0]) => {
+            const tool = createTools(options).find((item) => item.name === 'describe_data')!;
+
+            return (await tool.run(ctx, {}) as { limitations: string }).limitations;
+        };
+
+        expect(await limitations({})).toContain('Only aggregates are available; single-patient questions and treatment recommendations cannot be answered.');
+        expect(await limitations({})).not.toContain('care-mode');
+        expect(await limitations({ careAvailable: true })).toContain('single patients need the care-mode tools');
+        expect(await limitations({ care: true, careAvailable: true })).toContain('single patients need the care-mode tools');
+    });
+
     it('accepts only valid survival type/grouping pairs', () => {
         expect(getViewSchema.safeParse({
             handle: 'q1', 

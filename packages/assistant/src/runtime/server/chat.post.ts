@@ -11,14 +11,16 @@ import {
     getConversationStore,
     getRateLimiter,
     getTokenIntrospector,
+    isAuditWritable,
     runTurn,
     writeAuditEntry,
+    writeAuditEntryStrict,
 } from './agent';
-import { checkAssistantConfig, resolveAssistantConfig } from './config';
+import { checkAssistantConfig, checkCareModeConfig, resolveAssistantConfig } from './config';
 import { createDipClient } from './dip';
 import { createProvider } from './providers';
 import { createTools } from './tools';
-import type { IAssistantConfig, IAssistantUser } from './types';
+import type { IAssistantConfig, IAssistantUser, IToolContext } from './types';
 import { MESSAGE_MAX_LENGTH, PermissionName } from '../shared/constants';
 import type {
     AssistantEvent,
@@ -111,7 +113,18 @@ export default defineEventHandler(async (event) => {
         throw createError({
             statusCode: 403,
             statusMessage: 'Forbidden',
-            message: 'Der Versorgungsmodus ist an diesem Standort nicht freigeschaltet.',
+            message: 'Der Versorgungsmodus ist an diesem Standort nicht freigeschaltet. Wechseln Sie zu Forschung.',
+        });
+    }
+
+    // Research stays open when only the care-mode configuration is refused.
+    const careProblems = config.careMode ? checkCareModeConfig(config) : [];
+
+    if (mode === 'care' && careProblems.length > 0) {
+        throw createError({
+            statusCode: 503,
+            statusMessage: 'Service Unavailable',
+            message: careProblems.join(' '),
         });
     }
 
@@ -123,6 +136,15 @@ export default defineEventHandler(async (event) => {
             statusCode: 403,
             statusMessage: 'Forbidden',
             message: `Ihnen fehlt die Berechtigung für den Assistenten im Bereich ${useCase.toUpperCase()} (${missing.join(', ')}).`,
+        });
+    }
+
+    // Care mode logs every record access before the read; without a writable log it stays closed.
+    if (mode === 'care' && !(await isAuditWritable(config.auditFile))) {
+        throw createError({
+            statusCode: 503,
+            statusMessage: 'Service Unavailable',
+            message: 'Das Zugriffsprotokoll ist nicht beschreibbar; der Versorgungsmodus ist gesperrt.',
         });
     }
 
@@ -184,6 +206,30 @@ export default defineEventHandler(async (event) => {
     const provider = createProvider(config);
     const active = conversation;
 
+    // Care tools call this before every read of patient data; a line that cannot be written stops the read.
+    const access: IToolContext['access'] = mode === 'care' ?
+        async (record) => {
+            try {
+                await writeAuditEntryStrict(config.auditFile, {
+                    type: 'access',
+                    time: new Date().toISOString(),
+                    userId: user.id,
+                    conversationId: active.id,
+                    turn: active.state.turn,
+                    useCase,
+                    mode,
+                    tool: record.tool,
+                    lookup: record.lookup,
+                    patients: Object.fromEntries(record.patients.map((ref) => [ref.handle, ref.id])),
+                });
+            } catch (e) {
+                console.error('[assistant] failed to write the access line', e);
+
+                throw e;
+            }
+        } :
+        undefined;
+
     const work = async () => {
         try {
             const result = await runTurn({
@@ -192,6 +238,7 @@ export default defineEventHandler(async (event) => {
                 tools: createTools({
                     care: mode === 'care',
                     similarity: user.permissions.includes(SIMILARITY_PERMISSION[useCase]),
+                    careAvailable: config.careMode && careProblems.length === 0,
                 }),
                 user,
                 useCase,
@@ -201,6 +248,7 @@ export default defineEventHandler(async (event) => {
                 emit,
                 signal: abortController.signal,
                 dip,
+                access,
             });
 
             const queries: Record<string, string> = {};
@@ -220,7 +268,8 @@ export default defineEventHandler(async (event) => {
                 time: new Date().toISOString(),
                 userId: user.id,
                 conversationId: active.id,
-                turn: active.turns,
+                // Same number as the turn's access lines, also for a turn that failed or was cancelled.
+                turn: active.state.turn,
                 useCase,
                 mode,
                 question: message,
