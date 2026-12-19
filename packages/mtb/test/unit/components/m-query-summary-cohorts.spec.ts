@@ -155,6 +155,83 @@ describe('MQuerySummaryCohorts', () => {
         expect(client.requests[2]?.url).not.toContain('?');
     });
 
+    it('should show the last committed filter when a bar is clicked while a request is pending', async () => {
+        const genieOnly : QuerySummaryCohorts = {
+            patientCount: 1,
+            sourceCohortDistribution: { total: 1, elements: [{ key: impact, value: { count: 1, percent: 100 } }] },
+            cohortDistribution: { total: 1, elements: [{ key: genie, value: { count: 1, percent: 100 } }] },
+        };
+        const chordOnly : QuerySummaryCohorts = {
+            patientCount: 2,
+            sourceCohortDistribution: { total: 2, elements: [{ key: chord, value: { count: 2, percent: 100 } }] },
+            cohortDistribution: { total: 2, elements: [{ key: chord, value: { count: 2, percent: 100 } }] },
+        };
+        const genieRequest = Promise.withResolvers<QuerySummaryCohorts>();
+        const {
+            wrapper,
+            client,
+            store,
+        } = await mountSummary((request) => {
+            const url = decodeURIComponent(request.url);
+
+            if (url.includes('cohort[code]=genie-bpc-2024')) {
+                return genieRequest.promise;
+            }
+
+            return url.includes('cohort[code]=msk-chord-2024') ? chordOnly : summary;
+        });
+
+        const membershipButton = (label: string) => section(wrapper, 'memberships').findAll('[data-cohort-bar] button')
+            .find((button) => button.text().includes(label))!;
+
+        await membershipButton('genie-bpc-2024').trigger('click');
+        await flushPromises();
+        await membershipButton('MSK-CHORD').trigger('click');
+        await flushPromises();
+
+        genieRequest.resolve(genieOnly);
+        await flushPromises();
+
+        expect(store.getItems(QueryFilterURLKey.COHORT_CODE)).toEqual([chord]);
+        expect(client.requests).toHaveLength(3);
+        expect(decodeURIComponent(client.requests[2]?.url ?? '')).toContain('cohort[code]=msk-chord-2024|dnpm-dip/cohort');
+        expect(section(wrapper, 'memberships').text()).toContain('Kohorten-Zugehörigkeit (N = 2)');
+        expect(membershipButton('MSK-CHORD').attributes('aria-pressed')).toBe('true');
+    });
+
+    it('should filter from the membership bars only, not from the source cohort bars', async () => {
+        const {
+            wrapper,
+            client,
+            store,
+        } = await mountSummary();
+
+        const source = section(wrapper, 'source');
+
+        expect(source.findAll('[data-cohort-bar]')).toHaveLength(2);
+        expect(source.findAll('button')).toHaveLength(0);
+        expect(source.findAll('[aria-pressed]')).toHaveLength(0);
+        expect(source.html()).not.toContain('Klicken');
+
+        for (const bar of source.findAll('[data-cohort-bar] *')) {
+            await bar.trigger('click');
+        }
+
+        await flushPromises();
+
+        expect(store.getItems(QueryFilterURLKey.COHORT_CODE)).toEqual([]);
+        expect(client.requests).toHaveLength(1);
+
+        // a membership filter does not mark the source bar of the same cohort as selected
+        await section(wrapper, 'memberships').findAll('[data-cohort-bar] button')[0]!.trigger('click');
+        await flushPromises();
+
+        expect(store.getItems(QueryFilterURLKey.COHORT_CODE)).toEqual([chord]);
+        expect(section(wrapper, 'source').findAll('.font-semibold')).toHaveLength(0);
+        expect(section(wrapper, 'memberships').findAll('[data-cohort-bar] button')[0]!.attributes('title'))
+            .toContain('Klicken, um nach dieser Kohorte zu filtern.');
+    });
+
     it('should reload with the committed filters of the filter panel', async () => {
         const { client, store } = await mountSummary();
 

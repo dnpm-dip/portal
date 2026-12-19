@@ -1,5 +1,4 @@
 <script lang="ts">
-import { wrapFnWithBusyState } from '@authup/client-web-kit';
 import { type Coding, type DistributionConceptsCount, isCoding } from '@dnpm-dip/http-kit';
 import {
     QueryEventBusEventName,
@@ -30,6 +29,15 @@ type CohortBar = {
     selected: boolean
 };
 
+type CohortSection = {
+    id: 'source' | 'memberships',
+    title: string,
+    // Only membership bars filter: the gateway's cohort[code] filter matches memberships,
+    // so a click on a source bar would select more patients than the bar counts.
+    interactive: boolean,
+    bars: CohortBar[]
+};
+
 export default defineComponent({
     components: {
         VCAlert,
@@ -52,11 +60,24 @@ export default defineComponent({
         const data = ref<null | QuerySummaryCohorts>(null);
         const error = ref<Error | null>(null);
         const unsupported = ref(false);
-        const load = wrapFnWithBusyState(busy, async () => {
+
+        // A reload requested while a request runs (a second filter commit, a session update)
+        // is not dropped: the request is repeated with the then current filters, and the
+        // response of the outdated request is discarded, so the last commit always wins.
+        let pending = false;
+        const fetchSummary = async () => {
             try {
-                error.value = null;
-                data.value = await api.query.getCohorts(props.queryId, queryFilterStore.buildURLRecord());
+                const result = await api.query.getCohorts(props.queryId, queryFilterStore.buildURLRecord());
+
+                if (!pending) {
+                    error.value = null;
+                    data.value = result;
+                }
             } catch (e) {
+                if (pending) {
+                    return;
+                }
+
                 data.value = null;
 
                 if (isClientError(e) && e.response?.status === 404) {
@@ -65,7 +86,26 @@ export default defineComponent({
                     error.value = Error.isError(e) ? e : new Error('Failed to load cohorts');
                 }
             }
-        });
+        };
+
+        const load = async () => {
+            if (busy.value) {
+                pending = true;
+
+                return;
+            }
+
+            busy.value = true;
+
+            try {
+                do {
+                    pending = false;
+                    await fetchSummary();
+                } while (pending);
+            } finally {
+                busy.value = false;
+            }
+        };
 
         Promise.resolve()
             .then(() => load());
@@ -82,18 +122,21 @@ export default defineComponent({
             .filter((item) => isCoding(item))
             .map((item) => item.code));
 
-        const toBars = (distribution: DistributionConceptsCount<Coding>) : CohortBar[] => distribution.elements
+        const toBars = (
+            distribution: DistributionConceptsCount<Coding>,
+            interactive: boolean,
+        ) : CohortBar[] => distribution.elements
             .map((element) => ({
                 coding: element.key,
                 label: element.key.display || element.key.code,
                 count: element.value.count,
                 percent: element.value.percent,
                 width: `${Math.min(100, Math.max(0, element.value.percent))}%`,
-                selected: selected.value.includes(element.key.code),
+                selected: interactive && selected.value.includes(element.key.code),
             }))
             .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'de'));
 
-        const sections = computed(() => {
+        const sections = computed<CohortSection[]>(() => {
             if (!data.value) {
                 return [];
             }
@@ -102,12 +145,14 @@ export default defineComponent({
                 {
                     id: 'source',
                     title: 'Quell-Kohorte',
-                    bars: toBars(data.value.sourceCohortDistribution),
+                    interactive: false,
+                    bars: toBars(data.value.sourceCohortDistribution, false),
                 },
                 {
                     id: 'memberships',
                     title: 'Kohorten-Zugehörigkeit',
-                    bars: toBars(data.value.cohortDistribution),
+                    interactive: true,
+                    bars: toBars(data.value.cohortDistribution, true),
                 },
             ];
         });
@@ -122,8 +167,10 @@ export default defineComponent({
             maximumFractionDigits: 1,
         })} %`;
 
-        const barTitle = (bar: CohortBar, patientCount: number) => `${bar.label}: ${bar.count} von ${patientCount} Patienten ` +
-            `(${formatPercent(bar.percent)}). Klicken, um nach dieser Kohorte zu filtern.`;
+        const barTitle = (bar: CohortBar, patientCount: number, interactive: boolean) => (interactive ?
+            `${bar.label}: ${bar.count} von ${patientCount} Patienten (${formatPercent(bar.percent)}). ` +
+            'Klicken, um nach dieser Kohorte zu filtern.' :
+            `${bar.label}: Quell-Kohorte von ${bar.count} der ${patientCount} Patienten (${formatPercent(bar.percent)}).`);
 
         const handleClick = (coding: Coding) => {
             if (queryFilterStore.hasItem(QueryFilterURLKey.COHORT_CODE, coding)) {
@@ -186,14 +233,14 @@ export default defineComponent({
                                 :key="bar.coding.code"
                                 data-cohort-bar
                             >
-                                <button
-                                    type="button"
-                                    class="grid w-full cursor-pointer grid-cols-[minmax(0,12rem)_minmax(3rem,1fr)_max-content]
-                                           items-center gap-2 rounded-sm px-1 py-0.5 text-left text-sm hover:bg-bg-muted"
-                                    :class="{ 'font-semibold': bar.selected }"
-                                    :aria-pressed="bar.selected ? 'true' : 'false'"
-                                    :title="barTitle(bar, data.patientCount)"
-                                    @click="handleClick(bar.coding)"
+                                <component
+                                    :is="section.interactive ? 'button' : 'div'"
+                                    v-bind="section.interactive ? { type: 'button', 'aria-pressed': bar.selected ? 'true' : 'false' } : {}"
+                                    class="grid w-full grid-cols-[minmax(0,12rem)_minmax(3rem,1fr)_max-content]
+                                           items-center gap-2 rounded-sm px-1 py-0.5 text-left text-sm"
+                                    :class="section.interactive ? ['cursor-pointer', 'hover:bg-bg-muted', { 'font-semibold': bar.selected }] : []"
+                                    :title="barTitle(bar, data.patientCount, section.interactive)"
+                                    v-on="section.interactive ? { click: () => handleClick(bar.coding) } : {}"
                                 >
                                     <span class="truncate">{{ bar.label }}</span>
                                     <span
@@ -210,7 +257,7 @@ export default defineComponent({
                                     <span class="whitespace-nowrap text-xs tabular-nums text-fg-muted">
                                         {{ bar.count }} ({{ formatPercent(bar.percent) }})
                                     </span>
-                                </button>
+                                </component>
                             </li>
                         </ul>
                     </div>
