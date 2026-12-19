@@ -1,4 +1,9 @@
-import type { AssistantErrorCode, AssistantEvent, UseCase } from '../../shared/types';
+import type {
+    AssistantErrorCode,
+    AssistantEvent,
+    AssistantMode,
+    UseCase,
+} from '../../shared/types';
 import type {
     IAssistantConfig,
     IAssistantUser,
@@ -16,6 +21,8 @@ export interface IConversation {
     userId: string;
     /** Fixed at creation; a request for another use case starts a new conversation. */
     useCase: UseCase;
+    /** Fixed at creation, like the use case. */
+    mode: AssistantMode;
     messages: ModelMessage[];
     state: IConversationState;
     turns: number;
@@ -31,6 +38,7 @@ export interface IRunTurnOptions {
     tools: ITool[];
     user: IAssistantUser;
     useCase: UseCase;
+    mode?: AssistantMode;
     conversation: IConversation;
     message: string;
     emit: (event: AssistantEvent) => void;
@@ -54,10 +62,13 @@ export interface IAuditEntry {
     conversationId: string;
     turn?: number;
     useCase?: UseCase;
+    mode?: AssistantMode;
     question?: string;
     toolCalls?: IAuditToolCall[];
     /** Handle → DIP query id, for the queries known after the turn. */
     queries?: Record<string, string>;
+    /** Care mode: handle → pseudonym of every patient a tool returned in this conversation so far. */
+    patients?: Record<string, string>;
     provider?: string;
     steps?: number;
     durationMs?: number;

@@ -23,6 +23,7 @@ export function resolveAssistantConfig(runtimeConfig: Record<string, any>): IAss
 
     return {
         enabled: pub.assistantEnabled === true,
+        careMode: pub.assistantCareMode === true,
         profile,
         provider,
         model: a.model || DEFAULT_MODEL[provider],

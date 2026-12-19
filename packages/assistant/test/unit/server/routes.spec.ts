@@ -200,6 +200,73 @@ describe('POST chat', () => {
         expect(seen[2]).toHaveLength(3);
     });
 
+    it('refuses the care mode unless the site enables it and the user holds the record and directory permissions', async () => {
+        const care = ['mtb_patient_record_read', 'mtb_patient_directory_read'];
+
+        addUser('carer', [...ALL_PERMISSIONS, ...care]);
+        addUser('half-carer', [...ALL_PERMISSIONS, 'mtb_patient_record_read']);
+
+        const seen = answering();
+        const off = await post('/chat', 'carer', {
+            useCase: 'mtb', 
+            mode: 'care', 
+            message: 'Fasse 2DZWYQ zusammen.', 
+        });
+
+        expect(off.status).toBe(403);
+        expect((await off.json() as { message: string }).message).toContain('Versorgungsmodus');
+
+        state.runtimeConfig.public.assistantCareMode = true;
+
+        try {
+            const half = await post('/chat', 'half-carer', {
+                useCase: 'mtb', 
+                mode: 'care', 
+                message: 'Fasse 2DZWYQ zusammen.', 
+            });
+
+            expect(half.status).toBe(403);
+            expect((await half.json() as { message: string }).message).toContain('mtb_patient_directory_read');
+            expect(seen).toHaveLength(0);
+
+            const ok = await readEvents(await post('/chat', 'carer', {
+                useCase: 'mtb', 
+                mode: 'care', 
+                message: 'Fasse 2DZWYQ zusammen.', 
+            }));
+
+            expect(ok.some((e) => e.type === 'answer')).toBe(true);
+        } finally {
+            state.runtimeConfig.public.assistantCareMode = false;
+        }
+
+        const entry = (await auditEntries()).find((e) => e.userId === 'user-carer');
+
+        expect(entry).toMatchObject({ mode: 'care', patients: {} });
+    });
+
+    it('starts a new conversation when the mode changes', async () => {
+        addUser('mode-switcher', [...ALL_PERMISSIONS, 'mtb_patient_record_read', 'mtb_patient_directory_read']);
+        state.runtimeConfig.public.assistantCareMode = true;
+
+        try {
+            const seen = answering();
+            const first = await readEvents(await post('/chat', 'mode-switcher', { useCase: 'mtb', message: 'Erste Frage' }));
+            const { conversationId } = (first.find((e) => e.type === 'conversation') as { conversationId: string });
+            const second = await readEvents(await post('/chat', 'mode-switcher', {
+                useCase: 'mtb',
+                mode: 'care',
+                message: 'Zweite Frage',
+                conversationId,
+            }));
+
+            expect(second.some((e) => e.type === 'conversation')).toBe(true);
+            expect(seen[1]).toEqual([{ role: 'user', content: 'Zweite Frage' }]);
+        } finally {
+            state.runtimeConfig.public.assistantCareMode = false;
+        }
+    });
+
     it('cancels the turn when the client disconnects', async () => {
         const user = addUser('leaver');
         let sawAbort = false;

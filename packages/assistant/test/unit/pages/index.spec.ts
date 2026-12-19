@@ -14,6 +14,7 @@ import AssistantPage from '../../../src/runtime/pages/index.vue';
 import { eventsResponse } from '../../utils/stream';
 
 const granted = vi.hoisted(() => new Set<string>());
+const publicConfig = vi.hoisted(() => ({ assistantEnabled: true, assistantCareMode: false }));
 
 vi.mock('nuxt/app', async () => {
     const vue = await import('vue');
@@ -22,7 +23,7 @@ vi.mock('nuxt/app', async () => {
         createError: (input: { statusMessage: string }) => new Error(input.statusMessage),
         defineNuxtComponent: vue.defineComponent,
         definePageMeta: () => undefined,
-        useRuntimeConfig: () => ({ public: { assistantEnabled: true } }),
+        useRuntimeConfig: () => ({ public: publicConfig }),
     };
 });
 
@@ -50,6 +51,12 @@ function mountPage(permissions: string[]) {
     return wrapper;
 }
 
+function modeButtons(wrapper: VueWrapper) {
+    return wrapper.findAll('[aria-label="Zweck"] button').map((button) => button.text());
+}
+
+const CARE_PERMISSIONS = ['mtb_query_submit', 'mtb_result_summary_read', 'mtb_patient_record_read', 'mtb_patient_directory_read'];
+
 function useCaseButtons(wrapper: VueWrapper) {
     return wrapper.findAll('[aria-label="Anwendungsfall"] button').map((button) => button.text());
 }
@@ -58,6 +65,37 @@ describe('assistant page', () => {
     afterEach(() => {
         mounted.splice(0).forEach((wrapper) => wrapper.unmount());
         vi.unstubAllGlobals();
+        publicConfig.assistantCareMode = false;
+    });
+
+    it('offers the care mode only when the site enables it and the user may read records and the directory', () => {
+        expect(modeButtons(mountPage(CARE_PERMISSIONS))).toEqual([]);
+
+        publicConfig.assistantCareMode = true;
+
+        expect(modeButtons(mountPage(CARE_PERMISSIONS.slice(0, 3)))).toEqual([]);
+        expect(modeButtons(mountPage(CARE_PERMISSIONS))).toEqual(['Forschung', 'Versorgung']);
+    });
+
+    it('sends care-mode questions with mode care and shows the care notice', async () => {
+        publicConfig.assistantCareMode = true;
+
+        const fetchMock = vi.fn().mockResolvedValue(eventsResponse([]));
+
+        vi.stubGlobal('fetch', fetchMock);
+
+        const wrapper = mountPage(CARE_PERMISSIONS);
+        const care = wrapper.findAll('[aria-label="Zweck"] button').find((button) => button.text() === 'Versorgung');
+
+        await care?.trigger('click');
+
+        expect(care?.attributes('aria-pressed')).toBe('true');
+        expect(wrapper.text()).toContain('Zweck: Versorgung · protokolliert');
+
+        wrapper.findComponent(AssistantMessageList).vm.$emit('ask', 'Fasse 2DZWYQ zusammen.');
+        await flushPromises();
+
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ useCase: 'mtb', mode: 'care' });
     });
 
     it('offers a use case only with both query-submit and result-summary-read permission', () => {
@@ -85,7 +123,11 @@ describe('assistant page', () => {
         await flushPromises();
 
         expect(fetchMock).toHaveBeenCalledOnce();
-        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ useCase: 'mtb', message: EXAMPLE });
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+            useCase: 'mtb',
+            mode: 'research',
+            message: EXAMPLE,
+        });
     });
 
     it('offers and sends no example question to a user who may not read results', async () => {

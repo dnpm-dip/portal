@@ -181,6 +181,8 @@ export default defineNuxtConfig({
             cookieDomain: z.string().default(process.env.COOKIE_DOMAIN || ''),
             // Shows the assistant (page, navigation, server routes). Off unless set.
             assistantEnabled: z.boolean().default(process.env.ASSISTANT_ENABLED === 'true'),
+            // Offers the assistant's care mode (single patients of this site, behind the record and directory permissions).
+            assistantCareMode: z.boolean().default(process.env.ASSISTANT_CARE_MODE === 'true'),
         },
     },
 

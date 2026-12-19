@@ -20,7 +20,12 @@ import { createProvider } from './providers';
 import { createTools } from './tools';
 import type { IAssistantConfig, IAssistantUser } from './types';
 import { MESSAGE_MAX_LENGTH, PermissionName } from '../shared/constants';
-import type { AssistantEvent, IChatRequest, UseCase } from '../shared/types';
+import type {
+    AssistantEvent,
+    AssistantMode,
+    IChatRequest,
+    UseCase,
+} from '../shared/types';
 
 /** The assistant submits queries and reads their aggregate results, so it needs both permissions. */
 const REQUIRED_PERMISSIONS: Record<UseCase, PermissionName[]> = {
@@ -28,9 +33,21 @@ const REQUIRED_PERMISSIONS: Record<UseCase, PermissionName[]> = {
     rd: [PermissionName.RD_QUERY_SUBMIT, PermissionName.RD_RESULT_SUMMARY_READ],
 };
 
+/** Care mode reads single records; the directory route needs both permissions, as in the portal. */
+const CARE_PERMISSIONS: Record<UseCase, PermissionName[]> = {
+    mtb: [PermissionName.MTB_PATIENT_RECORD_READ, PermissionName.MTB_PATIENT_DIRECTORY_READ],
+    rd: [PermissionName.RD_PATIENT_RECORD_READ, PermissionName.RD_PATIENT_DIRECTORY_READ],
+};
+
+const SIMILARITY_PERMISSION: Record<UseCase, PermissionName> = {
+    mtb: PermissionName.MTB_SIMILARITY_SEARCH,
+    rd: PermissionName.RD_SIMILARITY_SEARCH,
+};
+
 const chatRequestSchema = z.object({
     conversationId: z.uuid().optional(),
     useCase: z.enum(['mtb', 'rd']),
+    mode: z.enum(['research', 'care']).default('research'),
     message: z.string().trim().min(1).max(MESSAGE_MAX_LENGTH),
 });
 
@@ -83,13 +100,23 @@ export default defineEventHandler(async (event) => {
     }
 
     const {
-        useCase, 
-        message, 
-        conversationId, 
-    } = parsed.data as IChatRequest & { useCase: UseCase };
+        useCase,
+        mode,
+        message,
+        conversationId,
+    } = parsed.data as IChatRequest & { useCase: UseCase; mode: AssistantMode };
 
     // 5. Permissions, rate limit, busy check
-    const missing = REQUIRED_PERMISSIONS[useCase].filter((permission) => !user.permissions.includes(permission));
+    if (mode === 'care' && !config.careMode) {
+        throw createError({
+            statusCode: 403,
+            statusMessage: 'Forbidden',
+            message: 'Der Versorgungsmodus ist an diesem Standort nicht freigeschaltet.',
+        });
+    }
+
+    const required = mode === 'care' ? [...REQUIRED_PERMISSIONS[useCase], ...CARE_PERMISSIONS[useCase]] : REQUIRED_PERMISSIONS[useCase];
+    const missing = required.filter((permission) => !user.permissions.includes(permission));
 
     if (missing.length > 0) {
         throw createError({
@@ -105,12 +132,12 @@ export default defineEventHandler(async (event) => {
 
     const store = getConversationStore();
     const existing = conversationId ? store.get(conversationId, user.id) : undefined;
-    // A conversation belongs to one use case; a request for another use case starts a new one.
-    let conversation = existing?.useCase === useCase ? existing : undefined;
+    // A conversation belongs to one use case and one mode; a request for another starts a new one.
+    let conversation = existing?.useCase === useCase && existing.mode === mode ? existing : undefined;
     const isNew = !conversation;
 
     if (!conversation) {
-        conversation = store.create(user.id, useCase);
+        conversation = store.create(user.id, useCase, mode);
     }
 
     if (conversation.running) {
@@ -162,9 +189,13 @@ export default defineEventHandler(async (event) => {
             const result = await runTurn({
                 config,
                 provider,
-                tools: createTools(),
+                tools: createTools({
+                    care: mode === 'care',
+                    similarity: user.permissions.includes(SIMILARITY_PERMISSION[useCase]),
+                }),
                 user,
                 useCase,
+                mode,
                 conversation: active,
                 message,
                 emit,
@@ -178,6 +209,12 @@ export default defineEventHandler(async (event) => {
                 queries[handle] = record.queryId;
             }
 
+            const patients: Record<string, string> = {};
+
+            for (const ref of Object.values(active.state.patients ?? {})) {
+                patients[ref.handle] = ref.id;
+            }
+
             await writeAuditEntry(config.auditFile, {
                 type: 'turn',
                 time: new Date().toISOString(),
@@ -185,9 +222,11 @@ export default defineEventHandler(async (event) => {
                 conversationId: active.id,
                 turn: active.turns,
                 useCase,
+                mode,
                 question: message,
                 toolCalls: result.toolCalls,
                 queries,
+                patients: mode === 'care' ? patients : undefined,
                 provider: provider.id,
                 steps: result.steps,
                 durationMs: result.durationMs,

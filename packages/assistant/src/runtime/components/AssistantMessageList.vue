@@ -6,7 +6,7 @@ import {
     defineComponent,
 } from 'vue';
 import type { IAssistantMessage } from '../composables/types';
-import type { UseCase } from '../shared/types';
+import type { AssistantMode, UseCase } from '../shared/types';
 import AssistantMessage from './AssistantMessage.vue';
 
 const EXAMPLES: Record<UseCase, string[]> = {
@@ -19,6 +19,17 @@ const EXAMPLES: Record<UseCase, string[]> = {
         'Wie viele Fälle mit Marfan-Syndrom gibt es?',
         'Welche HPO-Merkmale sind bei Epilepsie häufig?',
         'Wie ist die Altersverteilung bei Marfan-Syndrom?',
+    ],
+};
+
+const CARE_EXAMPLES: Record<UseCase, string[]> = {
+    mtb: [
+        'Fasse die Befunde von Patient 2DZWYQ zusammen.',
+        'Finde ähnliche Fälle zu 2DZWYQ und was ihnen empfohlen wurde.',
+    ],
+    rd: [
+        'Fasse den Fall NAV0BJ zusammen.',
+        'Finde ähnliche Fälle zu NAV0BJ.',
     ],
 };
 
@@ -36,6 +47,10 @@ export default defineComponent({
             type: String as PropType<UseCase>,
             required: true,
         },
+        mode: {
+            type: String as PropType<AssistantMode>,
+            default: 'research',
+        },
         conversationId: {
             type: String,
             default: '',
@@ -51,7 +66,7 @@ export default defineComponent({
     },
     emits: ['ask'],
     setup(props) {
-        const examples = computed(() => EXAMPLES[props.useCase]);
+        const examples = computed(() => (props.mode === 'care' ? CARE_EXAMPLES : EXAMPLES)[props.useCase]);
 
         return { examples };
     },

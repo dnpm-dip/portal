@@ -357,6 +357,7 @@ export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
         tools,
         user,
         useCase,
+        mode,
         conversation,
         message,
         emit,
@@ -364,7 +365,7 @@ export async function runTurn(options: IRunTurnOptions): Promise<ITurnResult> {
         dip,
     } = options;
     const startTime = Date.now();
-    const system = buildSystemPrompt(useCase, conversation.state);
+    const system = buildSystemPrompt(useCase, conversation.state, mode ?? conversation.mode);
     const toolSpecs = toToolSpecs(tools);
     const toolContext: IToolContext = {
         useCase,

@@ -170,6 +170,7 @@ describe('useAssistantChat', () => {
         expect(init.headers.authorization).toBe('Bearer test-token');
         expect(JSON.parse(init.body)).toEqual({
             useCase: 'mtb',
+            mode: 'research',
             message: 'Wie viele Treffer gibt es?',
         });
     });

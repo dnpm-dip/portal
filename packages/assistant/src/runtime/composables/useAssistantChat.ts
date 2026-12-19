@@ -9,6 +9,7 @@ import { AssistantRoute } from '../shared/constants';
 import { createEventParser } from '../shared/sse';
 import type {
     AssistantEvent,
+    AssistantMode,
     IChatRequest,
     IQueryCard,
     ResultCard,
@@ -47,6 +48,7 @@ export function useAssistantChat() {
     const busy = ref(false);
     const conversationId = ref<string>();
     const selectedUseCase = ref<UseCase>('mtb');
+    const selectedMode = ref<AssistantMode>('research');
     let controller: AbortController | undefined;
     let nextMessageId = 0;
 
@@ -166,6 +168,7 @@ export function useAssistantChat() {
         const currentController = controller;
         const request: IChatRequest = {
             useCase: selectedUseCase.value,
+            mode: selectedMode.value,
             message: text,
             ...(conversationId.value ? { conversationId: conversationId.value } : {}),
         };
@@ -246,6 +249,7 @@ export function useAssistantChat() {
         busy,
         conversationId,
         selectedUseCase,
+        selectedMode,
         useCase: selectedUseCase,
         send,
         sendMessage: send,
