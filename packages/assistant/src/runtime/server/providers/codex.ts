@@ -1,10 +1,8 @@
-import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { 
-    mkdir, 
-    mkdtemp, 
-    rm, 
-    writeFile, 
+import {
+    mkdir,
+    mkdtemp,
+    rm,
+    writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,10 +12,15 @@ import type {
     IModelProvider,
     IModelRequest,
     IModelUsage,
-    IToolCall,
     ModelDecision,
-    ModelMessage,
 } from '../types';
+import {
+    DECISION_SCHEMA,
+    buildInstructions,
+    renderTranscript,
+    runCli,
+    toDecision,
+} from './cli';
 
 /**
  * Lock-down arguments verified in docs/codex-adapter.md §1: no shell, no file reads,
@@ -70,37 +73,6 @@ const LOCK_ARGS = [
     'skills.include_instructions=false',
 ];
 
-/** Cap on stdout plus stderr; real runs write a few KB. */
-const MAX_OUTPUT_LENGTH = 1024 * 1024;
-
-/**
- * Strict output schema (docs/codex-adapter.md §3): every property required,
- * `additionalProperties: false` on every object, no `oneOf`/`anyOf`.
- * Tool arguments travel as a JSON-encoded string because a free-form object
- * is rejected by the API's strict mode.
- */
-const OUTPUT_SCHEMA = {
-    type: 'object',
-    properties: {
-        kind: { type: 'string', enum: ['tool_calls', 'answer'] },
-        calls: {
-            type: 'array',
-            items: {
-                type: 'object',
-                properties: {
-                    name: { type: 'string' },
-                    arguments: { type: 'string', description: 'JSON-encoded argument object for the tool' },
-                },
-                required: ['name', 'arguments'],
-                additionalProperties: false,
-            },
-        },
-        text: { type: 'string' },
-    },
-    required: ['kind', 'calls', 'text'],
-    additionalProperties: false,
-};
-
 interface ICodexEvent {
     type: string;
     item?: {
@@ -119,58 +91,6 @@ interface ICodexEvent {
     };
     error?: { message?: string };
     message?: string;
-}
-
-/** Renders the message transcript that goes to the CLI's stdin. */
-function renderTranscript(messages: ModelMessage[]): string {
-    const lines: string[] = ['Conversation so far:'];
-
-    for (const message of messages) {
-        switch (message.role) {
-            case 'user':
-                lines.push(`USER: ${message.content}`);
-
-                break;
-            case 'assistant':
-                lines.push(`ASSISTANT: ${message.content}`);
-
-                break;
-            case 'tool_calls':
-                for (const call of message.calls) {
-                    lines.push(`TOOL_CALL ${call.name} ${JSON.stringify(call.arguments)}`);
-                }
-
-                break;
-            case 'tool_result':
-                lines.push(`TOOL_RESULT ${message.name} ${message.content}`);
-
-                break;
-        }
-    }
-
-    lines.push('Decide the next step.');
-
-    return lines.join('\n');
-}
-
-/** Builds the instructions file: the system prompt plus the tool catalogue. */
-function buildInstructions(system: string, tools: IModelRequest['tools']): string {
-    const catalogue = tools
-        .map((tool) => {
-            const schema = JSON.stringify(tool.parameters);
-
-            return `- ${tool.name}: ${tool.description}\n  Arguments (JSON schema): ${schema}`;
-        })
-        .join('\n');
-
-    return `${system}
-
-You cannot run tools yourself. Instead you return ONE JSON object matching the response schema:
-- kind="tool_calls": list the tool calls to run next in "calls" (each with "name" and "arguments" as a JSON-encoded string); set "text" to "".
-- kind="answer": set "calls" to [] and write the answer for the user in "text".
-
-Tools:
-${catalogue}`;
 }
 
 /** Classifies a failure message into a ModelErrorKind (docs/codex-adapter.md §8). */
@@ -206,7 +126,7 @@ export function createCodexProvider(config: IAssistantConfig): IModelProvider {
 
             try {
                 await mkdir(work);
-                await writeFile(schemaPath, JSON.stringify(OUTPUT_SCHEMA));
+                await writeFile(schemaPath, JSON.stringify(DECISION_SCHEMA));
                 await writeFile(instructionsPath, buildInstructions(request.system, request.tools));
 
                 const args = [
@@ -232,107 +152,21 @@ export function createCodexProvider(config: IAssistantConfig): IModelProvider {
                     env.CODEX_HOME = config.codexHome;
                 }
 
-                const prompt = renderTranscript(request.messages);
-                const child = spawn(config.codexBin, args, {
+                const {
+                    stdout,
+                    stderr,
+                    code,
+                    exitSignal,
+                } = await runCli({
+                    label: 'Codex CLI',
+                    bin: config.codexBin,
+                    args,
                     cwd: work,
                     env,
-                    stdio: ['pipe', 'pipe', 'pipe'],
+                    input: renderTranscript(request.messages),
+                    timeoutMs: config.stepTimeoutMs,
+                    signal: request.signal,
                 });
-
-                let stdout = '';
-                let stderr = '';
-                let timedOut = false;
-                let aborted = false;
-                let overflow = false;
-
-                const stop = () => {
-                    child.kill('SIGTERM');
-                    setTimeout(() => {
-                        if (child.exitCode === null && child.signalCode === null) {
-                            child.kill('SIGKILL');
-                        }
-                    }, 3000).unref();
-                };
-
-                const collect = (append: (d: string) => void) => (d: string) => {
-                    if (overflow) {
-                        return;
-                    }
-
-                    if (stdout.length + stderr.length + d.length > MAX_OUTPUT_LENGTH) {
-                        overflow = true;
-                        stop();
-
-                        return;
-                    }
-
-                    append(d);
-                };
-
-                child.stdout.setEncoding('utf8').on('data', collect((d) => {
-                    stdout += d;
-                }));
-                child.stderr.setEncoding('utf8').on('data', collect((d) => {
-                    stderr += d;
-                }));
-                // The CLI may exit before it has read the transcript (EPIPE); its exit status reports the failure.
-                child.stdin.on('error', () => undefined);
-
-                const killTimer = setTimeout(() => {
-                    timedOut = true;
-                    stop();
-                }, config.stepTimeoutMs);
-
-                const onAbort = () => {
-                    aborted = true;
-                    stop();
-                };
-
-                if (request.signal) {
-                    if (request.signal.aborted) {
-                        onAbort();
-                    } else {
-                        request.signal.addEventListener('abort', onAbort, { once: true });
-                    }
-                }
-
-                child.stdin.end(prompt);
-
-                const {
-                    code, 
-                    signal: exitSignal, 
-                    spawnError, 
-                } = await new Promise<{
-                    code: number | null;
-                    signal: NodeJS.Signals | null;
-                    spawnError?: Error;
-                }>((resolve) => {
-                    child.on('error', (e) => resolve({
-                        code: null, 
-                        signal: null, 
-                        spawnError: e, 
-                    }));
-                    child.on('close', (code, signal) => resolve({ code, signal }));
-                });
-
-                clearTimeout(killTimer);
-                request.signal?.removeEventListener('abort', onAbort);
-
-                if (spawnError) {
-                    throw new ModelError('config', `Failed to spawn ${config.codexBin}: ${spawnError.message}`);
-                }
-
-                if (aborted) {
-                    throw new ModelError('timeout', 'The request was aborted.');
-                }
-
-                if (timedOut) {
-                    throw new ModelError('timeout', `Codex CLI did not finish within ${config.stepTimeoutMs} ms.`);
-                }
-
-                if (overflow) {
-                    throw new ModelError('invalid_output', `Codex CLI wrote more than ${MAX_OUTPUT_LENGTH} characters.`);
-                }
 
                 const events = stdout
                     .split('\n')
@@ -372,11 +206,7 @@ export function createCodexProvider(config: IAssistantConfig): IModelProvider {
                     console.warn(`[assistant] codex run showed ${toolItems.length} tool items despite lock-down flags`);
                 }
 
-                let value: {
-                    kind: string; 
-                    calls?: { name: string; arguments: string }[]; 
-                    text?: string 
-                };
+                let value: Parameters<typeof toDecision>[0];
 
                 try {
                     value = JSON.parse(final.item.text);
@@ -392,44 +222,7 @@ export function createCodexProvider(config: IAssistantConfig): IModelProvider {
                     } :
                     undefined;
 
-                if (value.kind === 'answer') {
-                    if (typeof value.text !== 'string' || value.text.trim().length === 0) {
-                        throw new ModelError('invalid_output', 'kind "answer" without text');
-                    }
-
-                    return {
-                        type: 'answer', 
-                        text: value.text, 
-                        usage, 
-                    };
-                }
-
-                if (value.kind === 'tool_calls') {
-                    const calls: IToolCall[] = (value.calls ?? []).map((call, index) => {
-                        let args: unknown;
-
-                        try {
-                            args = JSON.parse(call.arguments);
-                        } catch {
-                            args = { __invalid: call.arguments };
-                        }
-
-                        return {
-                            // Unique across steps: the page updates its step list by this id.
-                            id: `call_${randomUUID().slice(0, 8)}_${index}`,
-                            name: call.name,
-                            arguments: args,
-                        };
-                    });
-
-                    return {
-                        type: 'tool_calls', 
-                        calls, 
-                        usage, 
-                    };
-                }
-
-                throw new ModelError('invalid_output', `unknown kind: ${value.kind}`);
+                return toDecision(value, usage);
             } finally {
                 await rm(dir, { recursive: true, force: true });
             }

@@ -6,18 +6,18 @@ import type { AssistantEvent, UseCase } from '../shared/types';
 
 // ---------------------------------------------------------------- settings
 
-export type ProviderId = 'codex-cli' | 'openai' | 'fake';
+export type ProviderId = 'codex-cli' | 'claude-cli' | 'openai' | 'fake';
 
-/** `demo`: synthetic data, any provider. `local`: real data, only `openai` against an allowed host, never `codex-cli`. */
+/** `demo`: synthetic data, any provider. `local`: real data, only `openai` against an allowed host, never a CLI provider. */
 export type AssistantProfile = 'demo' | 'local';
 
 export interface IAssistantConfig {
     enabled: boolean;
     profile: AssistantProfile;
     provider: ProviderId;
-    /** e.g. `gpt-6.3-astra` (codex-cli) or `openai/gpt-oss-120b` (openai). */
+    /** e.g. `gpt-6.3-astra` (codex-cli), `sonnet` (claude-cli) or `openai/gpt-oss-120b` (openai). */
     model: string;
-    /** codex-cli only: `low` | `medium` | `high`. */
+    /** codex-cli and claude-cli: `low` | `medium` | `high`. */
     effort: string;
     /** openai only: base URL ending in `/v1/`. */
     endpoint: string;
@@ -27,6 +27,8 @@ export interface IAssistantConfig {
     /** codex-cli only: absolute path of the binary, and the CODEX_HOME holding its login. */
     codexBin: string;
     codexHome: string;
+    /** claude-cli only: the binary; the login comes from CLAUDE_CODE_OAUTH_TOKEN or the user's keychain. */
+    claudeBin: string;
     /** JSONL audit file; empty = audit to stdout. */
     auditFile: string;
     maxSteps: number;

@@ -34,6 +34,7 @@ function config(overrides: Partial<IAssistantConfig> = {}): IAssistantConfig {
         allowedHosts: [],
         codexBin: 'codex',
         codexHome: '',
+        claudeBin: 'claude',
         auditFile: '',
         maxSteps: 8,
         stepTimeoutMs: 90_000,

@@ -141,7 +141,7 @@ export default defineNuxtConfig({
         authupUrl: z.string().default(process.env.AUTHUP_URL || ''),
         // Server-only settings of the assistant (NUXT_ASSISTANT_*); never under `public`.
         assistant: {
-            provider: z.enum(['codex-cli', 'openai', 'fake']).default('codex-cli'),
+            provider: z.enum(['codex-cli', 'claude-cli', 'openai', 'fake']).default('codex-cli'),
             profile: z.enum(['demo', 'local']).default('local'),
             model: z.string().default(''),
             effort: z.string().default('medium'),
@@ -150,6 +150,7 @@ export default defineNuxtConfig({
             allowedHosts: z.string().default(''),
             codexBin: z.string().default('codex'),
             codexHome: z.string().default(''),
+            claudeBin: z.string().default('claude'),
             auditFile: z.string().default(''),
             maxSteps: z.number().default(8),
             stepTimeoutMs: z.number().default(90000),

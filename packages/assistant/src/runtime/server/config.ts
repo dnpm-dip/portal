@@ -2,6 +2,7 @@ import type { AssistantProfile, IAssistantConfig, ProviderId } from './types';
 
 const DEFAULT_MODEL: Record<ProviderId, string> = {
     'codex-cli': 'gpt-6.3-astra',
+    'claude-cli': 'sonnet',
     openai: 'openai/gpt-oss-120b',
     fake: 'fake',
 };
@@ -31,6 +32,7 @@ export function resolveAssistantConfig(runtimeConfig: Record<string, any>): IAss
         allowedHosts: String(a.allowedHosts || '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean),
         codexBin: a.codexBin || 'codex',
         codexHome: a.codexHome || '',
+        claudeBin: a.claudeBin || 'claude',
         auditFile: a.auditFile || '',
         maxSteps: Number(a.maxSteps) || 8,
         stepTimeoutMs: Number(a.stepTimeoutMs) || 90_000,
@@ -43,7 +45,7 @@ export function resolveAssistantConfig(runtimeConfig: Record<string, any>): IAss
 
 /**
  * Returns German reasons why this configuration must not serve requests; empty = usable.
- * The `local` profile is for real patient data: no codex-cli, and the model endpoint must be an allowed host.
+ * The `local` profile is for real patient data: no CLI provider, and the model endpoint must be an allowed host.
  */
 export function checkAssistantConfig(config: IAssistantConfig): string[] {
     const problems: string[] = [];
