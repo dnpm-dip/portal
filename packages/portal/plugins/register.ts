@@ -32,6 +32,11 @@ function extendNavigationItemsURL(items: NavigationItem[], baseURL: string) {
             item.url = baseURL + item.url;
         }
 
+        // Outranks the section's overview entry, whose url prefixes every path.
+        if (item.url !== baseURL) {
+            item.activeMatch ??= item.url;
+        }
+
         if (item.children) {
             extendNavigationItemsURL(item.children, baseURL);
         }

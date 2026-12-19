@@ -115,6 +115,11 @@ export default defineComponent({
             ...form.customDrugs.map((item) => ({ id: String(item.value), value: String(item.label) })),
         ]);
 
+        const usageOptions: FormOption[] = [
+            { value: 'recommended', label: 'Empfohlen?' },
+            { value: 'used', label: 'Verabreicht?' },
+        ];
+
         const currentTab = ref('atc');
         const tabs: FormOption[] = [
             { value: 'atc', label: 'ATC' },
@@ -189,6 +194,8 @@ export default defineComponent({
             handleChanged,
             transformCodings,
 
+            usageOptions,
+
             currentTab,
             tabs,
         };
@@ -197,7 +204,7 @@ export default defineComponent({
 </script>
 <template>
     <div class="mb-3">
-        <div class="flex flex-row">
+        <div class="flex flex-row items-center">
             <div>
                 <VCFormCheckbox
                     v-model="form.combination"
@@ -209,31 +216,12 @@ export default defineComponent({
             </div>
             <VCFormCheckboxGroup
                 v-model="form.usage"
+                :options="usageOptions"
+                :theme-variant="{ size: 'sm' }"
+                segmented
+                class="ms-3"
                 @update:model-value="handleChanged"
-            >
-                <div class="ms-3">
-                    <VCFormCheckbox
-                        :group-class="'inline-flex items-center gap-2'"
-                        :value="'recommended'"
-                        :label="true"
-                    >
-                        <template #label="{id}">
-                            <label :for="id">Empfohlen?</label>
-                        </template>
-                    </VCFormCheckbox>
-                </div>
-                <div class="ms-3">
-                    <VCFormCheckbox
-                        :group-class="'inline-flex items-center gap-2'"
-                        :value="'used'"
-                        :label="true"
-                    >
-                        <template #label="{id}">
-                            <label :for="id">Verabreicht?</label>
-                        </template>
-                    </VCFormCheckbox>
-                </div>
-            </VCFormCheckboxGroup>
+            />
         </div>
 
         <VCFormRadioGroup

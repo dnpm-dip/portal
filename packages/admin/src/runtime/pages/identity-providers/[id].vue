@@ -9,25 +9,46 @@
 import type { IdentityProvider } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import {
-    PageMetaKey, 
-    PageNavigationTopID, 
-    extendRefRecord, 
+    PageMetaKey,
+    PageNavigationTopID,
+    extendRefRecord,
     useToast,
 } from '@dnpm-dip/vue';
 import { injectHTTPClient } from '@authup/client-web-kit';
-import { computed, defineComponent, ref } from 'vue';
+import { defineComponent, ref } from 'vue';
 import type { Ref } from 'vue';
-import { VCNavItems } from '@vuecs/navigation';
-import type { NavigationItem } from '@vuecs/navigation';
 import {
     createError,
     definePageMeta,
     navigateTo,
     useRoute,
 } from '#imports';
+import ARecordNav from '../../components/ARecordNav.vue';
+import type { RecordView } from '../../components/types';
+
+const views: RecordView[] = [
+    {
+        name: 'Rollen',
+        path: 'access/roles',
+        permissions: [
+            PermissionName.IDENTITY_PROVIDER_ROLE_CREATE,
+            PermissionName.IDENTITY_PROVIDER_ROLE_DELETE,
+            PermissionName.IDENTITY_PROVIDER_ROLE_READ,
+            PermissionName.IDENTITY_PROVIDER_ROLE_UPDATE,
+            PermissionName.IDENTITY_PROVIDER_READ,
+            PermissionName.IDENTITY_PROVIDER_UPDATE,
+            PermissionName.IDENTITY_PROVIDER_DELETE,
+        ],
+    },
+    {
+        name: 'Aktivität',
+        path: 'activity',
+        permissions: [PermissionName.EVENT_READ],
+    },
+];
 
 export default defineComponent({
-    components: { VCNavItems },
+    components: { ARecordNav },
     async setup() {
         definePageMeta({
             [PageMetaKey.NAVIGATION_TOP_ID]: PageNavigationTopID.ADMIN,
@@ -59,28 +80,6 @@ export default defineComponent({
             throw createError({});
         }
 
-        const items = computed<NavigationItem[]>(() => {
-            const base = `/admin/identity-providers/${entity.value.id}`;
-
-            return [
-                {
-                    name: '', 
-                    icon: 'fa6-solid:arrow-left', 
-                    url: '/admin/identity-providers', 
-                },
-                {
-                    name: 'General', 
-                    icon: 'fa6-solid:bars', 
-                    url: base, 
-                },
-                {
-                    name: 'Roles', 
-                    icon: 'fa6-solid:masks-theater', 
-                    url: `${base}/roles`, 
-                },
-            ];
-        });
-
         const handleUpdated = (e: IdentityProvider) => {
             toast.show({ variant: 'success', body: 'The identity-provider was successfully updated.' });
 
@@ -93,7 +92,7 @@ export default defineComponent({
 
         return {
             entity,
-            items,
+            views,
             handleUpdated,
             handleFailed,
         };
@@ -109,12 +108,11 @@ export default defineComponent({
             /> {{ entity.name }}
             <span class="sub-title ms-1">Details</span>
         </h1>
-        <div class="mb-2">
-            <VCNavItems
-                :data="items"
-                variant="pills"
-            />
-        </div>
+        <ARecordNav
+            overview-url="/admin/identity-providers"
+            :entity-id="entity.id"
+            :views="views"
+        />
         <div>
             <NuxtPage
                 :entity="entity"

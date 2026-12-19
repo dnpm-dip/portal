@@ -1,4 +1,4 @@
-import { Client as BaseClient, stripClientError } from 'hapic';
+import { Client as BaseClient, redactClientError } from 'hapic';
 import {
     CodeSystemAPI,
     QueryAPI,
@@ -19,7 +19,8 @@ export class HTTPClient extends BaseClient implements IHTTPClient {
 
     constructor(options: HTTPClientOptions = {}) {
         super({
-            errorTransform: stripClientError,
+            errorTransform: redactClientError,
+            redirect: 'manual',
             ...options,
         });
 

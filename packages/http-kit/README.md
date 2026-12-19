@@ -130,6 +130,15 @@ try {
 }
 ```
 
+Two defaults of the client can be overridden through its options:
+
+- `errorTransform: redactClientError`: a thrown error carries the request method and its URL without credentials,
+  query string and fragment, but no request headers, body or cause. Status, response data and timeout code stay.
+- `redirect: 'manual'`: redirects are not followed. The domain APIs send their requests through hapic's
+  `BaseAPI.call`, which rejects every status outside 2xx. In a browser such a redirect has status `0`, elsewhere the
+  original `3xx`. These errors skip the client's `responseError` hooks. `client.get` and the other methods on the
+  client itself do **not** reject a redirect; check `response.status` there.
+
 `extractAPIClientErrorIssues` returns `[]` when the response body is not in that shape, so it is safe on
 network errors too. `isAPIClientErrorPayload(body)` is the matching type guard.
 

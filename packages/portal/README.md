@@ -67,11 +67,12 @@ what makes the modules work:
 |---|---|---|
 | `@authup/client-web-nuxt` (module) | — | Session, token refresh, login callback and route permission checks. Cookies are prefixed `dnpm_` |
 | `dnpm:ilingo` (`plugins/ilingo.ts`) | Authup | `@ilingo/vue` with an in-memory de/en catalog (the HGVS validation message), plus `@ilingo/validup-vue` |
-| `vuecs` (`plugins/vuecs.ts`) | Authup, `dnpm:ilingo` | `@vuecs/core` with `[clientWebKitTheme(), dnpmTheme()]`, Font Awesome icons, locale `de`, and the vuecs component packages |
+| `vuecs` (`plugins/vuecs.ts`) | Authup, `dnpm:ilingo` | `@vuecs/core` with `[clientWebComponentsTheme(), dnpmTheme()]`, Font Awesome icons, locale `de`, and the vuecs component packages |
 | `dnpm:kit` (`plugins/kit.ts`) | Authup | `install()` from [`@dnpm-dip/vue`](../vue): the API client with the Authup token, the query event bus and stores |
 | `dnpm:permission` (`plugins/permission.ts`) | Authup | Lets a permission check without an owner accept the global definition, or else the one the session's realm owns |
 | `dnpm:register` (`plugins/register.ts`) | `dnpm:kit` | Listens on the `register` hook; adds each module to the top bar and sidebar and to `useModuleStore()` |
 | `query-session-store` (`plugins/query-session-store.ts`) | `dnpm:kit` | On `SESSION_EXPIRING`, refetches the query and tracks it again; emits `SESSION_REFRESH_FAILED` if that fails |
+| `dnpm:data-view` (`plugins/data-view.ts`) | — | Keeps filters, sorting and page of Authup's list views in the URL |
 | `chartjs` (`plugins/chartjs.ts`) | — | Registers the Chart.js controllers, elements and scales the charts use |
 
 A feature module adds its own `api` plugin (after `dnpm:kit`) and `register` plugin (after `dnpm:register`); see
@@ -84,8 +85,8 @@ the [root README](../../README.md#why-the-portal).
 | `nuxt.config.ts` | Modules (Authup, `../admin/src/module`, `../mtb/src/module`, `../rd/src/module`, `@vuecs/nuxt`), runtime config, CSS, icon bundle |
 | `pages/` | `index`, `login/index`, `login/callback` (client-only), `logout` |
 | `layouts/` | `default` (header, sidebar, footer, toast and alert-dialog hosts) and `auth` |
-| `components/` | Header, footer, sidebar, about modal, `ModuleMetaCard`, the sign-in background (`auth/`) and the logo (`svg/`) |
-| `core/` | Account console URL (`useAccountConsoleURL`) and navigation |
+| `components/` | Header, footer, sidebar, navigation drawer, realm switcher and notice, session row, about modal, `ModuleMetaCard`, the sign-in background (`auth/`) and the logo (`svg/`) |
+| `core/` | Account console URL (`useAccountConsoleURL`), navigation and the recently managed realms |
 | `stores/modules.ts` | `useModuleStore`, the registered modules |
 | `assets/css/tailwind.css` | Tailwind entry: vuecs styles, `@dnpm-dip/theme`, and an `@source` line per package |
 

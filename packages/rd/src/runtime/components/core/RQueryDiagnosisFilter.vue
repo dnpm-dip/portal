@@ -1,4 +1,5 @@
 <script lang="ts">
+import { VCFilterField } from '@vuecs/filters';
 import { VCFormCheckboxGroup } from '@vuecs/forms';
 import {
     computed,
@@ -18,7 +19,11 @@ import { injectHTTPClient } from '../../core';
 import type { QueryDiagnosisFilter } from '../../domains';
 
 export default defineComponent({
-    components: { DQueryFilterBox, VCFormCheckboxGroup },
+    components: {
+        DQueryFilterBox,
+        VCFilterField,
+        VCFormCheckboxGroup,
+    },
     props: {
         queryId: {
             type: String,
@@ -129,12 +134,10 @@ export default defineComponent({
             <VCIcon name="fa6-solid:stethoscope" /> Diagnose
         </template>
         <template #default>
-            <div
+            <VCFilterField
                 v-if="available.codes"
-                class="mb-3"
+                label="Kategorie"
             >
-                <h6><VCIcon name="fa6-solid:tags" /> Kategorie</h6>
-
                 <VCFormCheckboxGroup
                     v-model="category"
                     @update:model-value="handleChanged"
@@ -152,7 +155,7 @@ export default defineComponent({
                         </div>
                     </template>
                 </VCFormCheckboxGroup>
-            </div>
+            </VCFilterField>
         </template>
     </DQueryFilterBox>
 </template>

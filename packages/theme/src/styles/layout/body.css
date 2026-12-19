@@ -90,58 +90,42 @@ h5.title:before {
 }
 
 .page-content {
-    padding: 15px 15px 40px;
+    --dnpm-page-inset: 15px;
+
+    padding: var(--dnpm-page-inset) var(--dnpm-page-inset) 40px;
     position: relative;
-    /* clip avoids the scroll container created by hidden, allowing position: sticky in pages to engage. */
+    /* `hidden` would make this a scroll container and break `sticky` inside;
+       `clip` in turn needs the explicit `min-width` to shrink. */
     overflow-x: clip;
+    min-width: 0;
     width: 100%;
     background: var(--vc-color-bg);
 }
 
 /*
-Content
-*/
-
-.content-wrapper {
-    display: flex;
-    flex-direction: row;
-    height: 100%;
+ * `.page-content` hides its horizontal overflow: without its own scroll
+ * container a wide table loses its last columns (the actions) on phones, and
+ * runs under the filter panel on wider screens.
+ */
+.vc-filter-layout-content :has(> .vc-table) {
+    overflow-x: auto;
 }
 
-.content-wrapper > div:first-child {
-    padding-right: 1.5rem;
+/* German option labels can be wider than the filter panel. */
+.vc-filter-panel [data-segmented] {
+    flex-wrap: wrap;
+    max-width: 100%;
 }
 
-.content-wrapper > .content-container {
-    width: 100%
-}
-
-.content-sidebar {
-    width: 200px;
-    display: flex;
-    flex-shrink: 0;
-}
-
-.content-sidebar .nav {
-    width: 100%;
-}
-
-.content-main {
-    flex-grow: 3;
-    height: 100%;
-}
-
-@media (max-width: 768px) {
-    .content-wrapper {
-        flex-direction: column;
+@media (max-width: 767.98px) {
+    .page-content :has(> .vc-table) {
+        overflow-x: auto;
     }
+}
 
-    .content-wrapper > div:first-child {
-        padding-right: 0 !important;
-    }
-
-    .content-sidebar {
-        padding-bottom: 1.5rem;
-        width: 100% !important;
-    }
+.page-content > .realm-notice {
+    margin: calc(-1 * var(--dnpm-page-inset)) calc(-1 * var(--dnpm-page-inset)) var(--dnpm-page-inset);
+    padding: 0.375rem var(--dnpm-page-inset);
+    border-width: 0 0 1px;
+    border-radius: 0;
 }

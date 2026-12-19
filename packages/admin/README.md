@@ -41,8 +41,9 @@ it from source (`'../admin/src/module'` in `packages/portal/nuxt.config.ts`).
 - **Overview** with the **connection report**: the local site and every peer site of the DNPM:DIP network, each
   with its status (`online` or `offline`) and details, as reported by the backend.
 - **Authup administration**: users, roles, clients and identity providers, with their permission and role
-  assignments. The forms and lists are `@authup/client-web-kit` components, so they talk to Authup directly
-  through the signed-in user's session.
+  assignments. The forms and lists are `@authup/client-web-components` components, so they talk to Authup directly
+  through the signed-in user's session. The lists show the realm picked in the portal's sidebar and keep their
+  filters, sorting and page in the URL.
 
 The module has the same shape as the use-case modules: `registerPages` from [`@dnpm-dip/nuxt-kit`](../nuxt-kit),
 a plugin that provides the API client, and a plugin that registers the menu under **Admin**.
@@ -52,10 +53,10 @@ a plugin that provides the API client, and a plugin that registers the menu unde
 | Route | Page |
 |---|---|
 | `/admin` | Overview and connection report |
-| `/admin/users`, `/admin/users/add`, `/admin/users/:id()` | Users; a user's `permissions` and `roles` |
-| `/admin/roles`, `/admin/roles/add`, `/admin/roles/:id()` | Roles; a role's `permissions` and `users` |
-| `/admin/clients`, `/admin/clients/add`, `/admin/clients/:id()` | Clients; a client's `permissions`, `roles`, `scopes` and `url` |
-| `/admin/identity-providers`, `…/add`, `…/:id()` | Identity providers; an identity provider's `roles` |
+| `/admin/users`, `/admin/users/add`, `/admin/users/:id()` | Users; a user's `access/{roles,permissions}`, `security/{sessions,authenticators,accounts}` and `activity` |
+| `/admin/roles`, `/admin/roles/add`, `/admin/roles/:id()` | Roles; a role's `access/{permissions,users,clients}` and `activity` |
+| `/admin/clients`, `/admin/clients/add`, `/admin/clients/:id()` | Clients; a client's `access/{roles,permissions,scopes}`, `security/{sessions,url}` and `activity` |
+| `/admin/identity-providers`, `…/add`, `…/:id()` | Identity providers; an identity provider's `access/roles` and `activity` |
 
 ## Permissions
 
@@ -70,7 +71,7 @@ a plugin that provides the API client, and a plugin that registers the menu unde
 The pages check the same permissions again in their route meta, for example `/admin/users` requires
 `user_update`, `user_create`, `user_delete` or `user_read`. The menu requires a signed-in user.
 
-Removing a role or permission assignment asks for confirmation through `@authup/client-web-kit`'s alert dialog.
+Removing a role or permission assignment asks for confirmation through `@authup/client-web-components`' alert dialog.
 The dialog host (`<VCAlertDialogProvider>`) is mounted by the portal's default layout; a layout without it makes
 those buttons do nothing.
 

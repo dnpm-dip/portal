@@ -4,7 +4,7 @@ import type { CodeSystem, ICodeSystemAPI } from './types';
 
 export class CodeSystemAPI extends BaseAPI implements ICodeSystemAPI {
     async getMany() : Promise<ResourceCollectionResponse<CodeSystem>> {
-        const response = await this.client.get('coding/codesystems');
+        const response = await this.call({ method: 'GET', url: 'coding/codesystems' });
 
         return response.data;
     }
@@ -22,7 +22,7 @@ export class CodeSystemAPI extends BaseAPI implements ICodeSystemAPI {
             queryString = `&${searchParams.toString()}`;
         }
 
-        const response = await this.client.get(`coding/codesystems?uri=${id}${queryString}`);
+        const response = await this.call({ method: 'GET', url: `coding/codesystems?uri=${id}${queryString}` });
 
         return response.data;
     }

@@ -1,8 +1,8 @@
 import { useToast as useVuecsToast } from '@vuecs/overlays';
-import { isClientError, isClientErrorDueTimeout } from 'hapic';
+import { isClientError } from 'hapic';
 import { isObject } from 'smob';
 import { APIClientErrorIssueSeverity, extractAPIClientErrorIssues } from '@dnpm-dip/http-kit';
-import { HTTP_CLIENT_TIMEOUT_MESSAGE } from '../core/http-client';
+import { getClientErrorMessage } from '../core/error';
 
 type LegacyVariant = 'success' | 'danger' | 'warning' | 'info' | 'primary' | 'secondary' | 'light' | 'dark';
 type VuecsColor = 'neutral' | 'primary' | 'info' | 'success' | 'warning' | 'error';
@@ -56,8 +56,10 @@ export function useToast(): UseToastReturn {
         error: Error,
         options: ToastInput = {},
     ) => {
-        if (isClientErrorDueTimeout(error)) {
-            show(HTTP_CLIENT_TIMEOUT_MESSAGE, {
+        const message = getClientErrorMessage(error);
+
+        if (message) {
+            show(message, {
                 variant: 'danger',
                 ...options,
             });

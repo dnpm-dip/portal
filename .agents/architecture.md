@@ -93,6 +93,34 @@ Provides helper functions and types for feature modules to register themselves i
   evaluator, so keep writing bare names. Pass an explicit `realmId`/`clientId`
   only to pin a different owner.
 
+## Admin Section
+
+- The list pages (`packages/admin/src/runtime/pages/*/index/index.vue`) render
+  Authup's `AUsersView`, `ARolesView`, `AClientsView` and `AIdentityProvidersView`.
+  `packages/portal/plugins/data-view.ts` gives them a route store, so filters,
+  sorting and page live in the URL.
+- `ASectionHeader` (admin) carries the title and Authup's `AContentAction`: "add" on
+  the list, "back" on the form. There is no sidebar inside the content area.
+- Record pages (`*/[id]/index.vue`) mirror Authup's console: `ARecordSummary` cards on
+  top (Authup exports the loaders, not the card), then the form at full width. Tabs
+  are grouped like there (overview, access, security, activity) by `ARecordNav`; a page
+  lists its `RecordView`s with their permissions, and the path prefix (`access/roles`)
+  picks the group. The password has its own section
+  and dialog below the user form, because "Aktualisieren" never saves it.
+- **The managed realm** (`store.realmManagement`) is what the admin lists and the
+  create forms use. It is switched in `components/realm-switcher.vue` at the foot of
+  the sidebar, shown below `/admin` only. Switch through `useManagedRealmSwitch` (it
+  leaves a record page, whose record belongs to the previous realm), not through the
+  store directly. `components/realm-notice.vue` says when it
+  is not the user's own.
+- The create pages key their form by the managed realm, because Authup's forms read it
+  only once. `provideManagedRealmCreate` (admin) puts it into new clients and identity
+  providers, whose forms do not send it. It uses Vue's `provide`: Authup's
+  `provideHTTPClient` ignores a second client.
+- Below 768px `components/navigation-drawer.vue` replaces header navigation and
+  sidebar. It renders the top navigation under its own registry id
+  (`LayoutDrawerNavigationRegistryId`); under the header's id the two evict each other.
+
 ## API Communication
 
 - HTTP client via `hapic` library
@@ -109,12 +137,17 @@ Provides helper functions and types for feature modules to register themselves i
   build time (`pages:extend` via `nuxt-kit`); keep it that way.
 - Every request through the base HTTP client has a 30 s deadline
   (`timeout` in `packages/portal/plugins/kit.ts`); a timeout renders a German
-  message via `isClientErrorDueTimeout` in `renderError` and `useToast().showError`.
+  message. `getClientErrorMessage` (`packages/vue/src/core/error/message.ts`) maps
+  timeouts, network failures and redirects for `renderError` and `useToast().showError`.
+- The client does not follow redirects (`redirect: 'manual'`) and strips query,
+  fragment and credentials from errors (`redactClientError`). Domain APIs send
+  through `BaseAPI.call(...)`, which rejects every non-2xx; `this.client.get(...)`
+  would hand a 3xx back as data.
 
 ## UI Framework
 
 - **Tailwind CSS v4** for styling, themed through `@dnpm-dip/theme` (`packages/theme`):
-  composes `@authup/client-web-kit-theme` (tailwindcss + `@vuecs/design` tokens +
+  composes `@authup/client-web-components-theme` (tailwindcss + `@vuecs/design` tokens +
   `@vuecs/theme-tailwind`), DNPM chrome/brand tokens, a Bootstrap-compat
   `@layer components` shim block, and the migrated chrome stylesheets.
   The portal consumes it via `packages/portal/assets/css/tailwind.css`,
@@ -122,7 +155,10 @@ Provides helper functions and types for feature modules to register themselves i
 - **vuecs** (`@vuecs/*`) component suite — forms, table, pagination, overlays
   (modal/toast), navigation (v4 registry model), placeholder, timeago, elements.
   Installed and themed in `packages/portal/plugins/vuecs.ts` (`app.use(vuecs, ...)`
-  first, per-package installs after).
+  first, per-package installs after). Texts come from Authup's builders
+  (`buildVuecsInstallOptions`, `buildAssignmentDefaults`, `buildFilterDefaults`).
+  `@vuecs/tree` must stay installed there: Authup's path filter resolves `<VCTree>`
+  globally and renders empty without it.
 
   **Overlay hosts are load-bearing and fail silently.** `useToast()` and
   `useAlertDialog()` only queue requests; a host component mounted once in the
@@ -130,7 +166,7 @@ Provides helper functions and types for feature modules to register themselves i
   and a confirm promise never settles, so the awaiting action simply does
   nothing. `packages/portal/layouts/default.vue` therefore mounts both
   `<VCToastProvider>`/`<VCToaster>` and `<VCAlertDialogProvider>`. The alert
-  dialog host is required by `@authup/client-web-kit`: every removal toggle
+  dialog host is required by `@authup/client-web-components`: every removal toggle
   (`AToggleButton` with `with-prompt`, e.g. `AUserRoleAssignment`),
   `AEntityDelete`, IdP role mappings and user authenticators confirm through it.
   A layout that renders these components must mount the same hosts.
@@ -154,7 +190,7 @@ Provides helper functions and types for feature modules to register themselves i
   - a new top-level directory under `packages/portal/`,
   - a new `@dnpm-dip/*` package (`kit`, `http-kit`, `vue`, `nuxt-kit`, `admin`,
     `mtb`, `rd`, `theme` — all of them are built from `src`, not `dist`),
-  - a dependency that names icons — today `@authup/client-web-kit` (components
+  - a dependency that names icons — today `@authup/client-web-components` (components
     and identity-provider preset tables) and `@vuecs/icons-font-awesome` (the
     vuecs behavioral defaults: pagination arrows, submit button, alert,
     collapse chevrons — 11 names that exist in no repo source file).

@@ -27,13 +27,17 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
     async submit(query: QuerySessionCreate) : Promise<QuerySession> {
         query.mode = query.mode || { code: QueryRequestMode.LOCAL };
 
-        const response = await this.client.post('rd/queries', query);
+        const response = await this.call({
+            method: 'POST',
+            url: 'rd/queries',
+            body: query,
+        });
 
         return response.data;
     }
 
     async getOne(id: string) : Promise<QuerySession> {
-        const response = await this.client.get(`rd/queries/${id}`);
+        const response = await this.call({ method: 'GET', url: `rd/queries/${id}` });
 
         return response.data;
     }
@@ -45,19 +49,23 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
      * @param query
      */
     async update(id: string, query?: Partial<QuerySessionCreate>) : Promise<QuerySession> {
-        const response = await this.client.put(`rd/queries/${id}`, query);
+        const response = await this.call({
+            method: 'PUT',
+            url: `rd/queries/${id}`,
+            body: query,
+        });
 
         return response.data;
     }
 
     async getDiagnosisFilter(id: string) : Promise<QueryDiagnosisFilter> {
-        const response = await this.client.get(`rd/queries/${id}/filters/diagnosis`);
+        const response = await this.call({ method: 'GET', url: `rd/queries/${id}/filters/diagnosis` });
 
         return response.data;
     }
 
     async getHpoFilter(id: string) : Promise<QueryHpoFilter> {
-        const response = await this.client.get(`rd/queries/${id}/filters/hpo`);
+        const response = await this.call({ method: 'GET', url: `rd/queries/${id}/filters/hpo` });
 
         return response.data;
     }
@@ -69,19 +77,19 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
      * @throws ClientError
      */
     async getPatients(id: string, meta?: ResourceCollectionLoadMeta) : Promise<ResourceCollectionResponse<PatientMatch>> {
-        const response = await this.client.get(`rd/queries/${id}/patient-matches${stringifyResourceCollectionMeta(meta)}`);
+        const response = await this.call({ method: 'GET', url: `rd/queries/${id}/patient-matches${stringifyResourceCollectionMeta(meta)}` });
 
         return response.data;
     }
 
     async getDemographics(queryId: string, query?: URLQueryRecord) : Promise<QuerySummaryDemographics> {
-        const response = await this.client.get(`rd/queries/${queryId}/demographics${this.buildRequestQueryString(query)}`);
+        const response = await this.call({ method: 'GET', url: `rd/queries/${queryId}/demographics${this.buildRequestQueryString(query)}` });
 
         return response.data;
     }
 
     async getDiagnostics(queryId: string, query?: URLQueryRecord) : Promise<QuerySummaryDiagnostics> {
-        const response = await this.client.get(`rd/queries/${queryId}/diagnostics${this.buildRequestQueryString(query)}`);
+        const response = await this.call({ method: 'GET', url: `rd/queries/${queryId}/diagnostics${this.buildRequestQueryString(query)}` });
 
         return response.data;
     }
@@ -93,7 +101,7 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
      * @param patientId
      */
     async getPatientRecord(queryId: string, patientId: string) : Promise<PatientRecord> {
-        const response = await this.client.get(`rd/queries/${queryId}/patient-record/${encodeURIComponent(patientId)}`);
+        const response = await this.call({ method: 'GET', url: `rd/queries/${queryId}/patient-record/${encodeURIComponent(patientId)}` });
 
         return response.data;
     }

@@ -10,3 +10,9 @@ export enum QueryFilterURLKey {
     THERAPY_IMPLEMENTED = 'therapy[medication]',
     THERAPY_RECOMMENDED = 'therapyRecommendation[medication]',
 }
+
+export enum QuerySortURLKey {
+    GENE_ALTERATIONS = 'geneAlterationSort',
+    THERAPY_RESPONSES = 'therapyResponseSort',
+    COARSE_THERAPY_RESPONSES = 'coarseTherapyResponseSort',
+}

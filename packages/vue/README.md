@@ -139,8 +139,9 @@ try {
 declare function save(): Promise<void>;
 ```
 
-`showError` shows one toast per API issue (`warning` issues as warnings, everything else as errors) and falls back
-to `error.message`. Toasts only appear where a `<VCToastProvider>`/`<VCToaster>` host is mounted; the portal
+`showError` shows one toast per API issue (`warning` issues as warnings, everything else as errors). A
+timeout, an unreachable server and an unexpected redirect get a German message; anything else falls back to
+`error.message`. Toasts only appear where a `<VCToastProvider>`/`<VCToaster>` host is mounted; the portal
 mounts it in its default layout. Without one, nothing is shown and nothing fails.
 
 ### Page meta
@@ -221,7 +222,7 @@ peer dependency, needed only for this entry point.
 ## Notes
 
 - **Overlay hosts are required and fail silently.** `useToast()` only queues; without a mounted toast host the
-  toast never shows. Confirm dialogs from `@authup/client-web-kit` need `<VCAlertDialogProvider>` the same way.
+  toast never shows. Confirm dialogs from `@authup/client-web-components` need `<VCAlertDialogProvider>` the same way.
 - **Under `mountComponent`, globally registered `VC*` components do not resolve.** Only `DKVTable` is global;
   `VCTable` rows, checkboxes and pagination render as unknown elements. Assert on emitted events, `client.requests`
   and the component's own markup instead.

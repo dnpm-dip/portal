@@ -6,18 +6,40 @@ import { VCNavItems } from '@vuecs/navigation';
 import { VCCountdown } from '@vuecs/countdown';
 import { VCIcon } from '@vuecs/icon';
 import { StoreAuthStatus, injectStore } from '@authup/client-web-kit';
-import { defineNuxtComponent, useRoute } from '#app';
-import { LayoutTopNavigationRegistryId, injectNavigation, resolveSidebarPath } from '../core';
+import { defineNuxtComponent } from '#app';
+import { useRoute } from '#imports';
+import {
+    LayoutDrawerNavigationRegistryId,
+    LayoutTopNavigationRegistryId,
+    injectNavigation,
+    isAdminPath,
+    resolveSidebarPath,
+    useNavigationWatch,
+} from '../core';
+import PageRealmSwitcher from './realm-switcher.vue';
+import PageSessionRow from './session-row.vue';
 
 export default defineNuxtComponent({
     components: {
+        PageRealmSwitcher,
+        PageSessionRow,
         VCCountdown,
         VCIcon,
         VCNavItems,
     },
-    setup() {
+    props: {
+        drawer: {
+            type: Boolean,
+            default: false,
+        },
+    },
+    setup(props) {
         const store = injectStore();
-        const { status, accessTokenExpireDate: tokenExpireDate } = storeToRefs(store);
+        const {
+            status,
+            accessTokenExpireDate: tokenExpireDate,
+            realmManagement,
+        } = storeToRefs(store);
 
         const authenticated = computed(() => status.value === StoreAuthStatus.AUTHENTICATED);
 
@@ -29,24 +51,25 @@ export default defineNuxtComponent({
             return tokenExpireDate.value.getTime() - Date.now();
         });
 
-        const route = useRoute();
-        const sidePath = computed(() => resolveSidebarPath(route.path, route.query.from));
-
         const navigation = injectNavigation();
+        const registryId = props.drawer ?
+            LayoutDrawerNavigationRegistryId :
+            LayoutTopNavigationRegistryId;
         const sideItems = (ctx: NavigationResolverContext) => {
-            const activeTopName = ctx.registry(LayoutTopNavigationRegistryId)
+            const activeTopName = ctx.registry(registryId)
                 .activeTrail.value[0]?.name;
 
             return navigation.getSideItems(activeTopName);
         };
-        const sideItemsWatch = [
-            () => store.status,
-            () => store.userId,
-            () => store.permissionRevision,
-        ];
+        const sideItemsWatch = useNavigationWatch();
+
+        const route = useRoute();
+        const sidePath = computed(() => resolveSidebarPath(route.path, route.query.from));
+        const managesRealm = computed(() => !!realmManagement.value && isAdminPath(route.path));
 
         return {
             authenticated,
+            managesRealm,
             tokenExpiresIn,
             sideItems,
             sideItemsWatch,
@@ -56,38 +79,36 @@ export default defineNuxtComponent({
 });
 </script>
 <template>
-    <div>
-        <div class="page-sidebar">
-            <VCNavItems
-                class="sidebar-menu flex flex-col list-none"
-                :data="sideItems"
-                :watch="sideItemsWatch"
-                :path="sidePath"
-                variant="pills"
-                orientation="vertical"
-            />
-            <div class="mt-auto">
+    <div :class="{ 'page-sidebar-column': !drawer }">
+        <div :class="drawer ? 'page-sidebar-drawer' : 'page-sidebar'">
+            <div class="sidebar-body">
+                <slot name="top" />
+                <VCNavItems
+                    class="sidebar-menu flex flex-col list-none"
+                    :data="sideItems"
+                    :watch="sideItemsWatch"
+                    :path="sidePath"
+                    variant="pills"
+                    orientation="vertical"
+                />
                 <div
-                    v-if="authenticated"
-                    class="font-light flex flex-col ms-3 me-3 mb-3 mt-auto text-sm"
-                    style="color: var(--dnpm-chrome-fg-muted)"
+                    v-if="authenticated && tokenExpiresIn > 0"
+                    class="sidebar-countdown"
                 >
-                    <span>
-                        <VCCountdown :time="tokenExpiresIn">
-                            <template #default="props">
-                                <VCIcon
-                                    name="fa6-solid:clock"
-                                    class="pr-1"
-                                    aria-hidden="true"
-                                /> Die Sitzung erneuert sich in
-                                <span
-                                    class="text-success-800 dark:text-success-400"
-                                >{{ props.minutes }} Minute(n), {{ props.seconds }} Sekunde(n)</span>.
-                            </template>
-                        </VCCountdown>
-                    </span>
+                    <VCCountdown :time="tokenExpiresIn">
+                        <template #default="props">
+                            <VCIcon
+                                name="fa6-solid:clock"
+                                class="pr-1"
+                            /> Die Sitzung erneuert sich in
+                            <span class="text-success-800 dark:text-success-400">{{ props.minutes }} Minute(n), {{ props.seconds }} Sekunde(n)</span>.
+                        </template>
+                    </VCCountdown>
                 </div>
             </div>
+            <slot name="bottom" />
+            <PageRealmSwitcher v-if="managesRealm" />
+            <PageSessionRow />
         </div>
     </div>
 </template>

@@ -9,7 +9,7 @@ import { defineIssueItem } from '@ebec/core';
 import { IFieldValidation } from '@ilingo/validup-vue';
 import { useValidup } from '@validup/vue';
 import { Container, ValidupError } from 'validup';
-import type { Validator } from 'validup';
+import type { ValidatorFn } from 'validup';
 import {
     type PropType,
     computed,
@@ -23,7 +23,7 @@ import { VCFormGroup, VCFormInput, VCFormSelectSearch } from '@vuecs/forms';
 import { DCodeSystem, DCollectionTransform } from '@dnpm-dip/vue';
 import type { QueryCriteriaVariant } from '../../domains';
 
-const hgvsValidator: Validator = (ctx) => {
+const hgvsValidator: ValidatorFn = (ctx) => {
     const value = ctx.value as string | undefined;
 
     if (!value) {

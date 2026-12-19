@@ -34,7 +34,7 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
         useCase: string,
         id: string,
     ) : Promise<QueryBase> {
-        const response = await this.client.get(`${useCase}/queries/${id}`);
+        const response = await this.call({ method: 'GET', url: `${useCase}/queries/${id}` });
 
         return response.data;
     }
@@ -43,7 +43,7 @@ export class QueryAPI extends BaseAPI implements IQueryAPI {
         useCase: string,
         id: string,
     ) : Promise<PatientFilter> {
-        const response = await this.client.get(`${useCase}/queries/${id}/filters/patient`);
+        const response = await this.call({ method: 'GET', url: `${useCase}/queries/${id}/filters/patient` });
 
         return response.data;
     }

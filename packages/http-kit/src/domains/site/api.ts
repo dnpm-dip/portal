@@ -10,7 +10,7 @@ import type { ISiteAPI, SiteResponse } from './types';
 
 export class SiteAPI extends BaseAPI implements ISiteAPI {
     async getItems(useCase: string) : Promise<SiteResponse> {
-        const response = await this.client.get(`${useCase}/sites`);
+        const response = await this.call({ method: 'GET', url: `${useCase}/sites` });
 
         return response.data;
     }

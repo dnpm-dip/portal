@@ -1,9 +1,9 @@
 /*!
  * @dnpm-dip/theme — app-level layer on top of
- * `@authup/client-web-kit-theme`.
+ * `@authup/client-web-components-theme`.
  *
  * Cascade order (apps consume this file):
- *   1. @authup/client-web-kit-theme — tailwindcss, @vuecs/design,
+ *   1. @authup/client-web-components-theme — tailwindcss, @vuecs/design,
  *      @vuecs/theme-tailwind, @vuecs/tree structure, `--authup-*` tokens
  *      and kit-component styles; declares the layer order
  *      `theme, vuecs, authup, base, components, utilities` and the
@@ -12,7 +12,7 @@
  *   3. dnpm chrome — header, navbar, sidebar, footer, domain styles
  */
 
-@import "@authup/client-web-kit-theme";
+@import "@authup/client-web-components-theme";
 
 /*
  * The kit theme scans the kit dist and the hoisted `@vuecs/*` class maps

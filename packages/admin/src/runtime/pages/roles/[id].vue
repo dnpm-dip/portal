@@ -10,26 +10,64 @@ import { injectHTTPClient } from '@authup/client-web-kit';
 import type { Role } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import {
-    PageMetaKey, 
-    PageNavigationTopID, 
-    extendRefRecord, 
+    PageMetaKey,
+    PageNavigationTopID,
+    extendRefRecord,
     useToast,
 } from '@dnpm-dip/vue';
-import { computed, defineComponent, ref } from 'vue';
+import { defineComponent, ref } from 'vue';
 import type { Ref } from 'vue';
-import { VCNavItems } from '@vuecs/navigation';
-import type { NavigationItem } from '@vuecs/navigation';
 import {
     definePageMeta,
 } from '#imports';
 import {
-    createError, 
-    navigateTo, 
+    createError,
+    navigateTo,
     useRoute,
 } from '#app';
+import ARecordNav from '../../components/ARecordNav.vue';
+import type { RecordView } from '../../components/types';
+
+const views: RecordView[] = [
+    {
+        name: 'Berechtigungen',
+        path: 'access/permissions',
+        permissions: [
+            PermissionName.ROLE_PERMISSION_CREATE,
+            PermissionName.ROLE_PERMISSION_DELETE,
+            PermissionName.ROLE_PERMISSION_READ,
+            PermissionName.ROLE_PERMISSION_UPDATE,
+        ],
+    },
+    {
+        name: 'Benutzer',
+        path: 'access/users',
+        permissions: [
+            PermissionName.USER_ROLE_CREATE,
+            PermissionName.USER_ROLE_DELETE,
+            PermissionName.USER_ROLE_READ,
+            PermissionName.USER_ROLE_UPDATE,
+        ],
+    },
+    {
+        name: 'Clients',
+        path: 'access/clients',
+        permissions: [
+            PermissionName.CLIENT_ROLE_CREATE,
+            PermissionName.CLIENT_ROLE_DELETE,
+            PermissionName.CLIENT_ROLE_READ,
+            PermissionName.CLIENT_ROLE_UPDATE,
+        ],
+    },
+    {
+        name: 'Aktivität',
+        path: 'activity',
+        permissions: [PermissionName.EVENT_READ],
+    },
+];
 
 export default defineComponent({
-    components: { VCNavItems },
+    components: { ARecordNav },
     async setup() {
         definePageMeta({
             [PageMetaKey.NAVIGATION_TOP_ID]: PageNavigationTopID.ADMIN,
@@ -64,33 +102,6 @@ export default defineComponent({
             throw createError({});
         }
 
-        const items = computed<NavigationItem[]>(() => {
-            const base = `/admin/roles/${entity.value.id}`;
-
-            return [
-                {
-                    name: '', 
-                    icon: 'fa6-solid:arrow-left', 
-                    url: '/admin/roles', 
-                },
-                {
-                    name: 'Allgemein', 
-                    icon: 'fa6-solid:bars', 
-                    url: base, 
-                },
-                {
-                    name: 'Berechtigungen', 
-                    icon: 'fa6-solid:user-secret', 
-                    url: `${base}/permissions`, 
-                },
-                {
-                    name: 'Benutzer', 
-                    icon: 'fa6-solid:users', 
-                    url: `${base}/users`, 
-                },
-            ];
-        });
-
         const handleUpdated = (e: Role) => {
             if (toast) {
                 toast.show({ variant: 'success', body: 'The role was successfully updated.' });
@@ -107,7 +118,7 @@ export default defineComponent({
 
         return {
             entity,
-            items,
+            views,
             handleUpdated,
             handleFailed,
         };
@@ -123,12 +134,11 @@ export default defineComponent({
             /> {{ entity.name }}
             <span class="sub-title ms-1">Details</span>
         </h1>
-        <div class="mb-2">
-            <VCNavItems
-                :data="items"
-                variant="pills"
-            />
-        </div>
+        <ARecordNav
+            overview-url="/admin/roles"
+            :entity-id="entity.id"
+            :views="views"
+        />
         <div>
             <NuxtPage
                 :entity="entity"

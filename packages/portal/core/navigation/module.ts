@@ -17,6 +17,14 @@ const TopDefaultName = 'Home';
 
 export const LayoutTopNavigationRegistryId = 'top';
 
+// The drawer renders the top navigation a second time. Under the header's id
+// the two would evict each other from the shared registry.
+export const LayoutDrawerNavigationRegistryId = 'drawer';
+
+export function isAdminPath(path: string) : boolean {
+    return path === '/admin' || path.startsWith('/admin/');
+}
+
 export class Navigation {
     protected topElements: NavigationItem[];
 
@@ -51,13 +59,6 @@ export class Navigation {
                     url: '/login',
                     icon: 'fa6-solid:right-to-bracket',
                     meta: { [PageMetaKey.REQUIRED_LOGGED_OUT]: true },
-                },
-                {
-                    name: 'Logout',
-                    type: 'link',
-                    url: '/logout',
-                    icon: 'fa6-solid:power-off',
-                    meta: { [PageMetaKey.REQUIRED_LOGGED_IN]: true },
                 },
             ],
         };

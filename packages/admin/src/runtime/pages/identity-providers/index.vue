@@ -6,7 +6,7 @@
   -->
 
 <script lang="ts">
-
+import { usePermissionCheck } from '@authup/client-web-kit';
 import type { IdentityProvider } from '@authup/core-kit';
 import { PermissionName } from '@authup/core-kit';
 import {
@@ -14,12 +14,12 @@ import {
     PageNavigationTopID, 
     useToast,
 } from '@dnpm-dip/vue';
-import { VCNavItems } from '@vuecs/navigation';
 import { definePageMeta } from '#imports';
 import { defineNuxtComponent } from '#app';
+import ASectionHeader from '../../components/ASectionHeader.vue';
 
 export default defineNuxtComponent({
-    components: { VCNavItems },
+    components: { ASectionHeader },
     setup() {
         definePageMeta({
             [PageMetaKey.REQUIRED_LOGGED_IN]: true,
@@ -33,18 +33,7 @@ export default defineNuxtComponent({
 
         const toast = useToast();
 
-        const items = [
-            {
-                name: 'Übersicht',
-                url: '/admin/identity-providers',
-                icon: 'fa6-solid:bars',
-            },
-            {
-                name: 'Hinzufügen',
-                url: '/admin/identity-providers/add',
-                icon: 'fa6-solid:plus',
-            },
-        ];
+        const canCreate = usePermissionCheck({ name: PermissionName.IDENTITY_PROVIDER_CREATE });
 
         const handleDeleted = (e: IdentityProvider) => {
             if (toast) {
@@ -59,36 +48,29 @@ export default defineNuxtComponent({
         };
 
         return {
+            canCreate,
             handleDeleted,
             handleFailed,
-            items,
         };
     },
 });
 </script>
 <template>
     <div>
-        <h1 class="title no-border mb-3">
-            <VCIcon
-                name="fa6-solid:atom"
-                class="me-1"
-            /> Identitätsanbieter
-            <span class="sub-title ms-1">Verwaltung</span>
-        </h1>
-        <div class="content-wrapper">
-            <div class="content-sidebar flex-col">
-                <VCNavItems
-                    :data="items"
-                    variant="pills"
-                    orientation="vertical"
-                />
-            </div>
-            <div class="content-main">
-                <NuxtPage
-                    @deleted="handleDeleted"
-                    @failed="handleFailed"
-                />
-            </div>
-        </div>
+        <ASectionHeader
+            icon="fa6-solid:atom"
+            overview-url="/admin/identity-providers"
+            add-url="/admin/identity-providers/add"
+            :add-disabled="!canCreate"
+        >
+            Identitätsanbieter
+            <template #subtitle>
+                Externe Anmeldedienste des verwalteten Realms
+            </template>
+        </ASectionHeader>
+        <NuxtPage
+            @deleted="handleDeleted"
+            @failed="handleFailed"
+        />
     </div>
 </template>

@@ -13,7 +13,7 @@ import type {
 
 export class KaplanMeierAPI extends BaseAPI implements IKaplanMeierAPI {
     async getOptions() : Promise<KaplanMeierOptionsResponse> {
-        const response = await this.client.get('mtb/kaplan-meier/config');
+        const response = await this.call({ method: 'GET', url: 'mtb/kaplan-meier/config' });
 
         return response.data;
     }

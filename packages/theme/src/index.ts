@@ -1,7 +1,7 @@
 import { defineTheme } from '@vuecs/core';
 
 // eslint-disable-next-line @tada5hi/no-reexport-shims
-export { default as clientWebKitTheme, merge } from '@authup/client-web-kit-theme';
+export { default as clientWebComponentsTheme, merge } from '@authup/client-web-components-theme';
 
 /**
  * App-level theme. Layers DNPM DIP app-specific concerns (Bootstrap-compat
@@ -11,11 +11,11 @@ export { default as clientWebKitTheme, merge } from '@authup/client-web-kit-them
  * first so its element class strings are the baseline, then the app
  * theme so its overrides win:
  *
- *     import clientWebKitTheme from '@authup/client-web-kit-theme';
+ *     import clientWebComponentsTheme from '@authup/client-web-components-theme';
  *     import dnpmTheme from '@dnpm-dip/theme';
  *
  *     app.use(vuecs, {
- *         themes: [clientWebKitTheme(), dnpmTheme()],
+ *         themes: [clientWebComponentsTheme(), dnpmTheme()],
  *     });
  *
  * Reskinning (palette swap, dark mode) is handled by redefining

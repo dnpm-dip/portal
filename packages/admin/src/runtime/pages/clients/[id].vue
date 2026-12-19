@@ -15,19 +15,77 @@ import {
     extendRefRecord,
     useToast,
 } from '@dnpm-dip/vue';
-import { computed, defineComponent, ref } from 'vue';
+import { defineComponent, ref } from 'vue';
 import type { Ref } from 'vue';
-import { VCNavItems } from '@vuecs/navigation';
-import type { NavigationItem } from '@vuecs/navigation';
 import {
     createError,
     definePageMeta,
     navigateTo,
     useRoute,
 } from '#imports';
+import ARecordNav from '../../components/ARecordNav.vue';
+import type { RecordView } from '../../components/types';
+
+const views: RecordView[] = [
+    {
+        name: 'Rollen',
+        path: 'access/roles',
+        permissions: [
+            PermissionName.CLIENT_ROLE_CREATE,
+            PermissionName.CLIENT_ROLE_DELETE,
+            PermissionName.CLIENT_ROLE_READ,
+            PermissionName.CLIENT_ROLE_UPDATE,
+        ],
+    },
+    {
+        name: 'Berechtigungen',
+        path: 'access/permissions',
+        checker: true,
+        permissions: [
+            PermissionName.CLIENT_PERMISSION_CREATE,
+            PermissionName.CLIENT_PERMISSION_DELETE,
+            PermissionName.CLIENT_PERMISSION_READ,
+            PermissionName.CLIENT_PERMISSION_UPDATE,
+        ],
+    },
+    {
+        name: 'Scopes',
+        path: 'access/scopes',
+        permissions: [
+            PermissionName.CLIENT_SCOPE_CREATE,
+            PermissionName.CLIENT_SCOPE_DELETE,
+            PermissionName.CLIENT_SCOPE_READ,
+            PermissionName.CLIENT_READ,
+            PermissionName.CLIENT_UPDATE,
+            PermissionName.CLIENT_DELETE,
+        ],
+    },
+    {
+        name: 'Sitzungen',
+        path: 'security/sessions',
+        permissions: [PermissionName.SESSION_READ],
+    },
+    {
+        name: 'Autorisierungs-URL',
+        path: 'security/url',
+        permissions: [
+            PermissionName.CLIENT_SCOPE_CREATE,
+            PermissionName.CLIENT_SCOPE_DELETE,
+            PermissionName.CLIENT_SCOPE_READ,
+            PermissionName.CLIENT_READ,
+            PermissionName.CLIENT_UPDATE,
+            PermissionName.CLIENT_DELETE,
+        ],
+    },
+    {
+        name: 'Aktivität',
+        path: 'activity',
+        permissions: [PermissionName.EVENT_READ],
+    },
+];
 
 export default defineComponent({
-    components: { VCNavItems },
+    components: { ARecordNav },
     async setup() {
         definePageMeta({
             [PageMetaKey.NAVIGATION_TOP_ID]: PageNavigationTopID.ADMIN,
@@ -59,43 +117,6 @@ export default defineComponent({
             throw createError({});
         }
 
-        const items = computed<NavigationItem[]>(() => {
-            const base = `/admin/clients/${entity.value.id}`;
-
-            return [
-                {
-                    name: '',
-                    icon: 'fa6-solid:arrow-left',
-                    url: '/admin/clients',
-                },
-                {
-                    name: 'Allgemein',
-                    icon: 'fa6-solid:bars',
-                    url: base,
-                },
-                {
-                    name: 'Scopes',
-                    icon: 'fa6-solid:meteor',
-                    url: `${base}/scopes`,
-                },
-                {
-                    name: 'URL',
-                    icon: 'fa6-solid:link',
-                    url: `${base}/url`,
-                },
-                {
-                    name: 'Berechtigungen',
-                    icon: 'fa6-solid:user-secret',
-                    url: `${base}/permissions`,
-                },
-                {
-                    name: 'Rollen',
-                    icon: 'fa6-solid:user-group',
-                    url: `${base}/roles`,
-                },
-            ];
-        });
-
         const handleUpdated = (e: Client) => {
             if (toast) {
                 toast.show({ variant: 'success', body: 'The client was successfully updated.' });
@@ -112,7 +133,7 @@ export default defineComponent({
 
         return {
             entity,
-            items,
+            views,
             handleUpdated,
             handleFailed,
         };
@@ -128,12 +149,11 @@ export default defineComponent({
             /> {{ entity.name }}
             <span class="sub-title ms-1">Details</span>
         </h1>
-        <div class="mb-2">
-            <VCNavItems
-                :data="items"
-                variant="pills"
-            />
-        </div>
+        <ARecordNav
+            overview-url="/admin/clients"
+            :entity-id="entity.id"
+            :views="views"
+        />
         <div>
             <NuxtPage
                 :entity="entity"
