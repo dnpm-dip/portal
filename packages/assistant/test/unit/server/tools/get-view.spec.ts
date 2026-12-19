@@ -371,6 +371,65 @@ describe('get_view', () => {
         expect(emitted.find((event) => event.type === 'result')).toMatchObject({ card: { title: 'Quell-Kohorte' } });
     });
 
+    function manyCohorts(dip: any, count: number, perCohort: number, patientCount: number) {
+        const distribution = {
+            total: patientCount,
+            elements: Array.from({ length: count }, (_, index) => ({
+                key: {
+                    code: `study-${index + 1}`, 
+                    display: `Studie ${index + 1}`, 
+                    system: 'dnpm-dip/cohort', 
+                },
+                value: { count: perCohort, percent: perCohort / patientCount * 100 },
+            })),
+        };
+        const original = dip.get;
+
+        dip.get = (path: string, options: any) => (path.endsWith('/cohorts') ?
+            Promise.resolve({
+                patientCount, 
+                sourceCohortDistribution: distribution, 
+                cohortDistribution: distribution, 
+            }) :
+            original(path, options));
+    }
+
+    it('does not add up overlapping cohort memberships beyond the top 20 rows into a patient count', async () => {
+        const { dip } = viewFake();
+        const { ctx, emitted } = seedContext(dip);
+
+        manyCohorts(dip, 25, 100, 100);
+
+        const result = await createGetViewTool().run(ctx, { handle: 'q1', view: 'cohorts' }) as any;
+        const { card } = (emitted.find((event) => event.type === 'result') as any);
+
+        expect(result.rows).toHaveLength(20);
+        expect(result.total).toBe(100);
+        expect(result).not.toHaveProperty('other');
+        expect(result.omittedRows).toBe(5);
+        expect(result.note).toContain('5 further cohorts are not listed');
+        expect(card).not.toHaveProperty('other');
+        expect(card.note).toContain('5 weitere Kohorten sind nicht aufgeführt');
+    });
+
+    it('still sums the source cohorts beyond the top 20 rows, which do not overlap', async () => {
+        const { dip } = viewFake();
+        const { ctx, emitted } = seedContext(dip);
+
+        manyCohorts(dip, 25, 4, 100);
+
+        const result = await createGetViewTool().run(ctx, {
+            handle: 'q1',
+            view: 'cohorts',
+            part: 'source',
+        }) as any;
+
+        expect(result.rows).toHaveLength(20);
+        expect(result.other).toEqual({ count: 20, percent: 20 });
+        expect(result).not.toHaveProperty('omittedRows');
+        expect(emitted.find((event) => event.type === 'result')).toMatchObject({ card: { other: { count: 20, percent: 20 } } });
+    });
+
     it('sends the query\'s cohort filter with every view, survival included', async () => {
         const { dip, calls } = viewFake();
         const { ctx } = seedContext(dip);

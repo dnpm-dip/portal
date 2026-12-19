@@ -107,7 +107,7 @@ export interface IDistributionCard extends IResultCardBase {
     total: number;
     /** At most 20 rows, sorted by count descending (age bins: ascending). */
     rows: IResultRow[];
-    /** Rest after the top rows, if any were cut. */
+    /** Rest after the top rows, if any were cut; absent when a member can be in several rows (the note then says how many rows were cut). */
     other?: { count: number; percent: number };
     /** German note, e.g. that a patient can belong to several cohorts. */
     note?: string;

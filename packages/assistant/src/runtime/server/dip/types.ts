@@ -117,7 +117,10 @@ export interface IDistributionViewResult {
         count: number;
         percent: number;
     }[];
+    /** Sum of the rows after the top 20, when each member is in one row only. */
     other?: { count: number; percent: number };
+    /** Number of rows after the top 20 when a member can be in several rows (cohort memberships): their counts cannot be summed. */
+    omittedRows?: number;
     note?: string;
 }
 

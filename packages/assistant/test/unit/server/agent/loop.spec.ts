@@ -1119,6 +1119,72 @@ describe('runTurn', () => {
         expect(events.find((e) => e.type === 'answer')).toMatchObject({ unverifiedNumbers: [] });
     });
 
+    it('accepts the statement of a query from an earlier turn, with the year in its cohort name, as evidence', async () => {
+        const cohortConversation = () => conversation({
+            turns: 1,
+            state: {
+                queries: {
+                    q1: {
+                        handle: 'q1',
+                        useCase: 'mtb',
+                        criteria: {},
+                        cohorts: ['msk-chord-2024'],
+                        queryId: 'abc',
+                        count: 120,
+                        total: 301,
+                        statement: 'Alle Patienten des Standorts, gefiltert nach Kohorte: MSK-CHORD (Jee et al. 2024): 120 von 301 Patienten',
+                        updatedAt: Date.now(),
+                    },
+                },
+                nextHandle: 2,
+            },
+        });
+        const viewTool: ITool = {
+            name: 'get_view',
+            description: 'Reduces a view of a query.',
+            label: 'Ansicht abrufen',
+            schema: z.object({ handle: z.string(), view: z.string() }),
+            run: async () => ({
+                kind: 'distribution',
+                handle: 'q1',
+                view: 'demographics',
+                part: 'gender',
+                unit: 'Patienten',
+                total: 120,
+                rows: [{
+                    key: 'female', 
+                    label: 'Weiblich', 
+                    count: 70, 
+                    percent: 58.333,
+                }],
+            }),
+        };
+        const script = (text: string) => [
+            {
+                type: 'tool_calls' as const,
+                calls: [{
+                    id: 'c1', 
+                    name: 'get_view', 
+                    arguments: { handle: 'q1', view: 'demographics' }, 
+                }], 
+            },
+            { type: 'answer' as const, text },
+        ];
+        const cited = await turn({
+            script: script('Von den 120 Patienten der Kohorte MSK-CHORD (Jee et al. 2024) sind 70 weiblich (58,3 %).'),
+            tools: [viewTool],
+            conv: cohortConversation(),
+        });
+        const misquoted = await turn({
+            script: script('Von den 120 Patienten der Kohorte MSK-CHORD (Jee et al. 2023) sind 70 weiblich.'),
+            tools: [viewTool],
+            conv: cohortConversation(),
+        });
+
+        expect(cited.events.find((e) => e.type === 'answer')).toMatchObject({ unverifiedNumbers: [] });
+        expect(misquoted.events.find((e) => e.type === 'answer')).toMatchObject({ unverifiedNumbers: ['2023'] });
+    });
+
     it('accepts facts of a patient record read in an earlier turn as evidence', async () => {
         const conv = conversation({
             mode: 'care',

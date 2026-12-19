@@ -56,6 +56,15 @@ interface IDemographics {
     siteDistribution: IDistribution;
 }
 
+interface IDistributionLayout {
+    /** Keep DIP's order (age bins) instead of sorting by count. */
+    keepOrder?: boolean;
+    /** Use the children of grouped elements (drug combinations) as rows. */
+    flatten?: boolean;
+    /** A member can be in several rows, so the rows after the top 20 are counted, not summed into `other`. */
+    overlapping?: boolean;
+}
+
 interface IKeyInfo {
     key: string;
     label: string;
@@ -114,9 +123,13 @@ function distributionResult(
     keyLabel: string,
     unit: string,
     denominator: string,
-    keepOrder = false,
-    flatten = false,
-): IViewReduction {
+    layout: IDistributionLayout = {},
+): { result: IDistributionViewResult; card: IDistributionCard } {
+    const {
+        keepOrder = false, 
+        flatten = false, 
+        overlapping = false, 
+    } = layout;
     const source = flatten ?
         distribution.elements.flatMap((element) => element.children?.length ? element.children : [element]) :
         distribution.elements;
@@ -131,7 +144,16 @@ function distributionResult(
             percent: percent(element.value.count, distribution.total),
         };
     });
-    const rest = sorted.slice(20).reduce((sum, element) => sum + element.value.count, 0);
+    const cut = sorted.slice(20);
+    const rest = cut.reduce((sum, element) => sum + element.value.count, 0);
+    let remainder: Pick<IDistributionViewResult, 'other' | 'omittedRows'> = {};
+
+    if (cut.length > 0) {
+        remainder = overlapping ?
+            { omittedRows: cut.length } :
+            { other: { count: rest, percent: percent(rest, distribution.total) } };
+    }
+
     const result: IDistributionViewResult = {
         kind: 'distribution',
         handle: record.handle,
@@ -141,7 +163,7 @@ function distributionResult(
         total: distribution.total,
         denominator,
         rows,
-        ...(sorted.length > 20 ? { other: { count: rest, percent: percent(rest, distribution.total) } } : {}),
+        ...remainder,
     };
     const card: IDistributionCard = {
         kind: 'distribution',
@@ -180,7 +202,7 @@ async function demographics(ctx: QueryToolContext, record: IQueryRecord, options
         keyLabel,
         unit,
         `Percentages use all ${distribution.total} matching ${countUnit} as denominator.`,
-        options.part === 'age',
+        { keepOrder: options.part === 'age' },
     );
 }
 
@@ -222,8 +244,7 @@ async function medication(ctx: QueryToolContext, record: IQueryRecord, options: 
         'Medikation',
         unit,
         `Percentages use all ${distribution.total} ${recommendations ? 'recommendations' : 'therapies'} as denominator; a combination is one row.`,
-        false,
-        true,
+        { flatten: true },
     );
 }
 
@@ -369,17 +390,26 @@ async function cohorts(ctx: QueryToolContext, record: IQueryRecord, options: IVi
         'Kohorte',
         'Patienten',
         `Percentages use all ${distribution.total} matching patients as denominator.`,
+        { overlapping: !source },
     );
+    const omitted = reduction.result.omittedRows ?? 0;
 
     reduction.result.note = [
         source ?
             'Each patient has at most one source cohort: the study whose data built the record.' :
             'A patient can belong to several cohorts, so the rows can add up to more than the total and the percentages to more than 100 %.',
         `Every percentage refers to all ${distribution.total} matching patients; patients without cohort information count in this total but appear in no row.`,
+        ...(omitted > 0 ? [
+            `${omitted} further cohorts are not listed (none has more patients than the last row).`,
+            'Their patients cannot be added up, because a patient can belong to several of them.',
+        ] : []),
     ].join(' ');
-    reduction.card.note = source ?
-        `Eine Quell-Kohorte je Patient (die Studie, aus deren Daten der Datensatz stammt); Anteile bezogen auf alle ${distribution.total} Patienten.` :
-        `Ein Patient kann mehreren Kohorten angehören; Anteile bezogen auf alle ${distribution.total} Patienten, Summe über 100 % möglich.`;
+    reduction.card.note = [
+        source ?
+            `Eine Quell-Kohorte je Patient (die Studie, aus deren Daten der Datensatz stammt); Anteile bezogen auf alle ${distribution.total} Patienten.` :
+            `Ein Patient kann mehreren Kohorten angehören; Anteile bezogen auf alle ${distribution.total} Patienten, Summe über 100 % möglich.`,
+        ...(omitted > 0 ? [`${omitted} weitere Kohorten sind nicht aufgeführt.`] : []),
+    ].join(' ');
 
     return reduction;
 }

@@ -255,14 +255,16 @@ function serializeToolResult(result: unknown): string {
 }
 
 /**
- * Number-check evidence from earlier turns: count, total and share of the queries the system prompt
- * lists, and short code and last record summary of the patients found in this conversation.
+ * Number-check evidence from earlier turns: count, total, share and statement (with the cohort names of
+ * its filter) of the queries the system prompt lists, and short code and last record summary of the
+ * patients found in this conversation.
  */
 function earlierEvidence(state: IConversationState): unknown[] {
     const queries = Object.values(state.queries).map((record) => ({
         count: record.count,
         total: record.total,
         percent: record.total ? record.count / record.total * 100 : undefined,
+        statement: record.statement,
     }));
     const patients = Object.values(state.patients ?? {}).map((ref) => ({
         shortId: ref.shortId,
