@@ -33,7 +33,7 @@
     },
     "dependencies": {
         "@authup/client-web-components": "^1.0.0-beta.79",
-        "@authup/client-web-kit": "^1.0.0-beta.79",
+        "@authup/client-web-kit": "^1.0.0-beta.80",
         "@authup/core-kit": "^1.0.0-beta.79",
         "@dnpm-dip/http-kit": "^2.1.0",
         "@dnpm-dip/kit": "^2.1.0",
