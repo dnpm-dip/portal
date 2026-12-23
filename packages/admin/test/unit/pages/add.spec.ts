@@ -32,15 +32,15 @@ vi.mock('nuxt/app', async () => {
     };
 });
 
-const own = { id: 'own', name: 'own' } as never;
-const site = { id: 'site', name: 'site' } as never;
+const own = { id: '9c17901b-d778-4dca-af03-de419602c874', name: 'own' };
+const site = { id: '725c947c-dc30-43cc-a79d-d1e5c4aad604', name: 'site' };
 
 async function mountPage(page: Component) {
     const client = createFakeClient({ handlers: { '*': () => ({ data: { id: 'created' }, meta: {} }) } });
     const { wrapper } = mountComponent(page, {}, {}, { onApp: (app) => app.provide(HTTPClientSymbol, client) });
     const store = wrapper.vm.$.appContext.app.runWithContext(() => injectStore());
 
-    store.setRealmManagement(own);
+    store.setRealmManagement(own as never);
     await flushPromises();
 
     return {
@@ -60,13 +60,13 @@ describe('admin create pages', () => {
         const { store, wrapper } = await mountPage(page);
         const before = wrapper.getComponent(form as Component).vm;
 
-        store.setRealmManagement(site);
+        store.setRealmManagement(site as never);
         await flushPromises();
 
         const after = wrapper.getComponent(form as Component);
 
         expect(after.vm).not.toBe(before);
-        expect(after.props('realmId')).toBe('site');
+        expect(after.props('realmId')).toBe(site.id);
     });
 
     it('creates a client in the managed realm', async () => {
@@ -76,14 +76,14 @@ describe('admin create pages', () => {
             wrapper, 
         } = await mountPage(ClientAdd);
 
-        store.setRealmManagement(site);
+        store.setRealmManagement(site as never);
         await flushPromises();
         await wrapper.getComponent(AClientForm).vm.submit();
 
         const request = client.requests.find((entry) => entry.method === 'POST');
 
         expect(request?.url).toContain('clients');
-        expect(request?.body).toMatchObject({ realmId: 'site' });
+        expect(request?.body).toMatchObject({ realmId: site.id });
     });
 
     it('creates an identity provider in the managed realm', async () => {
@@ -93,7 +93,7 @@ describe('admin create pages', () => {
             wrapper, 
         } = await mountPage(IdentityProviderAdd);
 
-        store.setRealmManagement(site);
+        store.setRealmManagement(site as never);
         await flushPromises();
 
         const { provides } = wrapper.getComponent(AIdentityProviderForm).vm.$ as unknown as { provides: Record<symbol, IClient> };
@@ -103,6 +103,6 @@ describe('admin create pages', () => {
         const request = client.requests.find((entry) => entry.method === 'POST');
 
         expect(request?.url).toContain('identity-providers');
-        expect(request?.body).toMatchObject({ name: 'ldap', realmId: 'site' });
+        expect(request?.body).toMatchObject({ name: 'ldap', realmId: site.id });
     });
 });
