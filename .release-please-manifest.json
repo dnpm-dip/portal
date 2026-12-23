@@ -2,7 +2,7 @@
     ".": "2.1.0",
     "packages/admin": "2.1.0",
     "packages/http-kit": "2.1.0",
-    "packages/kit": "2.1.0",
+    "packages/kit": "2.1.1",
     "packages/mtb": "2.1.0",
     "packages/nuxt-kit": "2.1.0",
     "packages/portal": "2.1.0",
