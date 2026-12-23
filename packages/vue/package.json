@@ -48,7 +48,7 @@
     },
     "dependencies": {
         "@dnpm-dip/http-kit": "^2.1.0",
-        "@dnpm-dip/kit": "^2.1.0",
+        "@dnpm-dip/kit": "^2.1.1",
         "@posva/event-emitter": "^2.0.0",
         "hapic": "^3.4.0",
         "smob": "^1.6.2",
